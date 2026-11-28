@@ -77,6 +77,8 @@ export default function CompareBar() {
   const stage = useCompareStore((s) => s.stage);
   const blockProgress = useCompareStore((s) => s.blockProgress);
   const error = useCompareStore((s) => s.error);
+  const detailFailed = useCompareStore((s) => s.detailFailed);
+  const retryFailedBlocks = useCompareStore((s) => s.retryFailedBlocks);
   const result = useCompareStore((s) => s.result);
   const drawerOpen = useCompareStore((s) => s.drawerOpen);
   const stripExpanded = useCompareStore((s) => s.stripExpanded);
@@ -141,6 +143,19 @@ export default function CompareBar() {
               : stage
                 ? COMPARE_STAGE_LABELS[stage]
                 : "Working…"}
+          </span>
+        )}
+        {!running && detailFailed && detailFailed.failed.length > 0 && (
+          <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-warning">
+            {detailFailed.failed.length} of {detailFailed.total} blocks failed
+            <Button
+              size="sm"
+              className="h-6 px-2 text-[11px]"
+              title="Only the failed blocks are fetched again — cached blocks are free."
+              onClick={() => void retryFailedBlocks()}
+            >
+              Retry failed blocks
+            </Button>
           </span>
         )}
         {!running && error && (

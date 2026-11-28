@@ -5,6 +5,7 @@ import { getServerEnv } from "@/lib/env";
 import { turnstileEnabled } from "@/lib/server/turnstile";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 /**
  * Public capabilities for the Email report button — never any secrets.

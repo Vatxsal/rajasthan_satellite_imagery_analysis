@@ -50,20 +50,10 @@ type Frame =
     }
   | { type: "error"; code: string; message: string };
 
-/** Phase 3 estimate card (POST /api/compare/detail/estimate). */
-export interface DetailEstimateResponse {
-  detail: "detailed" | "smart";
-  blocksTotal: number;
-  blocksSelected: number;
-  screeningPu: number;
-  blocksPu: number;
-  estimatedPu: number;
-  cap: number;
-  overQuickLimit: boolean;
-  /** Smart: effective screening resolution in m (coarsened to fit the
-   *  Process API 2500-px limit on large AOIs) — null for detailed mode. */
-  screeningMeters: number | null;
-}
+/** Phase 3 estimate card lives in lib/compare/detailClient (pure arithmetic
+ *  estimate + the client-orchestrated detail flow). Re-exported here so the
+ *  store/dialog keep one import surface. */
+export type { DetailEstimateResponse } from "@/lib/compare/detailClient";
 
 interface StreamOptions {
   signal?: AbortSignal;
@@ -150,33 +140,4 @@ export async function streamAnalyze(
     throw new CompareRunError("EMPTY_STREAM", "The analysis stream ended without a result.");
   }
   return result;
-}
-
-/**
- * POSTs /api/compare/detail/estimate — the Phase 3 cost card shown before the
- * confirm dialog. Smart estimates run the cached coarse screening first, so
- * the first call can take as long as one quick analysis.
- */
-export async function fetchDetailEstimate(
-  body: AnalyzeRequestBody,
-  options: { signal?: AbortSignal } = {},
-): Promise<DetailEstimateResponse> {
-  const response = await fetch("/api/compare/detail/estimate", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal: options.signal,
-  });
-  const payload = (await response.json().catch(() => null)) as
-    | (DetailEstimateResponse & { code?: string; message?: string })
-    | { code?: string; message?: string }
-    | null;
-  if (!response.ok || !payload || !("estimatedPu" in payload)) {
-    const error = payload as { code?: string; message?: string } | null;
-    throw new CompareRunError(
-      error?.code ?? `HTTP_${response.status}`,
-      error?.message ?? "Could not estimate this detailed comparison. Try again shortly.",
-    );
-  }
-  return payload as DetailEstimateResponse;
 }

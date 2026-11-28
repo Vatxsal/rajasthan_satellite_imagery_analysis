@@ -58,31 +58,28 @@ function mockEstimate(page) {
   return page.route("**/api/compare/detail/estimate", async (route) => {
     const body = route.request().postDataJSON();
     const smart = body && body.detail === "smart";
-    const payload = smart
-      ? {
-          detail: "smart",
-          blocksTotal: 9,
-          blocksSelected: 4,
-          screeningPu: 4.17,
-          blocksPu: 32.5,
-          estimatedPu: 36.67,
-          cap: 500,
-          overQuickLimit: true,
-        }
-      : {
-          detail: "detailed",
-          blocksTotal: 9,
-          blocksSelected: 9,
-          screeningPu: 0,
-          blocksPu: 73.13,
-          estimatedPu: 73.13,
-          cap: 500,
-          overQuickLimit: true,
-        };
+    const base = {
+      detail: smart ? "smart" : "detailed",
+      blocksTotal: 9,
+      blocksSelected: smart ? 4 : 9,
+      perBlockPu: 8,
+      screeningPu: smart ? 4.2 : 0,
+      estimatedPuMin: smart ? 4.2 : 32.5,
+      estimatedPuMax: smart ? 36.7 : 32.5,
+      estimatedSecondsMin: smart ? 90 : 48,
+      estimatedSecondsMax: smart ? 210 : 240,
+      budgetRemainingRenders: 2900,
+      budgetLimitRenders: 3000,
+      fitsBudget: true,
+      rendersNeeded: smart ? 38 : 34,
+      cap: 500,
+      overQuickLimit: true,
+      screeningMeters: smart ? 75 : null,
+    };
     await route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify(payload),
+      body: JSON.stringify(base),
     });
   });
 }
@@ -103,7 +100,7 @@ async function openCardAndCancel(page, tag, expectBlocks) {
   const blocks = await page.evaluate(() => {
     const dialog = document.querySelector('[role="dialog"]');
     const text = dialog ? dialog.textContent : "";
-    const match = text ? text.match(/(\d+) of (\d+) \(native 10 m\)/) : null;
+    const match = text ? text.match(/(\d+) of (\d+) intersect the area/) : null;
     return match ? `${match[1]} of ${match[2]}` : null;
   });
   log(`${tag}: estimate card blocks = ${blocks}`);

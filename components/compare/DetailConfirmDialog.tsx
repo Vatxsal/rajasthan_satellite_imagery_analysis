@@ -20,6 +20,12 @@ export default function DetailConfirmDialog() {
   const cancelDetailRun = useCompareStore((s) => s.cancelDetailRun);
 
   const smart = detail === "smart";
+  const puText = smart
+    ? `${Math.round(estimate?.estimatedPuMin ?? 0)}–${Math.round(estimate?.estimatedPuMax ?? 0)} PU`
+    : `${Math.round(estimate?.estimatedPuMax ?? 0)} PU`;
+  const timeText = estimate
+    ? `${formatDuration(estimate.estimatedSecondsMin)}–${formatDuration(estimate.estimatedSecondsMax)}`
+    : "";
 
   return (
     <Dialog
@@ -45,38 +51,50 @@ export default function DetailConfirmDialog() {
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
               <dt className="text-muted">Blocks</dt>
               <dd className="mono-nums">
-                {estimate.blocksSelected} of {estimate.blocksTotal} (native 10 m)
+                {estimate.blocksSelected} of {estimate.blocksTotal} intersect the area
               </dd>
+              <dt className="text-muted">Per block</dt>
+              <dd className="mono-nums">{Math.round(estimate.perBlockPu)} PU</dd>
               {smart && (
                 <>
                   <dt className="text-muted">Screening pass</dt>
                   <dd className="mono-nums">
-                    {estimate.screeningMeters
-                      ? `~${estimate.screeningMeters} m resolution`
-                      : "coarse overview"}
+                    {estimate.screeningMeters ? `~${estimate.screeningMeters} m · ` : ""}
+                    {Math.round(estimate.screeningPu)} PU
                   </dd>
-                  <dt className="text-muted">Screening cost</dt>
-                  <dd className="mono-nums">{estimate.screeningPu} PU</dd>
                 </>
               )}
-              <dt className="text-muted">Block cost</dt>
-              <dd className="mono-nums">{estimate.blocksPu} PU</dd>
               <dt className="text-muted">Estimated cost</dt>
-              <dd className="mono-nums font-semibold">{estimate.estimatedPu} PU</dd>
+              <dd className="mono-nums font-semibold">{puText}</dd>
+              <dt className="text-muted">Estimated time</dt>
+              <dd className="mono-nums">{timeText}</dd>
+              <dt className="text-muted">Today&apos;s budget</dt>
+              <dd className="mono-nums">
+                {estimate.budgetLimitRenders <= 0
+                  ? "unlimited"
+                  : `${estimate.budgetRemainingRenders ?? 0} of ${estimate.budgetLimitRenders} renders left`}
+              </dd>
             </dl>
-            {estimate.overQuickLimit && (
+            {!estimate.fitsBudget && (
+              <p className="flex items-start gap-2 rounded border border-danger/40 bg-danger/10 px-2.5 py-2 text-xs text-text">
+                <TriangleAlert size={14} className="mt-0.5 shrink-0 text-danger" aria-hidden />
+                This run needs about {estimate.rendersNeeded} renders but today&apos;s budget cannot host
+                it. Next step: use Quick mode, pick a smaller tehsil, or try again after 00:00 UTC.
+              </p>
+            )}
+            {estimate.fitsBudget && estimate.overQuickLimit && (
               <p className="flex items-start gap-2 rounded border border-warning/40 bg-warning/10 px-2.5 py-2 text-xs text-text">
                 <TriangleAlert size={14} className="mt-0.5 shrink-0 text-warning" aria-hidden />
-                This costs more than a standard analysis. Confirm to proceed — progress streams
-                block by block and you can cancel any time.
+                This costs more than a standard analysis. Blocks run three at a time and you can stop
+                any time; failed blocks can be retried without paying again.
               </p>
             )}
             <div className="flex justify-end gap-2 pt-1">
               <Button variant="ghost" onClick={cancelDetailRun}>
                 Cancel
               </Button>
-              <Button variant="primary" onClick={confirmDetailRun}>
-                Run · {estimate.estimatedPu} PU
+              <Button variant="primary" disabled={!estimate.fitsBudget} onClick={confirmDetailRun}>
+                Run · {estimate.fitsBudget ? puText : "budget too low"}
               </Button>
             </div>
           </div>
@@ -84,4 +102,10 @@ export default function DetailConfirmDialog() {
       </DialogContent>
     </Dialog>
   );
+}
+
+/** "45 s" / "4 min" — rough wall-clock labels for the estimate card. */
+function formatDuration(seconds: number): string {
+  if (seconds < 90) return `${Math.max(5, Math.round(seconds / 5) * 5)} s`;
+  return `${Math.round(seconds / 60)} min`;
 }

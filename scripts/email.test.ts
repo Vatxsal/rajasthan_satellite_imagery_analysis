@@ -49,6 +49,7 @@ function envFixture(overrides: Partial<ServerEnv> = {}): ServerEnv {
     WORLDCOVER_ENABLED: true,
     SHARPEN_SWIR: false,
     COMPARE_RATE_LIMIT_PER_MIN: 6,
+    COMPARE_BLOCK_RATE_LIMIT_PER_MIN: 180,
     AI_SUMMARY_RATE_LIMIT_PER_MIN: 5,
     GEMINI_API_KEY: undefined,
     GEMINI_MODEL: "gemini-2.5-flash",

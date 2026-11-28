@@ -11,6 +11,12 @@
  * toast; it can never inject results.
  */
 import { z } from "zod";
+import {
+  clampThresholdValue,
+  THRESHOLD_BOUNDS,
+  type ThresholdField,
+  type ThresholdOverrides,
+} from "../analysis/config";
 
 /** Stable event id shape produced by lib/analysis/events.ts (eventId()). */
 export const SHARE_EVENT_ID_PATTERN = /^ev_[0-9a-f]{8}$/;
@@ -39,6 +45,8 @@ export interface ShareLink {
   sensitivity: "low" | "medium" | "high" | "veryhigh" | "auto";
   minPatchHa: number;
   inputMode: "single" | "composite";
+  /** Phase-thresholds: Custom-run overrides (clamped on parse). */
+  thresholds?: ThresholdOverrides;
   tab: ShareTab;
   eventId: string | null;
 }
@@ -66,6 +74,25 @@ function isRealIsoDay(value: string): boolean {
   return new Date(time).toISOString().slice(0, 10) === value;
 }
 
+/** Phase-thresholds wire form: JSON of the override map, clamped on parse so
+ *  a tampered link can never push a rule outside its honest bounds. */
+function parseThresholdsWire(raw: string | null): ThresholdOverrides | undefined {
+  if (!raw) return undefined;
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const out: ThresholdOverrides = {};
+    for (const field of Object.keys(THRESHOLD_BOUNDS) as ThresholdField[]) {
+      const value = parsed[field];
+      if (typeof value === "number" && Number.isFinite(value)) {
+        out[field] = clampThresholdValue(field, value);
+      }
+    }
+    return Object.keys(out).length > 0 ? out : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Parses a location search string ("?a=…&l=…"). Returns null for anything
  * malformed — callers treat null as "no valid report link" and must not run.
@@ -87,6 +114,7 @@ export function parseShareLink(search: string): ShareLink | null {
   });
   if (!parsed.success) return null;
   const value = parsed.data;
+  const thresholds = parseThresholdsWire(params.get("t"));
   return {
     areaId: value.a,
     level: value.l,
@@ -95,6 +123,7 @@ export function parseShareLink(search: string): ShareLink | null {
     sensitivity: value.s,
     minPatchHa: value.m,
     inputMode: value.im,
+    ...(thresholds ? { thresholds } : {}),
     tab: value.tab,
     eventId: value.e ?? null,
   };
@@ -122,6 +151,9 @@ export function buildShareUrl(
     sensitivity: ShareLink["sensitivity"];
     minPatchHa: number;
     inputMode: ShareLink["inputMode"];
+    /** Phase-thresholds: Custom-run overrides ride the link so the recomputed
+     *  analysis derives the identical key and event ids. */
+    thresholds?: ThresholdOverrides;
   },
   options: BuildShareUrlOptions = {},
 ): string {
@@ -133,6 +165,9 @@ export function buildShareUrl(
   query.set("s", params.sensitivity);
   query.set("m", String(params.minPatchHa));
   query.set("im", params.inputMode);
+  if (params.thresholds && Object.keys(params.thresholds).length > 0) {
+    query.set("t", JSON.stringify(params.thresholds));
+  }
   query.set("tab", options.tab ?? "events");
   if (options.eventId) query.set("e", options.eventId);
   return `${origin.replace(/\/+$/, "")}/?${query.toString()}`;

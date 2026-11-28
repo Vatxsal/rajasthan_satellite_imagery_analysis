@@ -78,6 +78,10 @@ const baseSchema = z.object({
   SHARPEN_SWIR: boolEnv().default(false),
   /** Per-IP budget for /api/compare/analyze (each run costs 2 Process renders). */
   COMPARE_RATE_LIMIT_PER_MIN: z.coerce.number().positive().default(6),
+  /** Phase-thresholds/detail: per-IP budget for ONE detail block request —
+   *  a legitimate Detailed run fires dozens in parallel; the general 6/min
+   *  compare bucket must never throttle it. */
+  COMPARE_BLOCK_RATE_LIMIT_PER_MIN: z.coerce.number().positive().default(180),
   /** Per-IP budget for /api/compare/summary (Gemini). */
   AI_SUMMARY_RATE_LIMIT_PER_MIN: z.coerce.number().positive().default(5),
   /** Optional Gemini key for the AI summary card; empty disables it (AI_DISABLED). */
@@ -240,6 +244,8 @@ export interface ServerEnv {
   WORLDCOVER_ENABLED: boolean;
   SHARPEN_SWIR: boolean;
   COMPARE_RATE_LIMIT_PER_MIN: number;
+  /** Per-IP budget for one detail block request (COMPARE_BLOCK_RATE_LIMIT_PER_MIN). */
+  COMPARE_BLOCK_RATE_LIMIT_PER_MIN: number;
   AI_SUMMARY_RATE_LIMIT_PER_MIN: number;
   GEMINI_API_KEY?: string;
   GEMINI_MODEL: string;

@@ -8,7 +8,7 @@ import {
   PROCESS_MAX_OUTPUT_PX,
 } from "../lib/cdse/geometry";
 import { nativeLongSidePx } from "../lib/analysis/grid";
-import { DETAIL_BLOCK_PX, DETAIL_OVERLAP_PX, planDetail, screeningSize } from "../lib/analysis/detail";
+import { DETAIL_BLOCK_PX, DETAIL_OVERLAP_PX, PROCESS_SCREENING_MAX_PX, planDetail, screeningSize } from "../lib/analysis/detail";
 import { prepareCompare } from "../lib/analysis/process";
 
 /**
@@ -110,7 +110,7 @@ test("district AOI (Jaipur-scale): Quick / Smart / Detailed all stay within the 
   console.log("Smart screening:");
   const smart = screeningSize(JAIPUR);
   assertWithinLimit("  screening raster", smart);
-  assert.equal(smart.width, PROCESS_MAX_OUTPUT_PX, "a district clamps the screening to the cap");
+  assert.equal(smart.width, PROCESS_SCREENING_MAX_PX, "a district clamps the screening to the 2000-px cap");
   // Coarsening is the fix: the effective screening resolution is reported
   // to the UI (estimate card) instead of failing.
   const effectiveM = (native * 10) / smart.width;
