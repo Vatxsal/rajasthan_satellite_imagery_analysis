@@ -15,7 +15,7 @@
  * so the node test harness exercises exactly what the detail run executes.
  */
 import type { BBox } from "@/lib/data";
-import { computeOutputSize, PROCESS_MAX_OUTPUT_PX } from "../cdse/geometry";
+import { computeOutputSize } from "../cdse/geometry";
 import { CLASS, GRID_MIN_PX, MAGNITUDE_SCALE } from "./config";
 import { makeAnalysisGrid, nativeLongSidePx } from "./grid";
 import type { AnalysisGrid } from "./types";
@@ -27,6 +27,9 @@ export const DETAIL_BLOCK_PX = 1024;
 export const DETAIL_OVERLAP_PX = 32;
 /** gid = blockIndex·STRIDE + localLabel — local labels stay well below this. */
 export const DETAIL_LABEL_STRIDE = 1 << 24;
+/** Smart screening target: at most this many px per side (one render pair —
+ *  comfortably under the Process API 2500-px limit; large AOIs coarsen). */
+export const PROCESS_SCREENING_MAX_PX = 2000;
 /** Fraction of the strongest screening pixels always refined (top 5%). */
 export const DETAIL_SCREEN_TOP_PCT = 0.05;
 /** A screening pixel is hot above this share of its applied threshold. */
@@ -44,7 +47,10 @@ export function screeningSize(bbox: BBox): {
   height: number;
 } {
   const native = Math.max(GRID_MIN_PX, Math.floor(nativeLongSidePx(bbox)));
-  const cap = Math.min(PROCESS_MAX_OUTPUT_PX, native);
+  // Smart screening is deliberately capped at 2000 px per side (stricter than
+  // the Process API's 2500) so the coarse overview always fits comfortably in
+  // one render pair — no tiling, no oversized-grid rejections.
+  const cap = Math.min(PROCESS_SCREENING_MAX_PX, native);
   return computeOutputSize(bbox, cap);
 }
 
@@ -155,6 +161,95 @@ export function ownerBlock(plan: DetailPlan, col: number, row: number): DetailBl
   const j = Math.floor(row / plan.blockPx);
   const block = plan.blocks[j * plan.cols + i];
   return block ?? null;
+}
+
+/** Ray-casting point-in-polygon over a Polygon/MultiPolygon (holes respected). */
+export function pointInGeometry(
+  lon: number,
+  lat: number,
+  geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon,
+): boolean {
+  const inRing = (ring: number[][]): boolean => {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const xi = ring[i]![0]!;
+      const yi = ring[i]![1]!;
+      const xj = ring[j]![0]!;
+      const yj = ring[j]![1]!;
+      if (yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) {
+        inside = !inside;
+      }
+    }
+    return inside;
+  };
+  const polygons =
+    geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
+  for (const polygon of polygons) {
+    if (polygon.length === 0) continue;
+    if (!inRing(polygon[0] as number[][])) continue;
+    // Holes: a point inside a hole is OUTSIDE the polygon.
+    let inHole = false;
+    for (let h = 1; h < polygon.length; h++) {
+      if (inRing(polygon[h] as number[][])) {
+        inHole = true;
+        break;
+      }
+    }
+    if (!inHole) return true;
+  }
+  return false;
+}
+
+/**
+ * Phase-detail estimate (pure arithmetic): how many block cores intersect the
+ * analysed polygon. A block counts when the polygon contains any of its
+ * corners, its centre, or any polygon vertex inside the block — conservative
+ * at the boundary by at most a few edge blocks, never a network call.
+ */
+export function intersectingBlocks(
+  plan: DetailPlan,
+  geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon,
+): number {
+  const vertices: number[][] = [];
+  const visit = (coords: unknown): void => {
+    if (!Array.isArray(coords)) return;
+    if (typeof coords[0] === "number" && typeof coords[1] === "number") {
+      vertices.push(coords as number[]);
+      return;
+    }
+    for (const child of coords) visit(child);
+  };
+  visit((geometry as GeoJSON.Polygon).coordinates);
+
+  const grid = plan.grid;
+  let count = 0;
+  for (const block of plan.blocks) {
+    const [cx0, cy0, cx1, cy1] = block.core;
+    // Block core in lon/lat (block.bbox is the EXPANDED region — recompute).
+    const west = grid.bbox[0] + cx0 * grid.pxLon;
+    const east = grid.bbox[0] + cx1 * grid.pxLon;
+    const north = grid.bbox[3] - cy0 * grid.pxLat;
+    const south = grid.bbox[3] - cy1 * grid.pxLat;
+    const mid: [number, number] = [(west + east) / 2, (south + north) / 2];
+    if (pointInGeometry(mid[0], mid[1], geometry)) {
+      count += 1;
+      continue;
+    }
+    const corners: Array<[number, number]> = [
+      [west, north],
+      [east, north],
+      [east, south],
+      [west, south],
+    ];
+    let hit = corners.some(([lon, lat]) => pointInGeometry(lon, lat, geometry));
+    if (!hit) {
+      hit = vertices.some(
+        ([lon, lat]) => lon >= west && lon <= east && lat >= south && lat <= north,
+      );
+    }
+    if (hit) count += 1;
+  }
+  return count;
 }
 
 /* ------------------------------------------------------------------ */

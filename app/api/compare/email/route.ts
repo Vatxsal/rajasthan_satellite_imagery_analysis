@@ -236,6 +236,7 @@ export async function POST(request: Request): Promise<Response> {
         sensitivity: resolved.sensitivity,
         minPatchHa: resolved.minPatchHa,
         inputMode: resolved.inputMode,
+        ...(resolved.thresholds ? { thresholds: resolved.thresholds } : {}),
       },
       { tab: "events" },
     );

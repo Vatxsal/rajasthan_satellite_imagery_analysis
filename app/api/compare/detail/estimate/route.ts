@@ -17,20 +17,17 @@ import {
 import { estimateDetail } from "@/lib/server/detailRun";
 
 export const runtime = "nodejs";
-export const maxDuration = 300;
+export const maxDuration = 60;
 
 /**
  * POST /api/compare/detail/estimate
  *
- * Body: the analyze parameter set with detail=detailed|smart. Answers the
- * cost card the client shows before the confirm dialog:
- *   { detail, blocksTotal, blocksSelected, screeningPu, blocksPu,
- *     estimatedPu, cap, overQuickLimit }
- *
- * Smart estimates run the coarse screening pass (~40 m) when it is not
- * cached yet — the subsequent analyze reuses it, so the cost is paid once.
- * No daily quota is consumed (the compare rate limit still applies; the
- * screening render bills the render budget like any fetch).
+ * The confirm-card numbers — PURE ARITHMETIC, no Copernicus calls:
+ * block lattice + polygon intersection counts, PU per block, Smart's
+ * screening + 0…100% block range, wall-clock range, and today's remaining
+ * render budget. The screening render only happens in /detail/begin after
+ * the user confirms, so a quota/upstream hiccup can never masquerade as
+ * "could not estimate".
  */
 export async function POST(request: Request): Promise<Response> {
   const originGuard = sameOriginGuard(request);
@@ -44,11 +41,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const body = await readJsonBody(request, (raw) => compareParamsSchema.parse(raw));
     if (body.detail === "quick") {
-      throw apiError(
-        400,
-        "INVALID_REQUEST",
-        "detail must be detailed or smart for an estimate.",
-      );
+      throw apiError(400, "INVALID_REQUEST", "detail must be detailed or smart for an estimate.");
     }
     if (!can(auth.role, "compare.detailed")) return forbiddenRoleResponse("compare.detailed");
     if (dataSource === "mock") {
@@ -56,8 +49,18 @@ export async function POST(request: Request): Promise<Response> {
     }
     const tuned = clampCompareTuning(auth.role, body);
     const resolved = resolveCompareParams(tuned, { role: auth.role });
-    const estimate = await estimateDetail(resolved);
-    return NextResponse.json(estimate, { headers: { "cache-control": "no-store" } });
+    try {
+      const estimate = estimateDetail(resolved);
+      return NextResponse.json(estimate, { headers: { "cache-control": "no-store" } });
+    } catch (error) {
+      // Only programming errors can land here — the estimate is offline.
+      if ((error as { code?: string }).code) throw error;
+      throw apiError(
+        500,
+        "ESTIMATE_FAILED",
+        "Could not compute the cost estimate. Next step: try again, or use Quick mode.",
+      );
+    }
   } catch (error) {
     return errorResponse(error);
   }

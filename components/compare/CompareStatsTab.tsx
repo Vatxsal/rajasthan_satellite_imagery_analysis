@@ -326,15 +326,16 @@ export default function CompareStatsTab({ tab }: CompareStatsTabProps) {
   const sensitivity = useCompareStore((s) => s.sensitivity);
   const minPatchHa = useCompareStore((s) => s.minPatchHa);
   const thresholds = useCompareStore((s) => s.thresholds);
+  const thresholdsPreset = useCompareStore((s) => s.thresholdsPreset);
   const inputMode = useCompareStore((s) => s.inputMode);
   const setInputMode = useCompareStore((s) => s.setInputMode);
-  const setSensitivity = useCompareStore((s) => s.setSensitivity);
   const setMinPatchHa = useCompareStore((s) => s.setMinPatchHa);
   const speckle = useCompareStore((s) => s.speckle);
   const setSpeckle = useCompareStore((s) => s.setSpeckle);
   const showEdgeEvents = useCompareStore((s) => s.showEdgeEvents);
   const setShowEdgeEvents = useCompareStore((s) => s.setShowEdgeEvents);
   const lockedSensitivity = useLocked("compare.adjust-sensitivity");
+  const lockedThresholds = useLocked("compare.thresholds");
   const lockedMinPatch = useLocked("compare.adjust-min-patch");
   const role = useSession((s) => s.role);
   const running = useCompareStore((s) => s.running);
@@ -1072,32 +1073,44 @@ export default function CompareStatsTab({ tab }: CompareStatsTabProps) {
                   />
                 </div>
               )}
-              <div className="flex flex-col gap-1">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-[11px] text-muted">Sensitivity</p>
-                  <FeatureLock capability="compare.adjust-sensitivity" label="Adjust sensitivity" />
-                </div>
-                <Segmented
-                  ariaLabel="Change detection sensitivity"
-                  value={sensitivity}
-                  onChange={(value) => {
-                    if (lockedSensitivity) return;
-                    setSensitivity(value as Sensitivity);
-                  }}
-                  options={[
-                    { value: "low", label: "Low" },
-                    { value: "medium", label: "Medium" },
-                    { value: "high", label: "High" },
-                    { value: "veryhigh", label: "Very high" },
-                    { value: "auto", label: "Auto" },
-                  ]}
-                  className={lockedSensitivity ? "pointer-events-none opacity-50" : undefined}
-                />
-                <p className="text-[10px] text-muted">
-                  {lockedSensitivity
-                    ? "Guests run at the default sensitivity — sign in to adjust."
-                    : "Low/High shift the thresholds · Very high = most sensitive · Auto sets them from this pair's noise"}
+              {/* Detection preset: ONE source — the Thresholds card below.
+                  This line reports the shared store state (never a second
+                  selector) and links to the card. */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="min-w-0 text-[11px] text-muted">
+                  {lockedThresholds ? (
+                    <>
+                      Preset:{" "}
+                      <span className="text-text">
+                        {presetLabels[metadata.sensitivity] ?? "Medium"} (default)
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      Detection preset:{" "}
+                      <span className="text-text">
+                        {thresholds
+                          ? `Custom (from ${presetLabels[thresholdsPreset] ?? "Medium"})`
+                          : presetLabels[sensitivity] ?? "Medium"}
+                      </span>{" "}
+                      (change it in Thresholds below)
+                    </>
+                  )}
                 </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setThresholdsOpen(true);
+                    window.setTimeout(() => {
+                      document
+                        .getElementById("thresholds-card")
+                        ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                    }, 60);
+                  }}
+                  className="shrink-0 text-[11px] text-accent underline-offset-2 transition-colors duration-150 hover:underline focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent"
+                >
+                  {lockedThresholds ? "View thresholds" : "Edit thresholds"}
+                </button>
               </div>
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between gap-2">
@@ -1178,8 +1191,9 @@ export default function CompareStatsTab({ tab }: CompareStatsTabProps) {
               )}
             </div>
 
-            {/* Section 3 — thresholds (editable, SSO; read-only for guests) */}
-            <div className="rounded border border-border bg-surface px-2 py-1.5">
+            {/* Section 3 — thresholds (editable, SSO; read-only for guests) —
+                the ONE preset selector lives here. */}
+            <div id="thresholds-card" className="rounded border border-border bg-surface px-2 py-1.5">
               <button
                 type="button"
                 aria-expanded={thresholdsOpen}

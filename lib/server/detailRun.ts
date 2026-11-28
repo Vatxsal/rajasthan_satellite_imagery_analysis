@@ -19,8 +19,12 @@ import { runCompare } from "@/lib/analysis/analyze";
 import {
   blockGeometry,
   combinedRatio,
+  DETAIL_BLOCK_PX,
+  DETAIL_OVERLAP_PX,
   detailGid,
+  intersectingBlocks,
   planDetail,
+  pointInGeometry,
   screeningSize,
   screenDetailBlocks,
   seamUnionPairs,
@@ -33,6 +37,7 @@ import {
 import { CLASS, CLASS_DEFS, GRID_MIN_PX, M2_PER_HA, classLabel } from "@/lib/analysis/config";
 import { makeAnalysisGrid, nativeLongSidePx } from "@/lib/analysis/grid";
 import { computeOutputSize } from "@/lib/cdse/geometry";
+import { renderBudgetRemaining } from "@/lib/server/budget";
 import { pixelEdgesToBbox, rasterizeZones } from "@/lib/analysis/mask";
 import { patchToMultiPolygon } from "@/lib/analysis/polygon";
 import { eventId } from "@/lib/analysis/events";
@@ -104,20 +109,48 @@ export interface EnsureDetailOptions {
   sceneHits?: SceneHits;
 }
 
-/** The estimate/confirm card served by POST /api/compare/detail/estimate. */
+/** The estimate/confirm card served by POST /api/compare/detail/estimate.
+ *  PURE ARITHMETIC — this route never touches the network (see
+ *  estimateDetail); the screening render only happens in /detail/begin
+ *  after the user confirms. */
 export interface DetailEstimate {
   detail: "detailed" | "smart";
+  /** All lattice blocks for the AOI. */
   blocksTotal: number;
+  /** Blocks whose core actually intersects the analysed polygon. */
   blocksSelected: number;
+  /** PU for one block (both dates + fused evidence when enabled). */
+  perBlockPu: number;
+  /** Smart: the coarse screening pass cost (0 for detailed). */
   screeningPu: number;
-  blocksPu: number;
-  estimatedPu: number;
-  /** COMPARE_MAX_BLOCKS (the lattice cap already enforced). */
+  /** Smart: min = screening only (no hot blocks); max = screening + all. */
+  estimatedPuMin: number;
+  estimatedPuMax: number;
+  /** Rough wall-clock estimate (blocks are pipeline-parallel per request). */
+  estimatedSecondsMin: number;
+  estimatedSecondsMax: number;
+  /** Today's remaining render budget on this instance (null = unlimited). */
+  budgetRemainingRenders: number | null;
+  budgetLimitRenders: number;
+  /** False → BUDGET_EXCEEDED at begin with a clear message. */
+  fitsBudget: boolean;
+  /** Process renders this run needs (blocks × dates + evidence + screening). */
+  rendersNeeded: number;
+  /** COMPARE_MAX_BLOCKS (the lattice cap). */
   cap: number;
-  /** True when the run costs more PU than one quick analysis is allowed. */
+  /** True when even the min case exceeds a single quick analysis' PU cap. */
   overQuickLimit: boolean;
-  /** Smart: the effective screening resolution (coarsens past 2500 px so a
-   *  district screens within the Process API limit) — shown on the card. */
+  /** Smart: the coarse screening resolution in m (coarsens for big AOIs). */
+  screeningMeters: number | null;
+}
+
+/** Begin-step answer: the block indexes the client should fetch. */
+export interface DetailBegin {
+  detail: "detailed" | "smart";
+  indexes: number[];
+  /** Lattice total for progress display. */
+  blocksTotal: number;
+  screeningPu: number;
   screeningMeters: number | null;
 }
 
@@ -548,6 +581,10 @@ function mergeDetailEvents(
   blocks: CompareBlockEntry[],
   plan: DetailPlan,
   unions: Array<[number, number]>,
+  /** Streaming sink — batches of merged features as they are produced (the
+   *  merge route forwards these as NDJSON so no single huge response is
+   *  ever buffered). */
+  onEventBatch?: (features: GeoJSON.Feature[]) => void,
 ): GeoJSON.FeatureCollection {
   const parent = unionRoots(unions);
   const find = (id: number): number => {
@@ -582,9 +619,18 @@ function mergeDetailEvents(
   const grid = plan.grid;
   const pxAreaHa = (grid.metersX * grid.metersY) / M2_PER_HA;
   const out: GeoJSON.Feature[] = [];
+  // Stream in fixed batches as groups complete; the sorted collection is
+  // still returned for the cached entry (ordered largest-first).
+  const pending: GeoJSON.Feature[] = [];
+  const emit = (feature: GeoJSON.Feature): void => {
+    out.push(feature);
+    if (!onEventBatch) return;
+    pending.push(feature);
+    if (pending.length >= 50) onEventBatch(pending.splice(0));
+  };
   for (const [root, members] of groups) {
     if (members.length === 1 && featureIsInterior(members[0].block, members[0].feature)) {
-      out.push(members[0].feature);
+      emit(members[0].feature);
       continue;
     }
     // Seam-crossing / edge-touching patch: rebuild from the member pixels
@@ -637,7 +683,7 @@ function mergeDetailEvents(
     ];
     const lead = propsOf(byArea[0].feature);
     const id = eventId(classCode, root, centroid, areaHa);
-    out.push({
+    emit({
       type: "Feature",
       id,
       geometry,
@@ -658,6 +704,7 @@ function mergeDetailEvents(
       },
     });
   }
+  if (onEventBatch && pending.length > 0) onEventBatch(pending.splice(0));
   out.sort((a, b) => Number(propsOf(b).areaHa ?? 0) - Number(propsOf(a).areaHa ?? 0));
   return { type: "FeatureCollection", features: out };
 }
@@ -1088,20 +1135,136 @@ export async function ensureDetail(
 }
 
 /** Estimate card for the confirm dialog (no quota consumed). */
-export async function estimateDetail(resolved: ResolvedCompareParams): Promise<DetailEstimate> {
+/** Rough seconds per block (two parallel renders + classify) and for the
+ *  coarse screening pair — measured on earlier district runs; used only for
+ *  the estimate card, never for timeouts. */
+const BLOCK_SECONDS_MIN = 12;
+const BLOCK_SECONDS_MAX = 30;
+const SCREENING_SECONDS = 90;
+
+/**
+ * PURE arithmetic estimate: block-lattice intersection counts, PU and time
+ * ranges, and today's remaining render budget. NO network calls — the old
+ * version ran the screening here, which made a quota/upstream hiccup surface
+ * as a generic "could not estimate" toast before the run even started.
+ */
+export function estimateDetail(resolved: ResolvedCompareParams): DetailEstimate {
   const env = getServerEnv();
   const plan = planDetail(resolved.area.bbox);
   if (plan.blocks.length > env.COMPARE_MAX_BLOCKS) {
     throw apiError(
       413,
-      "DETAIL_TOO_MANY_BLOCKS",
+      "GRID_TOO_LARGE",
       `This area needs ${plan.blocks.length} detailed blocks (cap ${env.COMPARE_MAX_BLOCKS}). ` +
-        `Run Smart detail (only hot blocks are refined) or pick a smaller area.`,
+        `Next step: use Smart detail (only hot blocks are refined), pick a smaller tehsil, or use Quick mode.`,
     );
   }
+  const intersecting = intersectingBlocks(plan, resolved.area.geometry);
+  const evidencePlan = evidencePlanFor(resolved);
+  // Per-block PU: both dates (+ S1/DEM evidence renders) at the block size.
+  const perBlockPu = analysisPu({
+    width: DETAIL_BLOCK_PX + 2 * DETAIL_OVERLAP_PX,
+    height: DETAIL_BLOCK_PX + 2 * DETAIL_OVERLAP_PX,
+    engine: resolved.engine,
+    inputMode: resolved.inputMode,
+    compositeWindowDays: resolved.compositeWindowDays,
+    evidencePlan,
+  });
+  const screeningPu =
+    resolved.detail === "smart"
+      ? Math.round(
+          analysisPu({
+            width: screeningSize(resolved.area.bbox).width,
+            height: screeningSize(resolved.area.bbox).height,
+            engine: resolved.engine,
+            inputMode: resolved.inputMode,
+            compositeWindowDays: resolved.compositeWindowDays,
+            evidencePlan,
+          }) * 100,
+        ) / 100
+      : 0;
+  const screeningMeters =
+    resolved.detail === "smart"
+      ? (() => {
+          const size = screeningSize(resolved.area.bbox);
+          const native = Math.max(GRID_MIN_PX, Math.floor(nativeLongSidePx(resolved.area.bbox)));
+          return Math.round((native * 10) / Math.max(size.width, size.height));
+        })()
+      : null;
+  // Detailed: every intersecting block. Smart: screening + 0…100% of them.
+  const blocksPu = Math.round(perBlockPu * intersecting * 100) / 100;
+  const estimatedPuMin = resolved.detail === "smart" ? screeningPu : blocksPu;
+  const estimatedPuMax = Math.round((screeningPu + blocksPu) * 100) / 100;
+  const budget = renderBudgetRemaining();
+  // Renders: blocks × 2 dates (+ S1/DEM pair per block when fused); the
+  // screening adds its own pair (+ evidence).
+  const evidenceRenders = evidencePlan
+    ? (evidencePlan.s1WindowDays != null ? 2 : 0) + (evidencePlan.terrain ? 1 : 0)
+    : 0;
+  const rendersNeeded =
+    intersecting * (2 + evidenceRenders) +
+    (resolved.detail === "smart" ? 2 + evidenceRenders : 0);
+  return {
+    detail: resolved.detail === "smart" ? "smart" : "detailed",
+    blocksTotal: plan.blocks.length,
+    blocksSelected: intersecting,
+    perBlockPu,
+    screeningPu,
+    estimatedPuMin,
+    estimatedPuMax,
+    estimatedSecondsMin: Math.round(
+      (resolved.detail === "smart" ? SCREENING_SECONDS : 0) +
+        (resolved.detail === "smart" ? 0 : intersecting * BLOCK_SECONDS_MIN),
+    ),
+    estimatedSecondsMax: Math.round(
+      (resolved.detail === "smart" ? SCREENING_SECONDS : 0) + intersecting * BLOCK_SECONDS_MAX,
+    ),
+    budgetRemainingRenders:
+      budget.limit <= 0 ? null : budget.remaining,
+    budgetLimitRenders: budget.limit,
+    fitsBudget: budget.limit <= 0 || rendersNeeded <= budget.remaining,
+    rendersNeeded,
+    cap: env.COMPARE_MAX_BLOCKS,
+    overQuickLimit: estimatedPuMin > env.PER_ANALYSIS_PU_LIMIT,
+    screeningMeters,
+  };
+}
+
+/**
+ * Begin step (after the user confirms): consumes the quotas, runs the coarse
+ * screening for Smart (ONE render pair, ≤2000 px/side), and returns the
+ * block indexes the client should fetch. The heavy block work is orchestrated
+ * client-side through /detail/block so every request stays short.
+ */
+export async function beginDetail(resolved: ResolvedCompareParams): Promise<DetailBegin> {
+  const env = getServerEnv();
+  const plan = planDetail(resolved.area.bbox);
+  if (plan.blocks.length > env.COMPARE_MAX_BLOCKS) {
+    throw apiError(
+      413,
+      "GRID_TOO_LARGE",
+      `This area needs ${plan.blocks.length} detailed blocks (cap ${env.COMPARE_MAX_BLOCKS}). ` +
+        `Next step: use Smart detail, pick a smaller tehsil, or use Quick mode.`,
+    );
+  }
+  const intersecting = plan.blocks.filter((block) => {
+    const [cx0, cy0, cx1, cy1] = block.core;
+    const west = plan.grid.bbox[0] + cx0 * plan.grid.pxLon;
+    const east = plan.grid.bbox[0] + cx1 * plan.grid.pxLon;
+    const north = plan.grid.bbox[3] - cy0 * plan.grid.pxLat;
+    const south = plan.grid.bbox[3] - cy1 * plan.grid.pxLat;
+    return (
+      pointInGeometry((west + east) / 2, (south + north) / 2, resolved.area.geometry) ||
+      pointInGeometry(west, north, resolved.area.geometry) ||
+      pointInGeometry(east, north, resolved.area.geometry) ||
+      pointInGeometry(east, south, resolved.area.geometry) ||
+      pointInGeometry(west, south, resolved.area.geometry)
+    );
+  });
+
+  let indexes: number[];
   let screeningPu = 0;
   let screeningMeters: number | null = null;
-  let chosen: DetailBlock[];
   if (resolved.detail === "smart") {
     const screening = await ensureScreening(resolved);
     screeningPu = screening.estimatedPu;
@@ -1115,38 +1278,164 @@ export async function estimateDetail(resolved: ResolvedCompareParams): Promise<D
       height: screening.height,
       ratio,
     });
-    chosen = plan.blocks.filter((block) => selected.has(block.index));
+    // Only blocks that intersect the polygon AND were selected as hot.
+    indexes = intersecting
+      .filter((block) => selected.has(block.index))
+      .map((block) => block.index);
   } else {
-    chosen = plan.blocks;
+    indexes = intersecting.map((block) => block.index);
   }
-  const evidencePlan = evidencePlanFor(resolved);
-  const blocksPu = Math.round(
-    chosen.reduce(
-      (sum, block) =>
-        sum +
-        analysisPu({
-          width: block.width,
-          height: block.height,
-          engine: resolved.engine,
-          inputMode: resolved.inputMode,
-          compositeWindowDays: resolved.compositeWindowDays,
-          evidencePlan,
-        }),
-      0,
-    ) * 100,
-  ) / 100;
-  const estimatedPu = Math.round((screeningPu + blocksPu) * 100) / 100;
   return {
     detail: resolved.detail === "smart" ? "smart" : "detailed",
+    indexes,
     blocksTotal: plan.blocks.length,
-    blocksSelected: chosen.length,
     screeningPu,
-    blocksPu,
-    estimatedPu,
-    cap: env.COMPARE_MAX_BLOCKS,
-    overQuickLimit: estimatedPu > env.PER_ANALYSIS_PU_LIMIT,
     screeningMeters,
   };
+}
+
+/* ------------------------------------------------------------------ */
+/* Client-orchestrated merge (finalize)                                */
+/* ------------------------------------------------------------------ */
+
+export interface FinalizeDetailOptions {
+  /** Block indexes the client fetched successfully (all from the per-block
+   *  cache, so this step never re-renders). */
+  indexes: number[];
+  /** Blocks that failed client-side — reported, not merged. */
+  failedBlocks?: number[];
+  /** Streaming sink for merged events (NDJSON frames in the merge route). */
+  onEventBatch?: (features: GeoJSON.Feature[]) => void;
+}
+
+/**
+ * Merge step of the client-orchestrated detail run: seam union-find over the
+ * CACHED block label rasters (neighbour pairs only — bounded memory), merged
+ * events (streamed in batches), merged stats, the ≤1500 px preview artifacts,
+ * and the cache entry the tile/events routes read. Never renders.
+ */
+export function finalizeDetail(
+  resolved: ResolvedCompareParams,
+  options: FinalizeDetailOptions,
+): CompareArtifactEntry {
+  const env = getServerEnv();
+  const plan = planDetail(resolved.area.bbox);
+  const entries: CompareBlockEntry[] = [];
+  for (const index of options.indexes) {
+    if (!plan.blocks[index]) continue;
+    const entry = detailBlockCache.get(detailBlockKey(resolved.key, index));
+    if (!entry) {
+      throw apiError(
+        409,
+        "BLOCK_FAILED",
+        `Block ${index} is not in the server cache — fetch it again. Next step: press "Retry failed blocks" or re-run.`,
+      );
+    }
+    entries.push(entry);
+  }
+  if (entries.length === 0) {
+    throw apiError(
+      422,
+      "MERGE_FAILED",
+      "No blocks were merged. Next step: press \"Retry failed blocks\", or use Quick mode for a fast overview.",
+    );
+  }
+
+  // Seam union-find over the CACHED labels: only lattice neighbours can
+  // overlap (≤4 forward neighbours per block), so memory stays two rasters.
+  const unions: Array<[number, number]> = [];
+  const byIndex = new Map(entries.map((entry) => [entry.index, entry]));
+  const rasterOf = (entry: CompareBlockEntry): DetailBlockRaster => ({
+    index: entry.index,
+    originX: entry.expanded[0],
+    originY: entry.expanded[1],
+    width: entry.width,
+    height: entry.height,
+    labels: inflateI32(entry.labelsGz),
+  });
+  const neighbours: Array<[number, number]> = [
+    [1, 0],
+    [-1, 1],
+    [0, 1],
+    [1, 1],
+  ];
+  for (const entry of entries) {
+    const block = plan.blocks[entry.index]!;
+    for (const [di, dj] of neighbours) {
+      const i = block.i + di;
+      const j = block.j + dj;
+      if (i < 0 || j < 0 || i >= plan.cols || j >= plan.rows) continue;
+      const other = byIndex.get(j * plan.cols + i);
+      if (!other) continue;
+      if (!rectsOverlap(entry.expanded, other.expanded)) continue;
+      unions.push(...seamUnionPairs([rasterOf(entry), rasterOf(other)]));
+    }
+  }
+
+  const events = mergeDetailEvents(entries, plan, unions, options.onEventBatch);
+  const screeningPu = detailScreenCache.get(detailScreenKey(resolved.key))?.estimatedPu ?? 0;
+  const blocksPu = entries.reduce((sum, block) => sum + block.estimatedPu, 0);
+  const estimatedPu = Math.round((screeningPu + blocksPu) * 100) / 100;
+  const zones = districtZones(resolved.area);
+  const stats = buildMergedStats({
+    plan,
+    blocks: entries,
+    events,
+    metadataTemplate: entries[0]!.metadata,
+    zones: zones ?? null,
+    detail: resolved.detail === "smart" ? "smart" : "detailed",
+    estimatedPu,
+  });
+  const preview = assemblePreview(plan, entries, resolved.maxPx);
+  const entry: CompareArtifactEntry = {
+    stats,
+    ...preview,
+    bbox: [
+      plan.grid.bbox[0],
+      plan.grid.bbox[1],
+      plan.grid.bbox[2],
+      plan.grid.bbox[3],
+    ],
+    geometry: resolved.area.geometry,
+    events,
+    detail: {
+      mode: resolved.detail === "smart" ? "smart" : "detailed",
+      grid: {
+        width: plan.grid.width,
+        height: plan.grid.height,
+        bbox: [
+          plan.grid.bbox[0],
+          plan.grid.bbox[1],
+          plan.grid.bbox[2],
+          plan.grid.bbox[3],
+        ],
+        pxLon: plan.grid.pxLon,
+        pxLat: plan.grid.pxLat,
+      },
+      cols: plan.cols,
+      rows: plan.rows,
+      blockPx: plan.blockPx,
+      overlapPx: plan.overlapPx,
+      blocks: entries.map((block) => ({
+        index: block.index,
+        i: plan.blocks[block.index]!.i,
+        j: plan.blocks[block.index]!.j,
+        core: block.core,
+        expanded: block.expanded,
+        bbox: block.bbox,
+        width: block.width,
+        height: block.height,
+      })),
+      unions,
+      blocksTotal: plan.blocks.length,
+      estimatedPu,
+      ...(options.failedBlocks && options.failedBlocks.length > 0
+        ? { failedBlocks: options.failedBlocks }
+        : {}),
+    },
+  };
+  detailResultCache.set(resolved.key, entry, env.IMAGERY_CACHE_TTL_SECONDS);
+  return entry;
 }
 
 /* ------------------------------------------------------------------ */

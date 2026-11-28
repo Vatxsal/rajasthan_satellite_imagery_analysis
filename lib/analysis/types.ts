@@ -240,6 +240,8 @@ export interface AnalyzeDetail {
   blocksTotal: number;
   /** `/api/compare/tiles/{z}/{x}/{y}?…` — {z}/{x}/{y} are placeholders. */
   tiles: string;
+  /** Blocks that failed and were not merged (retryable). */
+  failedBlocks?: number[];
 }
 
 /** Structured AI summary the /api/compare/summary route returns. */

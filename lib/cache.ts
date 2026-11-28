@@ -127,6 +127,8 @@ export interface CompareDetailMeta {
   blocksTotal: number;
   /** Estimated PU of the whole detailed run (screening + selected blocks). */
   estimatedPu: number;
+  /** Blocks that failed client-side and were NOT merged (retryable). */
+  failedBlocks?: number[];
 }
 
 /** One classified detail block (deflated planes + core-scope counts). */

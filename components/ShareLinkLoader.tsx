@@ -190,6 +190,8 @@ async function openFromShareLink(): Promise<void> {
   compare.setSensitivity(link.sensitivity);
   compare.setMinPatchHa(link.minPatchHa);
   compare.setInputMode(link.inputMode);
+  // Phase-thresholds: restore the Custom overrides (single preset state).
+  compare.replaceThresholds(link.thresholds ?? null);
   useCompareStore.setState({ dateA: link.dateA, dateB: link.dateB });
 
   // 4. Stateless recompute — cache hit is instant, a cold cache re-runs.

@@ -9,7 +9,7 @@ interface Bucket {
 const WINDOW_MS = 60_000;
 
 /** Which rate-limit bucket a request consumes. */
-export type RateLimitKind = "api" | "tiles" | "compare" | "ai";
+export type RateLimitKind = "api" | "tiles" | "compare" | "compareBlock" | "ai";
 
 /**
  * Process-wide buckets (globalThis): each route graph would otherwise get its
@@ -20,6 +20,7 @@ const buckets = sharedInstance("rse.rateBuckets", (): Record<RateLimitKind, Map<
   api: new Map(),
   tiles: new Map(),
   compare: new Map(),
+  compareBlock: new Map(),
   ai: new Map(),
 }));
 
@@ -42,9 +43,11 @@ export function checkRateLimit(request: Request, kind: RateLimitKind = "api"): R
       ? env.RATE_LIMIT_TILES_PER_MIN
       : kind === "compare"
         ? env.COMPARE_RATE_LIMIT_PER_MIN
-        : kind === "ai"
-          ? env.AI_SUMMARY_RATE_LIMIT_PER_MIN
-          : env.RATE_LIMIT_PER_MIN;
+        : kind === "compareBlock"
+          ? env.COMPARE_BLOCK_RATE_LIMIT_PER_MIN
+          : kind === "ai"
+            ? env.AI_SUMMARY_RATE_LIMIT_PER_MIN
+            : env.RATE_LIMIT_PER_MIN;
   const map = buckets[kind];
   const key = getClientIp(request);
   const now = Date.now();
