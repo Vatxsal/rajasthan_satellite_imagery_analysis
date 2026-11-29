@@ -31,7 +31,8 @@ export const MAX_DOWNLOAD_PX = 2500;
 
 export interface DownloadTarget {
   name: string;
-  geometry: GeoJSON.Polygon;
+  /** Districts may be MultiPolygon (derived from dissolved tehsils). */
+  geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon;
   bbox: BBox;
 }
 

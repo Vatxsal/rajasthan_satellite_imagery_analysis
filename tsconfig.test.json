@@ -25,6 +25,7 @@
     "scripts/auth-new-user.ts",
     "scripts/docs-permissions.ts",
     "scripts/validate-boundaries.ts",
+    "scripts/import-official-boundaries.ts",
     "validation/**/*.ts",
     "types/*.d.ts"
   ]

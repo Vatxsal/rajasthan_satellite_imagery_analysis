@@ -112,7 +112,10 @@ function tehsilById(id: string): Tehsil | null {
   return {
     id: String(feature.properties?.id ?? id),
     name: String(feature.properties?.name ?? id),
-    districtId: String(feature.properties?.districtId ?? ""),
+    districtId: String(
+      feature.properties?.district_id ?? feature.properties?.districtId ?? "",
+    ),
+    boundaryStatus: "census2011_historic",
     geometry,
     bbox,
   };

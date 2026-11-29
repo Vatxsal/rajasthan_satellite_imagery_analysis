@@ -1,0 +1,2837 @@
+{
+ "version": "2026-11",
+ "source": "District_Tehsil_Master.xlsx (provided), English names added",
+ "districts": [
+  {
+   "id": "ajmer",
+   "name": "Ajmer",
+   "name_hi": "अजमेर",
+   "tehsils": [
+    {
+     "id": "ajmer--ajmer",
+     "name": "Ajmer",
+     "name_hi": "अजमेर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "ajmer--arain",
+     "name": "Arain",
+     "name_hi": "अराँई",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "ajmer--kishangarh",
+     "name": "Kishangarh",
+     "name_hi": "किशनगढ",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "ajmer--kekri",
+     "name": "Kekri",
+     "name_hi": "केकड़ी",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "ajmer--tantoti",
+     "name": "Tantoti",
+     "name_hi": "टांटोटी",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "ajmer--nasirabad",
+     "name": "Nasirabad",
+     "name_hi": "नसीराबाद",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "ajmer--pisangan",
+     "name": "Pisangan",
+     "name_hi": "पीसाँगन",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "ajmer--pushkar",
+     "name": "Pushkar",
+     "name_hi": "पुष्कर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "ajmer--bhinay",
+     "name": "Bhinay",
+     "name_hi": "भिनाय",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "ajmer--roopangarh",
+     "name": "Roopangarh",
+     "name_hi": "रूपनगढ़",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "ajmer--sarwar",
+     "name": "Sarwar",
+     "name_hi": "सरवाड",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "ajmer--sawar",
+     "name": "Sawar",
+     "name_hi": "सावर",
+     "boundary_status": "census2011_historic"
+    }
+   ]
+  },
+  {
+   "id": "alwar",
+   "name": "Alwar",
+   "name_hi": "अलवर",
+   "tehsils": [
+    {
+     "id": "alwar--alwar",
+     "name": "Alwar",
+     "name_hi": "अलवर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "alwar--kathumar",
+     "name": "Kathumar",
+     "name_hi": "कठूमर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "alwar--govindgarh",
+     "name": "Govindgarh",
+     "name_hi": "गोविन्दगढ",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "alwar--tehla",
+     "name": "Tehla",
+     "name_hi": "टहला",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "alwar--thanagazi",
+     "name": "Thanagazi",
+     "name_hi": "थानागाजी",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "alwar--naugaon",
+     "name": "Naugaon",
+     "name_hi": "नौगांवा",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "alwar--pratapgarh",
+     "name": "Pratapgarh",
+     "name_hi": "प्रतापगढ",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "alwar--malakhera",
+     "name": "Malakhera",
+     "name_hi": "मालाखेडा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "alwar--rajgarh",
+     "name": "Rajgarh",
+     "name_hi": "राजगढ़",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "alwar--ramgarh",
+     "name": "Ramgarh",
+     "name_hi": "रामगढ़",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "alwar--reni",
+     "name": "Reni",
+     "name_hi": "रैणी",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "alwar--laxmangarh",
+     "name": "Laxmangarh",
+     "name_hi": "लक्ष्मणगढ़",
+     "boundary_status": "census2011_historic"
+    }
+   ]
+  },
+  {
+   "id": "udaipur",
+   "name": "Udaipur",
+   "name_hi": "उदयपुर",
+   "tehsils": [
+    {
+     "id": "udaipur--rishabhdev",
+     "name": "Rishabhdev",
+     "name_hi": "ऋषभदेव",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "udaipur--kanod",
+     "name": "Kanod",
+     "name_hi": "कानोड",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "udaipur--kurabad",
+     "name": "Kurabad",
+     "name_hi": "कुरावड़",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "udaipur--kotra",
+     "name": "Kotra",
+     "name_hi": "कोटड़ा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "udaipur--kherwara",
+     "name": "Kherwara",
+     "name_hi": "खेरवाड़ा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "udaipur--girwa",
+     "name": "Girwa",
+     "name_hi": "गिर्वा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "udaipur--gogunda",
+     "name": "Gogunda",
+     "name_hi": "गोगुंदा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "udaipur--ghasa",
+     "name": "Ghasa",
+     "name_hi": "घासा",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "udaipur--jhadol",
+     "name": "Jhadol",
+     "name_hi": "झाडोल",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "udaipur--nayagaon",
+     "name": "Nayagaon",
+     "name_hi": "नयागांव",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "udaipur--phalasia",
+     "name": "Phalasia",
+     "name_hi": "फलासिया",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "udaipur--badgaon",
+     "name": "Badgaon",
+     "name_hi": "बडगाँव",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "udaipur--barapal",
+     "name": "Barapal",
+     "name_hi": "बारापाल",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "udaipur--bhindar",
+     "name": "Bhindar",
+     "name_hi": "भीण्डर",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "udaipur--mavli",
+     "name": "Mavli",
+     "name_hi": "मावली",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "udaipur--vallabhnagar",
+     "name": "Vallabhnagar",
+     "name_hi": "वल्लभनगर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "udaipur--sayra",
+     "name": "Sayra",
+     "name_hi": "सायरा",
+     "boundary_status": "pending_official_boundary"
+    }
+   ]
+  },
+  {
+   "id": "karauli",
+   "name": "Karauli",
+   "name_hi": "करौली",
+   "tehsils": [
+    {
+     "id": "karauli--karauli",
+     "name": "Karauli",
+     "name_hi": "करौली",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "karauli--todabhim",
+     "name": "Todabhim",
+     "name_hi": "टोडाभीम",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "karauli--nadoti",
+     "name": "Nadoti",
+     "name_hi": "नादौती",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "karauli--balghat",
+     "name": "Balghat",
+     "name_hi": "बालघाट",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "karauli--mandrayal",
+     "name": "Mandrayal",
+     "name_hi": "मंडरायल",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "karauli--masalpur",
+     "name": "Masalpur",
+     "name_hi": "मासलपुर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "karauli--shri-mahaveer-ji",
+     "name": "Shri Mahaveer Ji",
+     "name_hi": "श्रीमहावीर जी",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "karauli--sapotra",
+     "name": "Sapotra",
+     "name_hi": "सपोटरा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "karauli--suroth",
+     "name": "Suroth",
+     "name_hi": "सुरोठ",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "karauli--hindaun",
+     "name": "Hindaun",
+     "name_hi": "हिन्डौन",
+     "boundary_status": "census2011_historic"
+    }
+   ]
+  },
+  {
+   "id": "kotputli-behror",
+   "name": "Kotputli-Behror",
+   "name_hi": "कोटपूतली बहरोड़",
+   "tehsils": [
+    {
+     "id": "kotputli-behror--kotputli",
+     "name": "Kotputli",
+     "name_hi": "कोटपुतली",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "kotputli-behror--narayanpur",
+     "name": "Narayanpur",
+     "name_hi": "नारायणपुर",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "kotputli-behror--neemrana",
+     "name": "Neemrana",
+     "name_hi": "नीमराणा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "kotputli-behror--pawta",
+     "name": "Pawta",
+     "name_hi": "पावटा",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "kotputli-behror--behror",
+     "name": "Behror",
+     "name_hi": "बहरोड़",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "kotputli-behror--bansur",
+     "name": "Bansur",
+     "name_hi": "बानसूर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "kotputli-behror--mandhan",
+     "name": "Mandhan",
+     "name_hi": "मांढण",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "kotputli-behror--viratnagar",
+     "name": "Viratnagar",
+     "name_hi": "विराटनगर",
+     "boundary_status": "census2011_historic"
+    }
+   ]
+  },
+  {
+   "id": "kota",
+   "name": "Kota",
+   "name_hi": "कोटा",
+   "tehsils": [
+    {
+     "id": "kota--kanwas",
+     "name": "Kanwas",
+     "name_hi": "कनवास",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "kota--chechat",
+     "name": "Chechat",
+     "name_hi": "चेचट",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "kota--digod",
+     "name": "Digod",
+     "name_hi": "दिगोद",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "kota--pipalda",
+     "name": "Pipalda",
+     "name_hi": "पीपलदा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "kota--ramganj-mandi",
+     "name": "Ramganj Mandi",
+     "name_hi": "रामगँजमंडी",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "kota--ladpura",
+     "name": "Ladpura",
+     "name_hi": "लाडपुरा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "kota--sangod",
+     "name": "Sangod",
+     "name_hi": "साँगोद",
+     "boundary_status": "census2011_historic"
+    }
+   ]
+  },
+  {
+   "id": "khairthal-tijara",
+   "name": "Khairthal-Tijara",
+   "name_hi": "खैरथल तिजारा",
+   "tehsils": [
+    {
+     "id": "khairthal-tijara--kishangarh-bas",
+     "name": "Kishangarh Bas",
+     "name_hi": "किशनगढ़बास",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "khairthal-tijara--kotkasim",
+     "name": "Kotkasim",
+     "name_hi": "कोटकासिम",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "khairthal-tijara--khairthal",
+     "name": "Khairthal",
+     "name_hi": "खैरथल",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "khairthal-tijara--tapukara",
+     "name": "Tapukara",
+     "name_hi": "टपूकड़ा",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "khairthal-tijara--tijara",
+     "name": "Tijara",
+     "name_hi": "तिजारा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "khairthal-tijara--mundawar",
+     "name": "Mundawar",
+     "name_hi": "मुण्डावर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "khairthal-tijara--harsoli",
+     "name": "Harsoli",
+     "name_hi": "हरसोली",
+     "boundary_status": "pending_official_boundary"
+    }
+   ]
+  },
+  {
+   "id": "sri-ganganagar",
+   "name": "Sri Ganganagar",
+   "name_hi": "गंगानगर",
+   "tehsils": [
+    {
+     "id": "sri-ganganagar--anupgarh",
+     "name": "Anupgarh",
+     "name_hi": "अनूपगढ़",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "sri-ganganagar--ganganagar",
+     "name": "Ganganagar",
+     "name_hi": "गंगानगर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "sri-ganganagar--gajsinghpur",
+     "name": "Gajsinghpur",
+     "name_hi": "गजसिंघपुर",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "sri-ganganagar--ghadsana",
+     "name": "Ghadsana",
+     "name_hi": "घड़साना",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "sri-ganganagar--padampur",
+     "name": "Padampur",
+     "name_hi": "पदमपुर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "sri-ganganagar--raisinghnagar",
+     "name": "Raisinghnagar",
+     "name_hi": "रायसिंहनगर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "sri-ganganagar--rawla",
+     "name": "Rawla",
+     "name_hi": "रावला",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "sri-ganganagar--sri-karanpur",
+     "name": "Sri Karanpur",
+     "name_hi": "श्री करनपुर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "sri-ganganagar--sri-vijaynagar",
+     "name": "Sri Vijaynagar",
+     "name_hi": "श्रीविजयनगर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "sri-ganganagar--sadulshahar",
+     "name": "Sadulshahar",
+     "name_hi": "सादुलशहर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "sri-ganganagar--suratgarh",
+     "name": "Suratgarh",
+     "name_hi": "सूरतगढ",
+     "boundary_status": "census2011_historic"
+    }
+   ]
+  },
+  {
+   "id": "chittorgarh",
+   "name": "Chittorgarh",
+   "name_hi": "चित्तौड़गढ़",
+   "tehsils": [
+    {
+     "id": "chittorgarh--kapasan",
+     "name": "Kapasan",
+     "name_hi": "कपासन",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "chittorgarh--gangrar",
+     "name": "Gangrar",
+     "name_hi": "गंगरार",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "chittorgarh--chittorgarh",
+     "name": "Chittorgarh",
+     "name_hi": "चित्तौड़गढ़",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "chittorgarh--dungla",
+     "name": "Dungla",
+     "name_hi": "डूँगला",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "chittorgarh--nimbahera",
+     "name": "Nimbahera",
+     "name_hi": "निम्बाहेड़ा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "chittorgarh--badi-sadri",
+     "name": "Badi Sadri",
+     "name_hi": "बड़ीसादड़ी",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "chittorgarh--bassi",
+     "name": "Bassi",
+     "name_hi": "बस्सी",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "chittorgarh--begun",
+     "name": "Begun",
+     "name_hi": "बेगू",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "chittorgarh--bhadesar",
+     "name": "Bhadesar",
+     "name_hi": "भदेसर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "chittorgarh--bhupalsagar",
+     "name": "Bhupalsagar",
+     "name_hi": "भुपाल सागर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "chittorgarh--rawatbhata",
+     "name": "Rawatbhata",
+     "name_hi": "रावतभाटा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "chittorgarh--rashmi",
+     "name": "Rashmi",
+     "name_hi": "राशमी",
+     "boundary_status": "census2011_historic"
+    }
+   ]
+  },
+  {
+   "id": "churu",
+   "name": "Churu",
+   "name_hi": "चूरू",
+   "tehsils": [
+    {
+     "id": "churu--churu",
+     "name": "Churu",
+     "name_hi": "चूरू",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "churu--taranagar",
+     "name": "Taranagar",
+     "name_hi": "तारानगर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "churu--bidasar",
+     "name": "Bidasar",
+     "name_hi": "बीदासर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "churu--bhanipura",
+     "name": "Bhanipura",
+     "name_hi": "भानीपुरा",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "churu--ratangarh",
+     "name": "Ratangarh",
+     "name_hi": "रतनगढ़",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "churu--rajgarh",
+     "name": "Rajgarh",
+     "name_hi": "राजगढ़",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "churu--rajaldesar",
+     "name": "Rajaldesar",
+     "name_hi": "राजलदेसर",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "churu--sardarshahar",
+     "name": "Sardarshahar",
+     "name_hi": "सरदारशहर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "churu--sidhmukh",
+     "name": "Sidhmukh",
+     "name_hi": "सिद्धमुख",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "churu--sujangarh",
+     "name": "Sujangarh",
+     "name_hi": "सुजानगढ़",
+     "boundary_status": "census2011_historic"
+    }
+   ]
+  },
+  {
+   "id": "jaipur",
+   "name": "Jaipur",
+   "name_hi": "जयपुर",
+   "tehsils": [
+    {
+     "id": "jaipur--aandhi",
+     "name": "Aandhi",
+     "name_hi": "आंधी",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "jaipur--amer",
+     "name": "Amer",
+     "name_hi": "आमेर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jaipur--kalwar",
+     "name": "Kalwar",
+     "name_hi": "कालवाड़",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "jaipur--kishangarh-renwal",
+     "name": "Kishangarh Renwal",
+     "name_hi": "किशनगढ रेनवाल",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jaipur--kotkhawda",
+     "name": "Kotkhawda",
+     "name_hi": "कोटखावदा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jaipur--chaksu",
+     "name": "Chaksu",
+     "name_hi": "चाकसू",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jaipur--chomu",
+     "name": "Chomu",
+     "name_hi": "चौमू",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jaipur--jamwa-ramgarh",
+     "name": "Jamwa Ramgarh",
+     "name_hi": "जमवारामगढ़",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jaipur--jaipur",
+     "name": "Jaipur",
+     "name_hi": "जयपुर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jaipur--jalsu",
+     "name": "Jalsu",
+     "name_hi": "जालसू",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "jaipur--jobner",
+     "name": "Jobner",
+     "name_hi": "जोबनेर",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "jaipur--tunga",
+     "name": "Tunga",
+     "name_hi": "तूंगा",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "jaipur--dudu",
+     "name": "Dudu",
+     "name_hi": "दूदू",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jaipur--phagi",
+     "name": "Phagi",
+     "name_hi": "फागी",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jaipur--phulera",
+     "name": "Phulera",
+     "name_hi": "फुलेरा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jaipur--bassi",
+     "name": "Bassi",
+     "name_hi": "बस्सी",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jaipur--madhorajpura",
+     "name": "Madhorajpura",
+     "name_hi": "माधोराजपुरा",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "jaipur--mauzamabad",
+     "name": "Mauzamabad",
+     "name_hi": "मौजमाबाद",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jaipur--rampura-dabri",
+     "name": "Rampura Dabri",
+     "name_hi": "रामपुरा डाबडी",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "jaipur--shahpura",
+     "name": "Shahpura",
+     "name_hi": "शाहपुरा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jaipur--sanganer",
+     "name": "Sanganer",
+     "name_hi": "साँगानेर",
+     "boundary_status": "census2011_historic"
+    }
+   ]
+  },
+  {
+   "id": "jalore",
+   "name": "Jalore",
+   "name_hi": "जालोर",
+   "tehsils": [
+    {
+     "id": "jalore--ahore",
+     "name": "Ahore",
+     "name_hi": "आहोर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jalore--chitalwana",
+     "name": "Chitalwana",
+     "name_hi": "चितलवाना",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jalore--jaswantpura",
+     "name": "Jaswantpura",
+     "name_hi": "जसवंतपुरा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jalore--jalore",
+     "name": "Jalore",
+     "name_hi": "जालोर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jalore--bagoda",
+     "name": "Bagoda",
+     "name_hi": "बागोडा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jalore--bhadrajun",
+     "name": "Bhadrajun",
+     "name_hi": "भाद्राजून",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "jalore--bhinmal",
+     "name": "Bhinmal",
+     "name_hi": "भीनमाल",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jalore--raniwara",
+     "name": "Raniwara",
+     "name_hi": "रानीवाड़ा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jalore--sanchore",
+     "name": "Sanchore",
+     "name_hi": "साँचौर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jalore--sayla",
+     "name": "Sayla",
+     "name_hi": "सायल",
+     "boundary_status": "census2011_historic"
+    }
+   ]
+  },
+  {
+   "id": "jaisalmer",
+   "name": "Jaisalmer",
+   "name_hi": "जैसलमेर",
+   "tehsils": [
+    {
+     "id": "jaisalmer--jaisalmer",
+     "name": "Jaisalmer",
+     "name_hi": "जैसलमेर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jaisalmer--pokaran",
+     "name": "Pokaran",
+     "name_hi": "पोकरण",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jaisalmer--fatehgarh",
+     "name": "Fatehgarh",
+     "name_hi": "फतहगढ",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jaisalmer--phalsund",
+     "name": "Phalsund",
+     "name_hi": "फलसुण्ड",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "jaisalmer--bhaniyana",
+     "name": "Bhaniyana",
+     "name_hi": "भणियाणा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jaisalmer--ramgarh",
+     "name": "Ramgarh",
+     "name_hi": "रामगढ़",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "jaisalmer--sam",
+     "name": "Sam",
+     "name_hi": "सम",
+     "boundary_status": "pending_official_boundary"
+    }
+   ]
+  },
+  {
+   "id": "jodhpur",
+   "name": "Jodhpur",
+   "name_hi": "जोधपुर",
+   "tehsils": [
+    {
+     "id": "jodhpur--osian",
+     "name": "Osian",
+     "name_hi": "ओसियाँ",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jodhpur--kudi-bhagtasni",
+     "name": "Kudi Bhagtasni",
+     "name_hi": "कुड़ी भगतासनी",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "jodhpur--chamu",
+     "name": "Chamu",
+     "name_hi": "चामू",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "jodhpur--jodhpur",
+     "name": "Jodhpur",
+     "name_hi": "जोधपुर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jodhpur--jhanwar",
+     "name": "Jhanwar",
+     "name_hi": "झंवर",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "jodhpur--tinwari",
+     "name": "Tinwari",
+     "name_hi": "तिवरी",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jodhpur--pipar-city",
+     "name": "Pipar City",
+     "name_hi": "पीपाङ शहर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jodhpur--balesar",
+     "name": "Balesar",
+     "name_hi": "बालेसर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jodhpur--baori",
+     "name": "Baori",
+     "name_hi": "बावङी",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jodhpur--bilara",
+     "name": "Bilara",
+     "name_hi": "बिलाड़ा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jodhpur--bhopalgarh",
+     "name": "Bhopalgarh",
+     "name_hi": "भोपालगढ़",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jodhpur--luni",
+     "name": "Luni",
+     "name_hi": "लूणी",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jodhpur--shekhala",
+     "name": "Shekhala",
+     "name_hi": "शेखाला",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "jodhpur--shergarh",
+     "name": "Shergarh",
+     "name_hi": "शेरगढ़",
+     "boundary_status": "census2011_historic"
+    }
+   ]
+  },
+  {
+   "id": "jhalawar",
+   "name": "Jhalawar",
+   "name_hi": "झालावाड़",
+   "tehsils": [
+    {
+     "id": "jhalawar--aklera",
+     "name": "Aklera",
+     "name_hi": "अकलेरा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jhalawar--asnawar",
+     "name": "Asnawar",
+     "name_hi": "असनावर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jhalawar--khanpur",
+     "name": "Khanpur",
+     "name_hi": "खानपुर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jhalawar--gangdhar",
+     "name": "Gangdhar",
+     "name_hi": "गंगधार",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jhalawar--jhalrapatan",
+     "name": "Jhalrapatan",
+     "name_hi": "झालरापाटन",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jhalawar--dag",
+     "name": "Dag",
+     "name_hi": "डग",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "jhalawar--pachpahar",
+     "name": "Pachpahar",
+     "name_hi": "पचपहाड़",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jhalawar--pirawa",
+     "name": "Pirawa",
+     "name_hi": "पिड़ावा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jhalawar--bakani",
+     "name": "Bakani",
+     "name_hi": "बकानी",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "jhalawar--manoharthana",
+     "name": "Manoharthana",
+     "name_hi": "मनोहरथाना",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jhalawar--raipur",
+     "name": "Raipur",
+     "name_hi": "रायपुर",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "jhalawar--sunel",
+     "name": "Sunel",
+     "name_hi": "सुनेल",
+     "boundary_status": "pending_official_boundary"
+    }
+   ]
+  },
+  {
+   "id": "jhunjhunu",
+   "name": "Jhunjhunu",
+   "name_hi": "झूंझुनू",
+   "tehsils": [
+    {
+     "id": "jhunjhunu--udaipurwati",
+     "name": "Udaipurwati",
+     "name_hi": "उदयपुरवाटी",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jhunjhunu--khetri",
+     "name": "Khetri",
+     "name_hi": "खेतड़ी",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jhunjhunu--gudha-gorji",
+     "name": "Gudha Gorji",
+     "name_hi": "गुढागौड़जी",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "jhunjhunu--chirawa",
+     "name": "Chirawa",
+     "name_hi": "चिडावा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jhunjhunu--jhunjhunu",
+     "name": "Jhunjhunu",
+     "name_hi": "झूंझुनू",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jhunjhunu--nawalgarh",
+     "name": "Nawalgarh",
+     "name_hi": "नवलगढ़",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jhunjhunu--pilani",
+     "name": "Pilani",
+     "name_hi": "पिलानी",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "jhunjhunu--bissau",
+     "name": "Bissau",
+     "name_hi": "बिसाऊ",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "jhunjhunu--buhana",
+     "name": "Buhana",
+     "name_hi": "बुहाना",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jhunjhunu--mandawa",
+     "name": "Mandawa",
+     "name_hi": "मण्डावा",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "jhunjhunu--malsisar",
+     "name": "Malsisar",
+     "name_hi": "मलसीसर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "jhunjhunu--surajgarh",
+     "name": "Surajgarh",
+     "name_hi": "सूरजगढ",
+     "boundary_status": "census2011_historic"
+    }
+   ]
+  },
+  {
+   "id": "tonk",
+   "name": "Tonk",
+   "name_hi": "टोंक",
+   "tehsils": [
+    {
+     "id": "tonk--aligarh",
+     "name": "Aligarh",
+     "name_hi": "अलीगढ",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "tonk--uniara",
+     "name": "Uniara",
+     "name_hi": "ऊनियारा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "tonk--tonk",
+     "name": "Tonk",
+     "name_hi": "टोंक",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "tonk--todaraisingh",
+     "name": "Todaraisingh",
+     "name_hi": "टोडारायसिंह",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "tonk--duni",
+     "name": "Duni",
+     "name_hi": "दूनी",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "tonk--deoli",
+     "name": "Deoli",
+     "name_hi": "देवली",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "tonk--nagar-fort",
+     "name": "Nagar Fort",
+     "name_hi": "नगरफोर्ट",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "tonk--niwai",
+     "name": "Niwai",
+     "name_hi": "निवाई",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "tonk--piploo",
+     "name": "Piploo",
+     "name_hi": "पीपलू",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "tonk--malpura",
+     "name": "Malpura",
+     "name_hi": "मालपुरा",
+     "boundary_status": "census2011_historic"
+    }
+   ]
+  },
+  {
+   "id": "deeg",
+   "name": "Deeg",
+   "name_hi": "डीग",
+   "tehsils": [
+    {
+     "id": "deeg--kaman",
+     "name": "Kaman",
+     "name_hi": "कामाँ",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "deeg--kumher",
+     "name": "Kumher",
+     "name_hi": "कुम्हेर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "deeg--januthar",
+     "name": "Januthar",
+     "name_hi": "जनूथर",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "deeg--jurhara",
+     "name": "Jurhara",
+     "name_hi": "जुरेहरा",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "deeg--deeg",
+     "name": "Deeg",
+     "name_hi": "डीग",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "deeg--nagar",
+     "name": "Nagar",
+     "name_hi": "नगर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "deeg--pahari",
+     "name": "Pahari",
+     "name_hi": "पहाड़ी",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "deeg--rarah",
+     "name": "Rarah",
+     "name_hi": "रारह",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "deeg--sikri",
+     "name": "Sikri",
+     "name_hi": "सीकरी",
+     "boundary_status": "pending_official_boundary"
+    }
+   ]
+  },
+  {
+   "id": "didwana-kuchaman",
+   "name": "Didwana-Kuchaman",
+   "name_hi": "डीडवाना कुचामन",
+   "tehsils": [
+    {
+     "id": "didwana-kuchaman--kuchaman-city",
+     "name": "Kuchaman City",
+     "name_hi": "कुचामन",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "didwana-kuchaman--chhoti-khatu",
+     "name": "Chhoti Khatu",
+     "name_hi": "छोटी खाटू",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "didwana-kuchaman--didwana",
+     "name": "Didwana",
+     "name_hi": "डीडवाना",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "didwana-kuchaman--nawa",
+     "name": "Nawa",
+     "name_hi": "नावां",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "didwana-kuchaman--parbatsar",
+     "name": "Parbatsar",
+     "name_hi": "परबतसर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "didwana-kuchaman--makrana",
+     "name": "Makrana",
+     "name_hi": "मकराना",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "didwana-kuchaman--maulasar",
+     "name": "Maulasar",
+     "name_hi": "मौलासर",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "didwana-kuchaman--ladnun",
+     "name": "Ladnun",
+     "name_hi": "लाडनूँ",
+     "boundary_status": "census2011_historic"
+    }
+   ]
+  },
+  {
+   "id": "dungarpur",
+   "name": "Dungarpur",
+   "name_hi": "डूँगरपुर",
+   "tehsils": [
+    {
+     "id": "dungarpur--aspur",
+     "name": "Aspur",
+     "name_hi": "आसपुर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "dungarpur--obri",
+     "name": "Obri",
+     "name_hi": "ओबरी",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "dungarpur--galiyakot",
+     "name": "Galiyakot",
+     "name_hi": "गलियाकोट",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "dungarpur--gamdi-ahada",
+     "name": "Gamdi Ahada",
+     "name_hi": "गामडी अहाड़ा",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "dungarpur--chikhli",
+     "name": "Chikhli",
+     "name_hi": "चिखली",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "dungarpur--jhontri",
+     "name": "Jhontri",
+     "name_hi": "झौथरीपाल",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "dungarpur--dungarpur",
+     "name": "Dungarpur",
+     "name_hi": "डूँगरपुर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "dungarpur--dowda",
+     "name": "Dowda",
+     "name_hi": "दोवड़ा",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "dungarpur--paldewal",
+     "name": "Paldewal",
+     "name_hi": "पालदेवल",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "dungarpur--bichhiwara",
+     "name": "Bichhiwara",
+     "name_hi": "बिछिवाड़ा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "dungarpur--sagwara",
+     "name": "Sagwara",
+     "name_hi": "सागवाड़ा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "dungarpur--sabla",
+     "name": "Sabla",
+     "name_hi": "साबला",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "dungarpur--simalwara",
+     "name": "Simalwara",
+     "name_hi": "सीमलवाड़ा",
+     "boundary_status": "census2011_historic"
+    }
+   ]
+  },
+  {
+   "id": "dausa",
+   "name": "Dausa",
+   "name_hi": "दौसा",
+   "tehsils": [
+    {
+     "id": "dausa--kundal",
+     "name": "Kundal",
+     "name_hi": "कुंडल",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "dausa--dausa",
+     "name": "Dausa",
+     "name_hi": "दौसा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "dausa--nangal-rajawatan",
+     "name": "Nangal Rajawatan",
+     "name_hi": "नांगलराजावतान",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "dausa--nirjharna",
+     "name": "Nirjharna",
+     "name_hi": "निर्झरना",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "dausa--paparda",
+     "name": "Paparda",
+     "name_hi": "पापड्डा",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "dausa--baswa",
+     "name": "Baswa",
+     "name_hi": "बसवा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "dausa--behrawanda",
+     "name": "Behrawanda",
+     "name_hi": "बहरावण्डा",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "dausa--bandikui",
+     "name": "Bandikui",
+     "name_hi": "बांदीकुई",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "dausa--bejupada",
+     "name": "Bejupada",
+     "name_hi": "बैजूपाडा",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "dausa--bhandarej",
+     "name": "Bhandarej",
+     "name_hi": "भाण्डारेज",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "dausa--mandawar",
+     "name": "Mandawar",
+     "name_hi": "मण्डावर",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "dausa--mahwa",
+     "name": "Mahwa",
+     "name_hi": "महवा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "dausa--ramgarh-pachwara",
+     "name": "Ramgarh Pachwara",
+     "name_hi": "रामगढपचवारा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "dausa--rahuwas",
+     "name": "Rahuwas",
+     "name_hi": "राहूवास",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "dausa--lawan",
+     "name": "Lawan",
+     "name_hi": "लवाण",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "dausa--lalsot",
+     "name": "Lalsot",
+     "name_hi": "लालसोट",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "dausa--sikrai",
+     "name": "Sikrai",
+     "name_hi": "सिकराय",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "dausa--sainthal",
+     "name": "Sainthal",
+     "name_hi": "सैंथल",
+     "boundary_status": "pending_official_boundary"
+    }
+   ]
+  },
+  {
+   "id": "dholpur",
+   "name": "Dholpur",
+   "name_hi": "धौलपुर",
+   "tehsils": [
+    {
+     "id": "dholpur--dholpur",
+     "name": "Dholpur",
+     "name_hi": "धौलपुर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "dholpur--basai-nawab",
+     "name": "Basai Nawab",
+     "name_hi": "बसईनबाव",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "dholpur--baseri",
+     "name": "Baseri",
+     "name_hi": "बसेड़ी",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "dholpur--bari",
+     "name": "Bari",
+     "name_hi": "बाड़ी",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "dholpur--mania",
+     "name": "Mania",
+     "name_hi": "मनिया",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "dholpur--rajakhera",
+     "name": "Rajakhera",
+     "name_hi": "रा़जाखेड़ा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "dholpur--sarmathura",
+     "name": "Sarmathura",
+     "name_hi": "सरमथुरा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "dholpur--sepau",
+     "name": "Sepau",
+     "name_hi": "सेंपऊ",
+     "boundary_status": "census2011_historic"
+    }
+   ]
+  },
+  {
+   "id": "nagaur",
+   "name": "Nagaur",
+   "name_hi": "नागौर",
+   "tehsils": [
+    {
+     "id": "nagaur--khinwsar",
+     "name": "Khinwsar",
+     "name_hi": "खींवसर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "nagaur--jayal",
+     "name": "Jayal",
+     "name_hi": "जायल",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "nagaur--degana",
+     "name": "Degana",
+     "name_hi": "डेगाना",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "nagaur--deh",
+     "name": "Deh",
+     "name_hi": "डेह",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "nagaur--nagaur",
+     "name": "Nagaur",
+     "name_hi": "नागौर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "nagaur--mundwa",
+     "name": "Mundwa",
+     "name_hi": "मूण्डवा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "nagaur--merta",
+     "name": "Merta",
+     "name_hi": "मेड़ता",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "nagaur--riyan-badi",
+     "name": "Riyan Badi",
+     "name_hi": "रिंयाबङी",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "nagaur--sanju",
+     "name": "Sanju",
+     "name_hi": "साँजू",
+     "boundary_status": "pending_official_boundary"
+    }
+   ]
+  },
+  {
+   "id": "pali",
+   "name": "Pali",
+   "name_hi": "पाली",
+   "tehsils": [
+    {
+     "id": "pali--desuri",
+     "name": "Desuri",
+     "name_hi": "देसूरी",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "pali--pali",
+     "name": "Pali",
+     "name_hi": "पाली",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "pali--bali",
+     "name": "Bali",
+     "name_hi": "बाली",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "pali--marwar-junction",
+     "name": "Marwar Junction",
+     "name_hi": "मारवाड़ जंक्शन",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "pali--rani",
+     "name": "Rani",
+     "name_hi": "रानी",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "pali--rohat",
+     "name": "Rohat",
+     "name_hi": "रोहट",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "pali--sumerpur",
+     "name": "Sumerpur",
+     "name_hi": "सुमेरपुर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "pali--sojat",
+     "name": "Sojat",
+     "name_hi": "सोजत",
+     "boundary_status": "census2011_historic"
+    }
+   ]
+  },
+  {
+   "id": "pratapgarh",
+   "name": "Pratapgarh",
+   "name_hi": "प्रतापगढ",
+   "tehsils": [
+    {
+     "id": "pratapgarh--arnod",
+     "name": "Arnod",
+     "name_hi": "अरनोद",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "pratapgarh--chhoti-sadri",
+     "name": "Chhoti Sadri",
+     "name_hi": "छोटीसादडी",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "pratapgarh--dalot",
+     "name": "Dalot",
+     "name_hi": "दलोट",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "pratapgarh--dhariyawad",
+     "name": "Dhariyawad",
+     "name_hi": "धरियावद",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "pratapgarh--peepalkhunt",
+     "name": "Peepalkhunt",
+     "name_hi": "पिपलखुँट",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "pratapgarh--pratapgarh",
+     "name": "Pratapgarh",
+     "name_hi": "प्रतापगढ",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "pratapgarh--suhagpura",
+     "name": "Suhagpura",
+     "name_hi": "सुहागपुरा",
+     "boundary_status": "pending_official_boundary"
+    }
+   ]
+  },
+  {
+   "id": "phalodi",
+   "name": "Phalodi",
+   "name_hi": "फलोदी",
+   "tehsils": [
+    {
+     "id": "phalodi--aau",
+     "name": "Aau",
+     "name_hi": "आऊ",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "phalodi--ghantiyali",
+     "name": "Ghantiyali",
+     "name_hi": "घंटियाली",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "phalodi--dechu",
+     "name": "Dechu",
+     "name_hi": "देचू",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "phalodi--phalodi",
+     "name": "Phalodi",
+     "name_hi": "फलोदी",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "phalodi--bap",
+     "name": "Bap",
+     "name_hi": "बाप",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "phalodi--bapini",
+     "name": "Bapini",
+     "name_hi": "बापिणी",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "phalodi--lohawat",
+     "name": "Lohawat",
+     "name_hi": "लोहावट",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "phalodi--setrawa",
+     "name": "Setrawa",
+     "name_hi": "सेतरावा",
+     "boundary_status": "pending_official_boundary"
+    }
+   ]
+  },
+  {
+   "id": "banswara",
+   "name": "Banswara",
+   "name_hi": "बाँसवाड़ा",
+   "tehsils": [
+    {
+     "id": "banswara--abapura",
+     "name": "Abapura",
+     "name_hi": "अबापुरा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "banswara--arthuna",
+     "name": "Arthuna",
+     "name_hi": "अरथूना",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "banswara--anandpuri",
+     "name": "Anandpuri",
+     "name_hi": "आनन्दपुरी",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "banswara--kushalgarh",
+     "name": "Kushalgarh",
+     "name_hi": "कुशलगढ़",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "banswara--garhi",
+     "name": "Garhi",
+     "name_hi": "गढ़ी",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "banswara--ganoda",
+     "name": "Ganoda",
+     "name_hi": "गनोड़ा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "banswara--gangadtalai",
+     "name": "Gangadtalai",
+     "name_hi": "गाँगड़तलाई",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "banswara--ghatol",
+     "name": "Ghatol",
+     "name_hi": "घाटोल",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "banswara--chhoti-sarwan",
+     "name": "Chhoti Sarwan",
+     "name_hi": "छोटी-सरवन",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "banswara--banswara",
+     "name": "Banswara",
+     "name_hi": "बाँसवाड़ा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "banswara--bagidora",
+     "name": "Bagidora",
+     "name_hi": "बागीडोरा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "banswara--sajjangarh",
+     "name": "Sajjangarh",
+     "name_hi": "सज्जनगढ",
+     "boundary_status": "census2011_historic"
+    }
+   ]
+  },
+  {
+   "id": "barmer",
+   "name": "Barmer",
+   "name_hi": "बाड़मेर",
+   "tehsils": [
+    {
+     "id": "barmer--gadra-road",
+     "name": "Gadra Road",
+     "name_hi": "गडरारोड",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "barmer--chohtan",
+     "name": "Chohtan",
+     "name_hi": "चौहटन",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "barmer--dhanau",
+     "name": "Dhanau",
+     "name_hi": "धनाऊ",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "barmer--nokhra",
+     "name": "Nokhra",
+     "name_hi": "नौखड़ा",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "barmer--batadu",
+     "name": "Batadu",
+     "name_hi": "बाटाडू",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "barmer--barmer",
+     "name": "Barmer",
+     "name_hi": "बाड़मेर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "barmer--barmer-gramin",
+     "name": "Barmer Gramin",
+     "name_hi": "बाड़मेर ग्रामीण",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "barmer--baytu",
+     "name": "Baytu",
+     "name_hi": "बायतु",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "barmer--ramsar",
+     "name": "Ramsar",
+     "name_hi": "रामसर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "barmer--sheo",
+     "name": "Sheo",
+     "name_hi": "शिव",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "barmer--sedwa",
+     "name": "Sedwa",
+     "name_hi": "सेङवा",
+     "boundary_status": "census2011_historic"
+    }
+   ]
+  },
+  {
+   "id": "baran",
+   "name": "Baran",
+   "name_hi": "बाराँ",
+   "tehsils": [
+    {
+     "id": "baran--atru",
+     "name": "Atru",
+     "name_hi": "अटरू",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "baran--antah",
+     "name": "Antah",
+     "name_hi": "अन्ता",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "baran--kishanganj",
+     "name": "Kishanganj",
+     "name_hi": "किशनगँज",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "baran--chhabra",
+     "name": "Chhabra",
+     "name_hi": "छबड़ा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "baran--chhipabarod",
+     "name": "Chhipabarod",
+     "name_hi": "छिपाबड़ोद",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "baran--baran",
+     "name": "Baran",
+     "name_hi": "बाराँ",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "baran--mangrol",
+     "name": "Mangrol",
+     "name_hi": "माँगरोल",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "baran--shahbad",
+     "name": "Shahbad",
+     "name_hi": "शाहबाद",
+     "boundary_status": "census2011_historic"
+    }
+   ]
+  },
+  {
+   "id": "balotra",
+   "name": "Balotra",
+   "name_hi": "बालोतरा",
+   "tehsils": [
+    {
+     "id": "balotra--kalyanpur",
+     "name": "Kalyanpur",
+     "name_hi": "कल्याणपुर",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "balotra--gida",
+     "name": "Gida",
+     "name_hi": "गिङा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "balotra--gudha-malani",
+     "name": "Gudha Malani",
+     "name_hi": "गुढामलानी",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "balotra--dhorimanna",
+     "name": "Dhorimanna",
+     "name_hi": "धोरीमन्ना",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "balotra--pachpadra",
+     "name": "Pachpadra",
+     "name_hi": "पचपदरा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "balotra--patodi",
+     "name": "Patodi",
+     "name_hi": "पाटोदी",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "balotra--samdari",
+     "name": "Samdari",
+     "name_hi": "समदड़ी",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "balotra--sindhari",
+     "name": "Sindhari",
+     "name_hi": "सिणधरी",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "balotra--siwana",
+     "name": "Siwana",
+     "name_hi": "सिवाना",
+     "boundary_status": "census2011_historic"
+    }
+   ]
+  },
+  {
+   "id": "bikaner",
+   "name": "Bikaner",
+   "name_hi": "बीकानेर",
+   "tehsils": [
+    {
+     "id": "bikaner--kolayat",
+     "name": "Kolayat",
+     "name_hi": "कोलायत",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "bikaner--khajuwala",
+     "name": "Khajuwala",
+     "name_hi": "खाजूवाला",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "bikaner--sri-dungargarh",
+     "name": "Sri Dungargarh",
+     "name_hi": "ङूगरगढ़",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "bikaner--chhatargarh",
+     "name": "Chhatargarh",
+     "name_hi": "छत्तरगढ़",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "bikaner--jasrasar",
+     "name": "Jasrasar",
+     "name_hi": "जसरासर",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "bikaner--nokha",
+     "name": "Nokha",
+     "name_hi": "नोखा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "bikaner--pugal",
+     "name": "Pugal",
+     "name_hi": "पूगल",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "bikaner--bajju",
+     "name": "Bajju",
+     "name_hi": "बज्जू",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "bikaner--bikaner",
+     "name": "Bikaner",
+     "name_hi": "बीकानेर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "bikaner--lunkaransar",
+     "name": "Lunkaransar",
+     "name_hi": "लूणकरणसर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "bikaner--handa",
+     "name": "Handa",
+     "name_hi": "हदा",
+     "boundary_status": "pending_official_boundary"
+    }
+   ]
+  },
+  {
+   "id": "bundi",
+   "name": "Bundi",
+   "name_hi": "बूँदी",
+   "tehsils": [
+    {
+     "id": "bundi--indergarh",
+     "name": "Indergarh",
+     "name_hi": "ईन्द्रगढ़",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "bundi--keshoraipatan",
+     "name": "Keshoraipatan",
+     "name_hi": "केशोरायपाटन",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "bundi--taleda",
+     "name": "Taleda",
+     "name_hi": "तालेड़ा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "bundi--nainwa",
+     "name": "Nainwa",
+     "name_hi": "नैनवा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "bundi--bundi",
+     "name": "Bundi",
+     "name_hi": "बून्दी",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "bundi--raithal",
+     "name": "Raithal",
+     "name_hi": "रायथल",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "bundi--hindoli",
+     "name": "Hindoli",
+     "name_hi": "हिण्डोली",
+     "boundary_status": "census2011_historic"
+    }
+   ]
+  },
+  {
+   "id": "beawar",
+   "name": "Beawar",
+   "name_hi": "ब्यावर",
+   "tehsils": [
+    {
+     "id": "beawar--jaitaran",
+     "name": "Jaitaran",
+     "name_hi": "जैतारण",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "beawar--tatgarh",
+     "name": "Tatgarh",
+     "name_hi": "टाटगढ़",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "beawar--badnor",
+     "name": "Badnor",
+     "name_hi": "बदनौर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "beawar--vijaynagar",
+     "name": "Vijaynagar",
+     "name_hi": "बिजयनगर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "beawar--beawar",
+     "name": "Beawar",
+     "name_hi": "ब्यावर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "beawar--masuda",
+     "name": "Masuda",
+     "name_hi": "मसूदा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "beawar--raipur",
+     "name": "Raipur",
+     "name_hi": "रायपुर",
+     "boundary_status": "census2011_historic"
+    }
+   ]
+  },
+  {
+   "id": "bharatpur",
+   "name": "Bharatpur",
+   "name_hi": "भरतपुर",
+   "tehsils": [
+    {
+     "id": "bharatpur--uchhain",
+     "name": "Uchhain",
+     "name_hi": "उच्चैन",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "bharatpur--nadbai",
+     "name": "Nadbai",
+     "name_hi": "नदबई",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "bharatpur--bayana",
+     "name": "Bayana",
+     "name_hi": "बयाना",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "bharatpur--weir",
+     "name": "Weir",
+     "name_hi": "बैर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "bharatpur--bharatpur",
+     "name": "Bharatpur",
+     "name_hi": "भरतपुर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "bharatpur--bhusawar",
+     "name": "Bhusawar",
+     "name_hi": "भुसावर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "bharatpur--rudawal",
+     "name": "Rudawal",
+     "name_hi": "रुदावल",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "bharatpur--rupbas",
+     "name": "Rupbas",
+     "name_hi": "रुपवास",
+     "boundary_status": "census2011_historic"
+    }
+   ]
+  },
+  {
+   "id": "bhilwara",
+   "name": "Bhilwara",
+   "name_hi": "भीलवाड़ा",
+   "tehsils": [
+    {
+     "id": "bhilwara--antali",
+     "name": "Antali",
+     "name_hi": "अंटाली",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "bhilwara--asind",
+     "name": "Asind",
+     "name_hi": "आसीन्द",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "bhilwara--kareda",
+     "name": "Kareda",
+     "name_hi": "करेड़ा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "bhilwara--kachhola",
+     "name": "Kachhola",
+     "name_hi": "काछोला",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "bhilwara--kotri",
+     "name": "Kotri",
+     "name_hi": "कोटड़ी",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "bhilwara--jahazpur",
+     "name": "Jahazpur",
+     "name_hi": "जहाजपुर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "bhilwara--phooliya-kalan",
+     "name": "Phooliya Kalan",
+     "name_hi": "फूलियाकलां",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "bhilwara--banera",
+     "name": "Banera",
+     "name_hi": "बनेड़ा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "bhilwara--bijolia",
+     "name": "Bijolia",
+     "name_hi": "बीजोलिया",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "bhilwara--bhilwara",
+     "name": "Bhilwara",
+     "name_hi": "भीलवाड़ा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "bhilwara--mandal",
+     "name": "Mandal",
+     "name_hi": "माँडल",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "bhilwara--mandalgarh",
+     "name": "Mandalgarh",
+     "name_hi": "माण्डलगढ़",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "bhilwara--raipur",
+     "name": "Raipur",
+     "name_hi": "रायपुरा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "bhilwara--shahpura",
+     "name": "Shahpura",
+     "name_hi": "शाहपुरा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "bhilwara--sahara",
+     "name": "Sahara",
+     "name_hi": "सहाड़ा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "bhilwara--hamirgarh",
+     "name": "Hamirgarh",
+     "name_hi": "हमीरगढ़",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "bhilwara--hurda",
+     "name": "Hurda",
+     "name_hi": "हुरड़ा",
+     "boundary_status": "census2011_historic"
+    }
+   ]
+  },
+  {
+   "id": "rajsamand",
+   "name": "Rajsamand",
+   "name_hi": "राजसमन्द",
+   "tehsils": [
+    {
+     "id": "rajsamand--amet",
+     "name": "Amet",
+     "name_hi": "आमेट",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "rajsamand--kumbhalgarh",
+     "name": "Kumbhalgarh",
+     "name_hi": "कुम्भलगढ़",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "rajsamand--kuwariya",
+     "name": "Kuwariya",
+     "name_hi": "कुवांरिया",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "rajsamand--khamnor",
+     "name": "Khamnor",
+     "name_hi": "खमनोर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "rajsamand--gadbor",
+     "name": "Gadbor",
+     "name_hi": "गढृबोर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "rajsamand--delwara",
+     "name": "Delwara",
+     "name_hi": "देलवाड़ा",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "rajsamand--deogarh",
+     "name": "Deogarh",
+     "name_hi": "देवगढ़",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "rajsamand--nathdwara",
+     "name": "Nathdwara",
+     "name_hi": "नाथद्वारा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "rajsamand--bhim",
+     "name": "Bhim",
+     "name_hi": "भीम",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "rajsamand--rajsamand",
+     "name": "Rajsamand",
+     "name_hi": "राजसमन्द",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "rajsamand--relmagra",
+     "name": "Relmagra",
+     "name_hi": "रेलमगरा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "rajsamand--sardargarh",
+     "name": "Sardargarh",
+     "name_hi": "सरदारगढ़",
+     "boundary_status": "pending_official_boundary"
+    }
+   ]
+  },
+  {
+   "id": "salumbar",
+   "name": "Salumbar",
+   "name_hi": "सलूम्बर",
+   "tehsils": [
+    {
+     "id": "salumbar--jhallara",
+     "name": "Jhallara",
+     "name_hi": "झल्लारा",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "salumbar--lasadiya",
+     "name": "Lasadiya",
+     "name_hi": "लसाडिया",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "salumbar--sarada",
+     "name": "Sarada",
+     "name_hi": "सराड़ा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "salumbar--salumbar",
+     "name": "Salumbar",
+     "name_hi": "सलूम्बर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "salumbar--semari",
+     "name": "Semari",
+     "name_hi": "सेमारी",
+     "boundary_status": "census2011_historic"
+    }
+   ]
+  },
+  {
+   "id": "sawai-madhopur",
+   "name": "Sawai Madhopur",
+   "name_hi": "सवाईमाधोपुर",
+   "tehsils": [
+    {
+     "id": "sawai-madhopur--gangapur-city",
+     "name": "Gangapur City",
+     "name_hi": "गंगापुरसिटी",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "sawai-madhopur--chauth-ka-barwara",
+     "name": "Chauth Ka Barwara",
+     "name_hi": "चौथ का बरवाड़ा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "sawai-madhopur--talawara",
+     "name": "Talawara",
+     "name_hi": "तलावड़ा",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "sawai-madhopur--barnala",
+     "name": "Barnala",
+     "name_hi": "बरनाला",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "sawai-madhopur--bamanwas",
+     "name": "Bamanwas",
+     "name_hi": "बामनवास",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "sawai-madhopur--bonli",
+     "name": "Bonli",
+     "name_hi": "बौंली",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "sawai-madhopur--malarna-dungar",
+     "name": "Malarna Dungar",
+     "name_hi": "मलाना ङूगर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "sawai-madhopur--mitrapura",
+     "name": "Mitrapura",
+     "name_hi": "मित्रपुरा",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "sawai-madhopur--wazirpur",
+     "name": "Wazirpur",
+     "name_hi": "वजीरपुर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "sawai-madhopur--sawai-madhopur",
+     "name": "Sawai Madhopur",
+     "name_hi": "सवाईमाधोपुर",
+     "boundary_status": "census2011_historic"
+    }
+   ]
+  },
+  {
+   "id": "sirohi",
+   "name": "Sirohi",
+   "name_hi": "सिरोही",
+   "tehsils": [
+    {
+     "id": "sirohi--abu-road",
+     "name": "Abu Road",
+     "name_hi": "आबूरोड़",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "sirohi--deldar",
+     "name": "Deldar",
+     "name_hi": "देलदर",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "sirohi--pindwara",
+     "name": "Pindwara",
+     "name_hi": "पिण्डवाड़ा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "sirohi--revdar",
+     "name": "Revdar",
+     "name_hi": "रेवदर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "sirohi--shivganj",
+     "name": "Shivganj",
+     "name_hi": "शिवगंज",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "sirohi--sirohi",
+     "name": "Sirohi",
+     "name_hi": "सिरोही",
+     "boundary_status": "census2011_historic"
+    }
+   ]
+  },
+  {
+   "id": "sikar",
+   "name": "Sikar",
+   "name_hi": "सीकर",
+   "tehsils": [
+    {
+     "id": "sikar--khandela",
+     "name": "Khandela",
+     "name_hi": "खण्डेला",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "sikar--dantaramgarh",
+     "name": "Dantaramgarh",
+     "name_hi": "दाँतारामगढ़",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "sikar--dhod",
+     "name": "Dhod",
+     "name_hi": "धोद",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "sikar--neem-ka-thana",
+     "name": "Neem Ka Thana",
+     "name_hi": "नीम का थाना",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "sikar--nechhwa",
+     "name": "Nechhwa",
+     "name_hi": "नेछवा",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "sikar--patan",
+     "name": "Patan",
+     "name_hi": "पाटन",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "sikar--fatehpur",
+     "name": "Fatehpur",
+     "name_hi": "फतेहपुर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "sikar--ramgarh-shekhawati",
+     "name": "Ramgarh Shekhawati",
+     "name_hi": "रामगढ़ शेखावाटी",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "sikar--reengus",
+     "name": "Reengus",
+     "name_hi": "रींगस",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "sikar--laxmangarh",
+     "name": "Laxmangarh",
+     "name_hi": "लक्ष्मणगढ़",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "sikar--shri-madhopur",
+     "name": "Shri Madhopur",
+     "name_hi": "श्रीमाधोपुर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "sikar--sikar",
+     "name": "Sikar",
+     "name_hi": "सीकर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "sikar--sikar-gramin",
+     "name": "Sikar Gramin",
+     "name_hi": "सीकर ग्रामीण",
+     "boundary_status": "pending_official_boundary"
+    }
+   ]
+  },
+  {
+   "id": "hanumangarh",
+   "name": "Hanumangarh",
+   "name_hi": "हनुमानगढ़",
+   "tehsils": [
+    {
+     "id": "hanumangarh--tibi",
+     "name": "Tibi",
+     "name_hi": "टिब्बी",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "hanumangarh--nohar",
+     "name": "Nohar",
+     "name_hi": "नोहर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "hanumangarh--pallu",
+     "name": "Pallu",
+     "name_hi": "पल्लू",
+     "boundary_status": "pending_official_boundary"
+    },
+    {
+     "id": "hanumangarh--pilibanga",
+     "name": "Pilibanga",
+     "name_hi": "पिलीबँगा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "hanumangarh--bhadra",
+     "name": "Bhadra",
+     "name_hi": "भादरा",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "hanumangarh--rawatsar",
+     "name": "Rawatsar",
+     "name_hi": "रावतसर",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "hanumangarh--sangaria",
+     "name": "Sangaria",
+     "name_hi": "साँगरिया",
+     "boundary_status": "census2011_historic"
+    },
+    {
+     "id": "hanumangarh--hanumangarh",
+     "name": "Hanumangarh",
+     "name_hi": "हनुमानगढ़",
+     "boundary_status": "census2011_historic"
+    }
+   ]
+  }
+ ]
+}

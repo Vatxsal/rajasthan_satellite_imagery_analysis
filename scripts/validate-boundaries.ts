@@ -1,26 +1,20 @@
-/**
- * Boundary dataset validation CLI — prints the full report for the current
- * 41-district set (counts, names, geometry, tiling, area vs official,
- * legacy Census-2011 deltas, tehsil integrity). Exits non-zero on failure.
- *
- *   npm run validate:boundaries
- */
-import { validateBoundaries } from "../validation/boundaries";
+/** CLI: validate the administrative boundary dataset (see validation/boundaries.ts). */
+import { validateAdminBoundaries } from "../validation/boundaries";
 
-const result = validateBoundaries();
-
-console.log("Boundary validation — data/boundaries");
-for (const line of result.report) console.log(line);
-
-if (result.warnings.length > 0) {
-  console.log("\nwarnings:");
-  for (const warning of result.warnings) console.log(`  - ${warning}`);
+const { errors, warnings, metrics } = validateAdminBoundaries();
+console.log("Administrative boundaries — data/admin");
+console.log(
+  `  districts ${metrics.districtCount} (polygons ${metrics.districtPolygons}) · ` +
+    `tehsils ${metrics.tehsilCount} (${metrics.tehsilsWithBoundary} with boundary, ` +
+    `${metrics.tehsilsPending} pending) · tehsil polygons ${metrics.tehsilPolygons}`,
+);
+if (warnings.length > 0) {
+  console.log("\nWarnings:");
+  for (const warning of warnings) console.log(`  ! ${warning}`);
 }
-
-if (result.errors.length > 0) {
-  console.log("\nERRORS:");
-  for (const error of result.errors) console.log(`  - ${error}`);
-  process.exitCode = 1;
-} else {
-  console.log("\nOK — all boundary checks passed.");
+if (errors.length > 0) {
+  console.error("\nErrors:");
+  for (const error of errors) console.error(`  ✗ ${error}`);
+  process.exit(1);
 }
+console.log("\nAll boundary checks passed.");

@@ -11,6 +11,7 @@ import Button from "@/components/ui/Button";
 import Segmented from "@/components/ui/Segmented";
 import Select from "@/components/ui/Select";
 import Slider from "@/components/ui/Slider";
+import Tooltip from "@/components/ui/Tooltip";
 import FeatureLock, { useLocked } from "@/components/ui/FeatureLock";
 import { QuotaReadout } from "@/components/ui/FeatureLock";
 import DateCalendar from "./DateCalendar";
@@ -63,6 +64,10 @@ export default function FiltersPanel() {
   const districts = districtsState.data ?? [];
   const tehsils = tehsilsState.data ?? [];
   const ilrs = ilrsState.data ?? [];
+  const selectedTehsil = tehsils.find((t) => t.id === tehsilId) ?? null;
+  const pendingTehsilCount = tehsils.filter(
+    (t) => t.boundaryStatus === "pending_official_boundary",
+  ).length;
 
   const activePreset: DatePresetId =
     DATE_PRESETS.find(
@@ -134,17 +139,44 @@ export default function FiltersPanel() {
                   id="filter-tehsil"
                   value={tehsilId ?? ""}
                   placeholder="All tehsils"
+                  title={
+                    pendingTehsilCount > 0
+                      ? `${pendingTehsilCount} tehsil(s) were created after 2011 and have no official boundary yet — they cannot be analysed. Select the district, or draw an area with the Draw tool.`
+                      : undefined
+                  }
                   onChange={(event) => {
                     const value = event.target.value;
-                    setTehsil(tehsils.find((t) => t.id === value) ?? null);
+                    const next = tehsils.find((t) => t.id === value) ?? null;
+                    // Boundary-pending tehsils cannot be analysed.
+                    if (next && next.boundaryStatus === "pending_official_boundary") return;
+                    setTehsil(next);
                   }}
                 >
-                  {tehsils.map((tehsil) => (
-                    <option key={tehsil.id} value={tehsil.id}>
-                      {tehsil.name}
-                    </option>
-                  ))}
+                  {tehsils.map((tehsil) => {
+                    const pending = tehsil.boundaryStatus === "pending_official_boundary";
+                    const historic = tehsil.boundaryStatus === "census2011_historic";
+                    return (
+                      <option key={tehsil.id} value={tehsil.id} disabled={pending}>
+                        {tehsil.name}
+                        {pending ? " — Boundary pending" : historic ? " — Census 2011 boundary" : ""}
+                      </option>
+                    );
+                  })}
                 </Select>
+              )}
+              {selectedTehsil && selectedTehsil.boundaryStatus === "census2011_historic" && (
+                <Tooltip content="This extent is the Census 2011 sub-district boundary matched by name — it may differ from the current, official tehsil boundary.">
+                  <span className="mt-1 inline-flex cursor-help items-center gap-1 rounded-sm border border-border bg-surface-2 px-1.5 py-0.5 text-[10px] text-muted">
+                    Census 2011 boundary
+                  </span>
+                </Tooltip>
+              )}
+              {pendingTehsilCount > 0 && (
+                <p className="mt-1 text-[10px] leading-snug text-muted">
+                  {pendingTehsilCount} of {tehsils.length} tehsils here were created after 2011 and
+                  have no official boundary yet. They are listed but cannot be analysed — select the
+                  district, or draw an area with the Draw tool.
+                </p>
               )}
             </div>
           )}

@@ -548,9 +548,11 @@ async function loadAdminBoundaries(): Promise<AdminBoundaryData> {
       districts.map((d) => toFeature({ id: d.id, name: d.name }, d.geometry)),
     ),
     tehsils: featureCollection(
-      tehsils.map((t) =>
-        toFeature({ id: t.id, name: t.name, districtId: t.districtId }, t.geometry),
-      ),
+      tehsils
+        .filter((t) => t.geometry)
+        .map((t) =>
+          toFeature({ id: t.id, name: t.name, districtId: t.districtId }, t.geometry!),
+        ),
     ),
     ilrs: featureCollection(
       ilrs.map((i) =>

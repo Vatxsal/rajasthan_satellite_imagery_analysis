@@ -1,0 +1,425 @@
+﻿district_id,district_en,district_hi,tehsil_id,tehsil_en,tehsil_hi,boundary_status,lgd_name,lgd_old_district,lgd_subdistrict_code,census2011_code
+ajmer,Ajmer,अजमेर,ajmer--ajmer,Ajmer,अजमेर,census2011_historic,Ajmer,Ajmer,607,00607
+ajmer,Ajmer,अजमेर,ajmer--arain,Arain,अराँई,census2011_historic,Arain,Ajmer,6659,
+ajmer,Ajmer,अजमेर,ajmer--kishangarh,Kishangarh,किशनगढ,census2011_historic,Kishangarh,Ajmer,606,00606
+ajmer,Ajmer,अजमेर,ajmer--kekri,Kekri,केकड़ी,census2011_historic,Kekri,Ajmer,614,00614
+ajmer,Ajmer,अजमेर,ajmer--tantoti,Tantoti,टांटोटी,census2011_historic,Tantoli,Ajmer,6658,
+ajmer,Ajmer,अजमेर,ajmer--nasirabad,Nasirabad,नसीराबाद,census2011_historic,Nasirabad,Ajmer,611,00611
+ajmer,Ajmer,अजमेर,ajmer--pisangan,Pisangan,पीसाँगन,census2011_historic,Peesangan,Ajmer,608,00608
+ajmer,Ajmer,अजमेर,ajmer--pushkar,Pushkar,पुष्कर,census2011_historic,Pushkar,Ajmer,6655,
+ajmer,Ajmer,अजमेर,ajmer--bhinay,Bhinay,भिनाय,census2011_historic,Bhinay,Ajmer,612,00612
+ajmer,Ajmer,अजमेर,ajmer--roopangarh,Roopangarh,रूपनगढ़,census2011_historic,Roopangarh,Ajmer,6657,
+ajmer,Ajmer,अजमेर,ajmer--sarwar,Sarwar,सरवाड,census2011_historic,Sarwar,Ajmer,613,00613
+ajmer,Ajmer,अजमेर,ajmer--sawar,Sawar,सावर,census2011_historic,Sawar,Ajmer,6660,
+alwar,Alwar,अलवर,alwar--alwar,Alwar,अलवर,census2011_historic,Alwar,Alwar,499,00499
+alwar,Alwar,अलवर,alwar--kathumar,Kathumar,कठूमर,census2011_historic,Kathumar,Alwar,504,00504
+alwar,Alwar,अलवर,alwar--govindgarh,Govindgarh,गोविन्दगढ,census2011_historic,GOVINDGARH,Alwar,6383,
+alwar,Alwar,अलवर,alwar--tehla,Tehla,टहला,pending_official_boundary,,,,
+alwar,Alwar,अलवर,alwar--thanagazi,Thanagazi,थानागाजी,census2011_historic,Thanagazi,Alwar,501,00501
+alwar,Alwar,अलवर,alwar--naugaon,Naugaon,नौगांवा,pending_official_boundary,,,,
+alwar,Alwar,अलवर,alwar--pratapgarh,Pratapgarh,प्रतापगढ,pending_official_boundary,,,,
+alwar,Alwar,अलवर,alwar--malakhera,Malakhera,मालाखेडा,census2011_historic,MALAKHERA,Alwar,6382,
+alwar,Alwar,अलवर,alwar--rajgarh,Rajgarh,राजगढ़,census2011_historic,Rajgarh,Alwar,502,00502
+alwar,Alwar,अलवर,alwar--ramgarh,Ramgarh,रामगढ़,census2011_historic,Ramgarh,Alwar,498,00498
+alwar,Alwar,अलवर,alwar--reni,Reni,रैणी,census2011_historic,RENI,Alwar,6381,
+alwar,Alwar,अलवर,alwar--laxmangarh,Laxmangarh,लक्ष्मणगढ़,census2011_historic,Lachhmangarh,Alwar,503,00503
+udaipur,Udaipur,उदयपुर,udaipur--rishabhdev,Rishabhdev,ऋषभदेव,census2011_historic,Rishabhdeo,Udaipur,694,00694
+udaipur,Udaipur,उदयपुर,udaipur--kanod,Kanod,कानोड,pending_official_boundary,,,,
+udaipur,Udaipur,उदयपुर,udaipur--kurabad,Kurabad,कुरावड़,pending_official_boundary,,,,
+udaipur,Udaipur,उदयपुर,udaipur--kotra,Kotra,कोटड़ा,census2011_historic,Kotra,Udaipur,687,00687
+udaipur,Udaipur,उदयपुर,udaipur--kherwara,Kherwara,खेरवाड़ा,census2011_historic,Kherwara,Udaipur,695,00695
+udaipur,Udaipur,उदयपुर,udaipur--girwa,Girwa,गिर्वा,census2011_historic,Girwa,Udaipur,689,00689
+udaipur,Udaipur,उदयपुर,udaipur--gogunda,Gogunda,गोगुंदा,census2011_historic,Gogunda,Udaipur,686,00686
+udaipur,Udaipur,उदयपुर,udaipur--ghasa,Ghasa,घासा,pending_official_boundary,,,,
+udaipur,Udaipur,उदयपुर,udaipur--jhadol,Jhadol,झाडोल,census2011_historic,Jhadol,Udaipur,688,00688
+udaipur,Udaipur,उदयपुर,udaipur--nayagaon,Nayagaon,नयागांव,pending_official_boundary,,,,
+udaipur,Udaipur,उदयपुर,udaipur--phalasia,Phalasia,फलासिया,pending_official_boundary,,,,
+udaipur,Udaipur,उदयपुर,udaipur--badgaon,Badgaon,बडगाँव,census2011_historic,BARGAON,Udaipur,0,
+udaipur,Udaipur,उदयपुर,udaipur--barapal,Barapal,बारापाल,pending_official_boundary,,,,
+udaipur,Udaipur,उदयपुर,udaipur--bhindar,Bhindar,भीण्डर,pending_official_boundary,,,,
+udaipur,Udaipur,उदयपुर,udaipur--mavli,Mavli,मावली,census2011_historic,Mavli,Udaipur,685,00685
+udaipur,Udaipur,उदयपुर,udaipur--vallabhnagar,Vallabhnagar,वल्लभनगर,census2011_historic,Vallabhnagar,Udaipur,690,00690
+udaipur,Udaipur,उदयपुर,udaipur--sayra,Sayra,सायरा,pending_official_boundary,,,,
+karauli,Karauli,करौली,karauli--karauli,Karauli,करौली,census2011_historic,Karauli,Karauli,523,00523
+karauli,Karauli,करौली,karauli--todabhim,Todabhim,टोडाभीम,census2011_historic,Todabhim,Karauli,520,00520
+karauli,Karauli,करौली,karauli--nadoti,Nadoti,नादौती,census2011_historic,Nadoti,Karauli,521,00521
+karauli,Karauli,करौली,karauli--balghat,Balghat,बालघाट,pending_official_boundary,,,,
+karauli,Karauli,करौली,karauli--mandrayal,Mandrayal,मंडरायल,census2011_historic,Mandrayal,Karauli,524,00524
+karauli,Karauli,करौली,karauli--masalpur,Masalpur,मासलपुर,census2011_historic,Masalpur,Karauli,6379,
+karauli,Karauli,करौली,karauli--shri-mahaveer-ji,Shri Mahaveer Ji,श्रीमहावीर जी,pending_official_boundary,,,,
+karauli,Karauli,करौली,karauli--sapotra,Sapotra,सपोटरा,census2011_historic,Sapotra,Karauli,525,00525
+karauli,Karauli,करौली,karauli--suroth,Suroth,सुरोठ,pending_official_boundary,,,,
+karauli,Karauli,करौली,karauli--hindaun,Hindaun,हिन्डौन,census2011_historic,Hindaun,Karauli,522,00522
+kotputli-behror,Kotputli-Behror,कोटपूतली बहरोड़,kotputli-behror--kotputli,Kotputli,कोटपुतली,census2011_historic,Kotputli,Jaipur,538,00538
+kotputli-behror,Kotputli-Behror,कोटपूतली बहरोड़,kotputli-behror--narayanpur,Narayanpur,नारायणपुर,pending_official_boundary,,,,
+kotputli-behror,Kotputli-Behror,कोटपूतली बहरोड़,kotputli-behror--neemrana,Neemrana,नीमराणा,census2011_historic,NEEMRANA,Alwar,6380,
+kotputli-behror,Kotputli-Behror,कोटपूतली बहरोड़,kotputli-behror--pawta,Pawta,पावटा,pending_official_boundary,,,,
+kotputli-behror,Kotputli-Behror,कोटपूतली बहरोड़,kotputli-behror--behror,Behror,बहरोड़,census2011_historic,Behror,Alwar,493,00493
+kotputli-behror,Kotputli-Behror,कोटपूतली बहरोड़,kotputli-behror--bansur,Bansur,बानसूर,census2011_historic,Bansur,Alwar,500,00500
+kotputli-behror,Kotputli-Behror,कोटपूतली बहरोड़,kotputli-behror--mandhan,Mandhan,मांढण,pending_official_boundary,,,,
+kotputli-behror,Kotputli-Behror,कोटपूतली बहरोड़,kotputli-behror--viratnagar,Viratnagar,विराटनगर,census2011_historic,Viratnagar,Jaipur,539,00539
+kota,Kota,कोटा,kota--kanwas,Kanwas,कनवास,census2011_historic,Kanwas,Kota,6054,
+kota,Kota,कोटा,kota--chechat,Chechat,चेचट,pending_official_boundary,,,,
+kota,Kota,कोटा,kota--digod,Digod,दिगोद,census2011_historic,Digod,Kota,666,00666
+kota,Kota,कोटा,kota--pipalda,Pipalda,पीपलदा,census2011_historic,Pipalda,Kota,665,00665
+kota,Kota,कोटा,kota--ramganj-mandi,Ramganj Mandi,रामगँजमंडी,census2011_historic,Ramganj Mandi,Kota,668,00668
+kota,Kota,कोटा,kota--ladpura,Ladpura,लाडपुरा,census2011_historic,Ladpura,Kota,667,00667
+kota,Kota,कोटा,kota--sangod,Sangod,साँगोद,census2011_historic,Sangod,Kota,669,00669
+khairthal-tijara,Khairthal-Tijara,खैरथल तिजारा,khairthal-tijara--kishangarh-bas,Kishangarh Bas,किशनगढ़बास,census2011_historic,Kishangarh Bas,Alwar,497,00497
+khairthal-tijara,Khairthal-Tijara,खैरथल तिजारा,khairthal-tijara--kotkasim,Kotkasim,कोटकासिम,census2011_historic,Kotkasim,Alwar,495,00495
+khairthal-tijara,Khairthal-Tijara,खैरथल तिजारा,khairthal-tijara--khairthal,Khairthal,खैरथल,pending_official_boundary,,,,
+khairthal-tijara,Khairthal-Tijara,खैरथल तिजारा,khairthal-tijara--tapukara,Tapukara,टपूकड़ा,pending_official_boundary,,,,
+khairthal-tijara,Khairthal-Tijara,खैरथल तिजारा,khairthal-tijara--tijara,Tijara,तिजारा,census2011_historic,Tijara,Alwar,496,00496
+khairthal-tijara,Khairthal-Tijara,खैरथल तिजारा,khairthal-tijara--mundawar,Mundawar,मुण्डावर,census2011_historic,Mandawar,Alwar,494,00494
+khairthal-tijara,Khairthal-Tijara,खैरथल तिजारा,khairthal-tijara--harsoli,Harsoli,हरसोली,pending_official_boundary,,,,
+sri-ganganagar,Sri Ganganagar,गंगानगर,sri-ganganagar--anupgarh,Anupgarh,अनूपगढ़,census2011_historic,Anupgarh,Ganganagar,462,00462
+sri-ganganagar,Sri Ganganagar,गंगानगर,sri-ganganagar--ganganagar,Ganganagar,गंगानगर,census2011_historic,Ganganagar,Ganganagar,458,00458
+sri-ganganagar,Sri Ganganagar,गंगानगर,sri-ganganagar--gajsinghpur,Gajsinghpur,गजसिंघपुर,pending_official_boundary,,,,
+sri-ganganagar,Sri Ganganagar,गंगानगर,sri-ganganagar--ghadsana,Ghadsana,घड़साना,census2011_historic,Gharsana,Ganganagar,463,00463
+sri-ganganagar,Sri Ganganagar,गंगानगर,sri-ganganagar--padampur,Padampur,पदमपुर,census2011_historic,Padampur,Ganganagar,460,00460
+sri-ganganagar,Sri Ganganagar,गंगानगर,sri-ganganagar--raisinghnagar,Raisinghnagar,रायसिंहनगर,census2011_historic,Raisinghnagar,Ganganagar,461,00461
+sri-ganganagar,Sri Ganganagar,गंगानगर,sri-ganganagar--rawla,Rawla,रावला,pending_official_boundary,,,,
+sri-ganganagar,Sri Ganganagar,गंगानगर,sri-ganganagar--sri-karanpur,Sri Karanpur,श्री करनपुर,census2011_historic,Karanpur,Ganganagar,457,00457
+sri-ganganagar,Sri Ganganagar,गंगानगर,sri-ganganagar--sri-vijaynagar,Sri Vijaynagar,श्रीविजयनगर,census2011_historic,Vijainagar,Ganganagar,464,00464
+sri-ganganagar,Sri Ganganagar,गंगानगर,sri-ganganagar--sadulshahar,Sadulshahar,सादुलशहर,census2011_historic,Sadulshahar,Ganganagar,459,00459
+sri-ganganagar,Sri Ganganagar,गंगानगर,sri-ganganagar--suratgarh,Suratgarh,सूरतगढ,census2011_historic,Suratgarh,Ganganagar,465,00465
+chittorgarh,Chittorgarh,चित्तौड़गढ़,chittorgarh--kapasan,Kapasan,कपासन,census2011_historic,Kapasan,Chittorgarh,660,00660
+chittorgarh,Chittorgarh,चित्तौड़गढ़,chittorgarh--gangrar,Gangrar,गंगरार,census2011_historic,Gangrar,Chittorgarh,656,00656
+chittorgarh,Chittorgarh,चित्तौड़गढ़,chittorgarh--chittorgarh,Chittorgarh,चित्तौड़गढ़,census2011_historic,Chittaurgarh,Chittorgarh,659,00659
+chittorgarh,Chittorgarh,चित्तौड़गढ़,chittorgarh--dungla,Dungla,डूँगला,census2011_historic,Dungla,Chittorgarh,661,00661
+chittorgarh,Chittorgarh,चित्तौड़गढ़,chittorgarh--nimbahera,Nimbahera,निम्बाहेड़ा,census2011_historic,Nimbahera,Chittorgarh,663,00663
+chittorgarh,Chittorgarh,चित्तौड़गढ़,chittorgarh--badi-sadri,Badi Sadri,बड़ीसादड़ी,census2011_historic,Bari Sadri,Chittorgarh,664,00664
+chittorgarh,Chittorgarh,चित्तौड़गढ़,chittorgarh--bassi,Bassi,बस्सी,pending_official_boundary,,,,
+chittorgarh,Chittorgarh,चित्तौड़गढ़,chittorgarh--begun,Begun,बेगू,census2011_historic,Begun,Chittorgarh,657,00657
+chittorgarh,Chittorgarh,चित्तौड़गढ़,chittorgarh--bhadesar,Bhadesar,भदेसर,census2011_historic,Bhadesar,Chittorgarh,662,00662
+chittorgarh,Chittorgarh,चित्तौड़गढ़,chittorgarh--bhupalsagar,Bhupalsagar,भुपाल सागर,census2011_historic,BHOPALSAGAR,Chittorgarh,6057,
+chittorgarh,Chittorgarh,चित्तौड़गढ़,chittorgarh--rawatbhata,Rawatbhata,रावतभाटा,census2011_historic,Rawatbhata,Chittorgarh,658,00658
+chittorgarh,Chittorgarh,चित्तौड़गढ़,chittorgarh--rashmi,Rashmi,राशमी,census2011_historic,Rashmi,Chittorgarh,655,00655
+churu,Churu,चूरू,churu--churu,Churu,चूरू,census2011_historic,Churu,Churu,484,00484
+churu,Churu,चूरू,churu--taranagar,Taranagar,तारानगर,census2011_historic,Taranagar,Churu,481,00481
+churu,Churu,चूरू,churu--bidasar,Bidasar,बीदासर,census2011_historic,BIDASAR,Churu,6426,
+churu,Churu,चूरू,churu--bhanipura,Bhanipura,भानीपुरा,pending_official_boundary,,,,
+churu,Churu,चूरू,churu--ratangarh,Ratangarh,रतनगढ़,census2011_historic,Ratangarh,Churu,485,00485
+churu,Churu,चूरू,churu--rajgarh,Rajgarh,राजगढ़,census2011_historic,Rajgarh,Churu,482,00482
+churu,Churu,चूरू,churu--rajaldesar,Rajaldesar,राजलदेसर,pending_official_boundary,,,,
+churu,Churu,चूरू,churu--sardarshahar,Sardarshahar,सरदारशहर,census2011_historic,Sardarshahar,Churu,483,00483
+churu,Churu,चूरू,churu--sidhmukh,Sidhmukh,सिद्धमुख,pending_official_boundary,,,,
+churu,Churu,चूरू,churu--sujangarh,Sujangarh,सुजानगढ़,census2011_historic,Sujangarh,Churu,486,00486
+jaipur,Jaipur,जयपुर,jaipur--aandhi,Aandhi,आंधी,pending_official_boundary,,,,
+jaipur,Jaipur,जयपुर,jaipur--amer,Amer,आमेर,census2011_historic,Amber,Jaipur,547,00547
+jaipur,Jaipur,जयपुर,jaipur--kalwar,Kalwar,कालवाड़,pending_official_boundary,,,,
+jaipur,Jaipur,जयपुर,jaipur--kishangarh-renwal,Kishangarh Renwal,किशनगढ रेनवाल,census2011_historic,RENWAL,Jaipur,0,
+jaipur,Jaipur,जयपुर,jaipur--kotkhawda,Kotkhawda,कोटखावदा,census2011_historic,KOTKHAWDA,Jaipur,6028,
+jaipur,Jaipur,जयपुर,jaipur--chaksu,Chaksu,चाकसू,census2011_historic,Chaksu,Jaipur,550,00550
+jaipur,Jaipur,जयपुर,jaipur--chomu,Chomu,चौमू,census2011_historic,Chomu,Jaipur,541,00541
+jaipur,Jaipur,जयपुर,jaipur--jamwa-ramgarh,Jamwa Ramgarh,जमवारामगढ़,census2011_historic,Jamwa Ramgarh,Jaipur,548,00548
+jaipur,Jaipur,जयपुर,jaipur--jaipur,Jaipur,जयपुर,census2011_historic,Jaipur,Jaipur,546,00546
+jaipur,Jaipur,जयपुर,jaipur--jalsu,Jalsu,जालसू,pending_official_boundary,,,,
+jaipur,Jaipur,जयपुर,jaipur--jobner,Jobner,जोबनेर,pending_official_boundary,,,,
+jaipur,Jaipur,जयपुर,jaipur--tunga,Tunga,तूंगा,pending_official_boundary,,,,
+jaipur,Jaipur,जयपुर,jaipur--dudu,Dudu,दूदू,census2011_historic,DUDU,Jaipur,6027,
+jaipur,Jaipur,जयपुर,jaipur--phagi,Phagi,फागी,census2011_historic,Phagi,Jaipur,544,00544
+jaipur,Jaipur,जयपुर,jaipur--phulera,Phulera,फुलेरा,census2011_historic,Phulera (Hq.Sambhar),Jaipur,542,00542
+jaipur,Jaipur,जयपुर,jaipur--bassi,Bassi,बस्सी,census2011_historic,Bassi,Jaipur,549,00549
+jaipur,Jaipur,जयपुर,jaipur--madhorajpura,Madhorajpura,माधोराजपुरा,pending_official_boundary,,,,
+jaipur,Jaipur,जयपुर,jaipur--mauzamabad,Mauzamabad,मौजमाबाद,census2011_historic,Mauzamabad,Jaipur,543,00543
+jaipur,Jaipur,जयपुर,jaipur--rampura-dabri,Rampura Dabri,रामपुरा डाबडी,pending_official_boundary,,,,
+jaipur,Jaipur,जयपुर,jaipur--shahpura,Shahpura,शाहपुरा,census2011_historic,Shahpura,Jaipur,540,00540
+jaipur,Jaipur,जयपुर,jaipur--sanganer,Sanganer,साँगानेर,census2011_historic,Sanganer,Jaipur,545,00545
+jalore,Jalore,जालोर,jalore--ahore,Ahore,आहोर,census2011_historic,Ahore,Jalore,586,00586
+jalore,Jalore,जालोर,jalore--chitalwana,Chitalwana,चितलवाना,census2011_historic,Chitalwana,Jalore,6046,
+jalore,Jalore,जालोर,jalore--jaswantpura,Jaswantpura,जसवंतपुरा,census2011_historic,Jaswantpura,Jalore,6044,
+jalore,Jalore,जालोर,jalore--jalore,Jalore,जालोर,census2011_historic,Jalor,Jalore,587,00587
+jalore,Jalore,जालोर,jalore--bagoda,Bagoda,बागोडा,census2011_historic,Bagora,Jalore,589,00589
+jalore,Jalore,जालोर,jalore--bhadrajun,Bhadrajun,भाद्राजून,pending_official_boundary,,,,
+jalore,Jalore,जालोर,jalore--bhinmal,Bhinmal,भीनमाल,census2011_historic,Bhinmal,Jalore,588,00588
+jalore,Jalore,जालोर,jalore--raniwara,Raniwara,रानीवाड़ा,census2011_historic,Raniwara,Jalore,591,00591
+jalore,Jalore,जालोर,jalore--sanchore,Sanchore,साँचौर,census2011_historic,Sanchore,Jalore,590,00590
+jalore,Jalore,जालोर,jalore--sayla,Sayla,सायल,census2011_historic,Sayla,Jalore,585,00585
+jaisalmer,Jaisalmer,जैसलमेर,jaisalmer--jaisalmer,Jaisalmer,जैसलमेर,census2011_historic,Jaisalmer,Jaisalmer,574,00574
+jaisalmer,Jaisalmer,जैसलमेर,jaisalmer--pokaran,Pokaran,पोकरण,census2011_historic,Pokaran,Jaisalmer,575,00575
+jaisalmer,Jaisalmer,जैसलमेर,jaisalmer--fatehgarh,Fatehgarh,फतहगढ,census2011_historic,Fatehgarh,Jaisalmer,576,00576
+jaisalmer,Jaisalmer,जैसलमेर,jaisalmer--phalsund,Phalsund,फलसुण्ड,pending_official_boundary,,,,
+jaisalmer,Jaisalmer,जैसलमेर,jaisalmer--bhaniyana,Bhaniyana,भणियाणा,census2011_historic,Bhaniyana,Jaisalmer,6040,
+jaisalmer,Jaisalmer,जैसलमेर,jaisalmer--ramgarh,Ramgarh,रामगढ़,pending_official_boundary,,,,
+jaisalmer,Jaisalmer,जैसलमेर,jaisalmer--sam,Sam,सम,pending_official_boundary,,,,
+jodhpur,Jodhpur,जोधपुर,jodhpur--osian,Osian,ओसियाँ,census2011_historic,Osian,Jodhpur,568,00568
+jodhpur,Jodhpur,जोधपुर,jodhpur--kudi-bhagtasni,Kudi Bhagtasni,कुड़ी भगतासनी,pending_official_boundary,,,,
+jodhpur,Jodhpur,जोधपुर,jodhpur--chamu,Chamu,चामू,pending_official_boundary,,,,
+jodhpur,Jodhpur,जोधपुर,jodhpur--jodhpur,Jodhpur,जोधपुर,census2011_historic,Jodhpur,Jodhpur,570,00570
+jodhpur,Jodhpur,जोधपुर,jodhpur--jhanwar,Jhanwar,झंवर,pending_official_boundary,,,,
+jodhpur,Jodhpur,जोधपुर,jodhpur--tinwari,Tinwari,तिवरी,census2011_historic,TINWARI,Jodhpur,6390,
+jodhpur,Jodhpur,जोधपुर,jodhpur--pipar-city,Pipar City,पीपाङ शहर,census2011_historic,Pipar shahar,Jodhpur,6051,
+jodhpur,Jodhpur,जोधपुर,jodhpur--balesar,Balesar,बालेसर,census2011_historic,Balesar,Jodhpur,6049,
+jodhpur,Jodhpur,जोधपुर,jodhpur--baori,Baori,बावङी,census2011_historic,BAWARI,Jodhpur,0,
+jodhpur,Jodhpur,जोधपुर,jodhpur--bilara,Bilara,बिलाड़ा,census2011_historic,Bilara,Jodhpur,573,00573
+jodhpur,Jodhpur,जोधपुर,jodhpur--bhopalgarh,Bhopalgarh,भोपालगढ़,census2011_historic,Bhopalgarh,Jodhpur,569,00569
+jodhpur,Jodhpur,जोधपुर,jodhpur--luni,Luni,लूणी,census2011_historic,Luni,Jodhpur,572,00572
+jodhpur,Jodhpur,जोधपुर,jodhpur--shekhala,Shekhala,शेखाला,pending_official_boundary,,,,
+jodhpur,Jodhpur,जोधपुर,jodhpur--shergarh,Shergarh,शेरगढ़,census2011_historic,Shergarh,Jodhpur,571,00571
+jhalawar,Jhalawar,झालावाड़,jhalawar--aklera,Aklera,अकलेरा,census2011_historic,Aklera,Jhalawar,680,00680
+jhalawar,Jhalawar,झालावाड़,jhalawar--asnawar,Asnawar,असनावर,census2011_historic,ASNAWAR,Jhalawar,6055,
+jhalawar,Jhalawar,झालावाड़,jhalawar--khanpur,Khanpur,खानपुर,census2011_historic,Khanpur,Jhalawar,678,00678
+jhalawar,Jhalawar,झालावाड़,jhalawar--gangdhar,Gangdhar,गंगधार,census2011_historic,Gangdhar,Jhalawar,684,00684
+jhalawar,Jhalawar,झालावाड़,jhalawar--jhalrapatan,Jhalrapatan,झालरापाटन,census2011_historic,Jhalrapatan,Jhalawar,679,00679
+jhalawar,Jhalawar,झालावाड़,jhalawar--dag,Dag,डग,pending_official_boundary,,,,
+jhalawar,Jhalawar,झालावाड़,jhalawar--pachpahar,Pachpahar,पचपहाड़,census2011_historic,Pachpahar,Jhalawar,682,00682
+jhalawar,Jhalawar,झालावाड़,jhalawar--pirawa,Pirawa,पिड़ावा,census2011_historic,Pirawa,Jhalawar,683,00683
+jhalawar,Jhalawar,झालावाड़,jhalawar--bakani,Bakani,बकानी,pending_official_boundary,,,,
+jhalawar,Jhalawar,झालावाड़,jhalawar--manoharthana,Manoharthana,मनोहरथाना,census2011_historic,Manohar Thana,Jhalawar,681,00681
+jhalawar,Jhalawar,झालावाड़,jhalawar--raipur,Raipur,रायपुर,pending_official_boundary,,,,
+jhalawar,Jhalawar,झालावाड़,jhalawar--sunel,Sunel,सुनेल,pending_official_boundary,,,,
+jhunjhunu,Jhunjhunu,झूंझुनू,jhunjhunu--udaipurwati,Udaipurwati,उदयपुरवाटी,census2011_historic,Udaipurwati,Jhunjhunu,492,00492
+jhunjhunu,Jhunjhunu,झूंझुनू,jhunjhunu--khetri,Khetri,खेतड़ी,census2011_historic,Khetri,Jhunjhunu,490,00490
+jhunjhunu,Jhunjhunu,झूंझुनू,jhunjhunu--gudha-gorji,Gudha Gorji,गुढागौड़जी,pending_official_boundary,,,,
+jhunjhunu,Jhunjhunu,झूंझुनू,jhunjhunu--chirawa,Chirawa,चिडावा,census2011_historic,Chirawa,Jhunjhunu,488,00488
+jhunjhunu,Jhunjhunu,झूंझुनू,jhunjhunu--jhunjhunu,Jhunjhunu,झूंझुनू,census2011_historic,Jhunjhunun,Jhunjhunu,487,00487
+jhunjhunu,Jhunjhunu,झूंझुनू,jhunjhunu--nawalgarh,Nawalgarh,नवलगढ़,census2011_historic,Nawalgarh,Jhunjhunu,491,00491
+jhunjhunu,Jhunjhunu,झूंझुनू,jhunjhunu--pilani,Pilani,पिलानी,pending_official_boundary,,,,
+jhunjhunu,Jhunjhunu,झूंझुनू,jhunjhunu--bissau,Bissau,बिसाऊ,pending_official_boundary,,,,
+jhunjhunu,Jhunjhunu,झूंझुनू,jhunjhunu--buhana,Buhana,बुहाना,census2011_historic,Buhana,Jhunjhunu,489,00489
+jhunjhunu,Jhunjhunu,झूंझुनू,jhunjhunu--mandawa,Mandawa,मण्डावा,pending_official_boundary,,,,
+jhunjhunu,Jhunjhunu,झूंझुनू,jhunjhunu--malsisar,Malsisar,मलसीसर,census2011_historic,MALSISAR,Jhunjhunu,6370,
+jhunjhunu,Jhunjhunu,झूंझुनू,jhunjhunu--surajgarh,Surajgarh,सूरजगढ,census2011_historic,SURAJGARH,Jhunjhunu,6371,
+tonk,Tonk,टोंक,tonk--aligarh,Aligarh,अलीगढ,pending_official_boundary,,,,
+tonk,Tonk,टोंक,tonk--uniara,Uniara,ऊनियारा,census2011_historic,Uniara,Tonk,621,00621
+tonk,Tonk,टोंक,tonk--tonk,Tonk,टोंक,census2011_historic,Tonk,Tonk,618,00618
+tonk,Tonk,टोंक,tonk--todaraisingh,Todaraisingh,टोडारायसिंह,census2011_historic,Todaraisingh,Tonk,619,00619
+tonk,Tonk,टोंक,tonk--duni,Duni,दूनी,census2011_historic,Duni,Tonk,6910,
+tonk,Tonk,टोंक,tonk--deoli,Deoli,देवली,census2011_historic,Deoli,Tonk,620,00620
+tonk,Tonk,टोंक,tonk--nagar-fort,Nagar Fort,नगरफोर्ट,pending_official_boundary,,,,
+tonk,Tonk,टोंक,tonk--niwai,Niwai,निवाई,census2011_historic,Niwai,Tonk,617,00617
+tonk,Tonk,टोंक,tonk--piploo,Piploo,पीपलू,census2011_historic,Peeplu,Tonk,616,00616
+tonk,Tonk,टोंक,tonk--malpura,Malpura,मालपुरा,census2011_historic,Malpura,Tonk,615,00615
+deeg,Deeg,डीग,deeg--kaman,Kaman,कामाँ,census2011_historic,Kaman,Bharatpur,506,00506
+deeg,Deeg,डीग,deeg--kumher,Kumher,कुम्हेर,census2011_historic,Kumher,Bharatpur,510,00510
+deeg,Deeg,डीग,deeg--januthar,Januthar,जनूथर,pending_official_boundary,,,,
+deeg,Deeg,डीग,deeg--jurhara,Jurhara,जुरेहरा,pending_official_boundary,,,,
+deeg,Deeg,डीग,deeg--deeg,Deeg,डीग,census2011_historic,Deeg,Bharatpur,508,00508
+deeg,Deeg,डीग,deeg--nagar,Nagar,नगर,census2011_historic,Nagar,Bharatpur,507,00507
+deeg,Deeg,डीग,deeg--pahari,Pahari,पहाड़ी,census2011_historic,Pahari,Bharatpur,505,00505
+deeg,Deeg,डीग,deeg--rarah,Rarah,रारह,pending_official_boundary,,,,
+deeg,Deeg,डीग,deeg--sikri,Sikri,सीकरी,pending_official_boundary,,,,
+didwana-kuchaman,Didwana-Kuchaman,डीडवाना कुचामन,didwana-kuchaman--kuchaman-city,Kuchaman City,कुचामन,census2011_historic,KUCHAMAN CITY,Nagaur,6065,
+didwana-kuchaman,Didwana-Kuchaman,डीडवाना कुचामन,didwana-kuchaman--chhoti-khatu,Chhoti Khatu,छोटी खाटू,pending_official_boundary,,,,
+didwana-kuchaman,Didwana-Kuchaman,डीडवाना कुचामन,didwana-kuchaman--didwana,Didwana,डीडवाना,census2011_historic,Didwana,Nagaur,558,00558
+didwana-kuchaman,Didwana-Kuchaman,डीडवाना कुचामन,didwana-kuchaman--nawa,Nawa,नावां,census2011_historic,Nawa,Nagaur,566,00566
+didwana-kuchaman,Didwana-Kuchaman,डीडवाना कुचामन,didwana-kuchaman--parbatsar,Parbatsar,परबतसर,census2011_historic,Parbatsar,Nagaur,564,00564
+didwana-kuchaman,Didwana-Kuchaman,डीडवाना कुचामन,didwana-kuchaman--makrana,Makrana,मकराना,census2011_historic,Makrana,Nagaur,565,00565
+didwana-kuchaman,Didwana-Kuchaman,डीडवाना कुचामन,didwana-kuchaman--maulasar,Maulasar,मौलासर,pending_official_boundary,,,,
+didwana-kuchaman,Didwana-Kuchaman,डीडवाना कुचामन,didwana-kuchaman--ladnun,Ladnun,लाडनूँ,census2011_historic,Ladnu,Nagaur,557,00557
+dungarpur,Dungarpur,डूँगरपुर,dungarpur--aspur,Aspur,आसपुर,census2011_historic,Aspur,Dungarpur,647,00647
+dungarpur,Dungarpur,डूँगरपुर,dungarpur--obri,Obri,ओबरी,pending_official_boundary,,,,
+dungarpur,Dungarpur,डूँगरपुर,dungarpur--galiyakot,Galiyakot,गलियाकोट,census2011_historic,Galiyakot,Dungarpur,6060,
+dungarpur,Dungarpur,डूँगरपुर,dungarpur--gamdi-ahada,Gamdi Ahada,गामडी अहाड़ा,pending_official_boundary,,,,
+dungarpur,Dungarpur,डूँगरपुर,dungarpur--chikhli,Chikhli,चिखली,census2011_historic,Chikhali,Dungarpur,6059,
+dungarpur,Dungarpur,डूँगरपुर,dungarpur--jhontri,Jhontri,झौथरीपाल,census2011_historic,JOTHARI,Dungarpur,6070,
+dungarpur,Dungarpur,डूँगरपुर,dungarpur--dungarpur,Dungarpur,डूँगरपुर,census2011_historic,Dungarpur,Dungarpur,646,00646
+dungarpur,Dungarpur,डूँगरपुर,dungarpur--dowda,Dowda,दोवड़ा,pending_official_boundary,,,,
+dungarpur,Dungarpur,डूँगरपुर,dungarpur--paldewal,Paldewal,पालदेवल,pending_official_boundary,,,,
+dungarpur,Dungarpur,डूँगरपुर,dungarpur--bichhiwara,Bichhiwara,बिछिवाड़ा,census2011_historic,BICHIWARA,Dungarpur,6058,
+dungarpur,Dungarpur,डूँगरपुर,dungarpur--sagwara,Sagwara,सागवाड़ा,census2011_historic,Sagwara,Dungarpur,648,00648
+dungarpur,Dungarpur,डूँगरपुर,dungarpur--sabla,Sabla,साबला,census2011_historic,Sabla,Dungarpur,6062,
+dungarpur,Dungarpur,डूँगरपुर,dungarpur--simalwara,Simalwara,सीमलवाड़ा,census2011_historic,Simalwara,Dungarpur,649,00649
+dausa,Dausa,दौसा,dausa--kundal,Kundal,कुंडल,pending_official_boundary,,,,
+dausa,Dausa,दौसा,dausa--dausa,Dausa,दौसा,census2011_historic,Dausa,Dausa,536,00536
+dausa,Dausa,दौसा,dausa--nangal-rajawatan,Nangal Rajawatan,नांगलराजावतान,census2011_historic,Nangal Rajawatan,Dausa,6053,
+dausa,Dausa,दौसा,dausa--nirjharna,Nirjharna,निर्झरना,pending_official_boundary,,,,
+dausa,Dausa,दौसा,dausa--paparda,Paparda,पापड्डा,pending_official_boundary,,,,
+dausa,Dausa,दौसा,dausa--baswa,Baswa,बसवा,census2011_historic,Baswa,Dausa,533,00533
+dausa,Dausa,दौसा,dausa--behrawanda,Behrawanda,बहरावण्डा,pending_official_boundary,,,,
+dausa,Dausa,दौसा,dausa--bandikui,Bandikui,बांदीकुई,pending_official_boundary,,,,
+dausa,Dausa,दौसा,dausa--bejupada,Bejupada,बैजूपाडा,pending_official_boundary,,,,
+dausa,Dausa,दौसा,dausa--bhandarej,Bhandarej,भाण्डारेज,pending_official_boundary,,,,
+dausa,Dausa,दौसा,dausa--mandawar,Mandawar,मण्डावर,pending_official_boundary,,,,
+dausa,Dausa,दौसा,dausa--mahwa,Mahwa,महवा,census2011_historic,Mahwa,Dausa,534,00534
+dausa,Dausa,दौसा,dausa--ramgarh-pachwara,Ramgarh Pachwara,रामगढपचवारा,census2011_historic,Ramgarh Pachwara,Dausa,6908,
+dausa,Dausa,दौसा,dausa--rahuwas,Rahuwas,राहूवास,pending_official_boundary,,,,
+dausa,Dausa,दौसा,dausa--lawan,Lawan,लवाण,census2011_historic,Lawan,Dausa,6909,
+dausa,Dausa,दौसा,dausa--lalsot,Lalsot,लालसोट,census2011_historic,Lalsot,Dausa,537,00537
+dausa,Dausa,दौसा,dausa--sikrai,Sikrai,सिकराय,census2011_historic,Sikrai,Dausa,535,00535
+dausa,Dausa,दौसा,dausa--sainthal,Sainthal,सैंथल,pending_official_boundary,,,,
+dholpur,Dholpur,धौलपुर,dholpur--dholpur,Dholpur,धौलपुर,census2011_historic,Dhaulpur,Dholpur,518,00518
+dholpur,Dholpur,धौलपुर,dholpur--basai-nawab,Basai Nawab,बसईनबाव,pending_official_boundary,,,,
+dholpur,Dholpur,धौलपुर,dholpur--baseri,Baseri,बसेड़ी,census2011_historic,Baseri,Dholpur,515,00515
+dholpur,Dholpur,धौलपुर,dholpur--bari,Bari,बाड़ी,census2011_historic,Bari,Dholpur,516,00516
+dholpur,Dholpur,धौलपुर,dholpur--mania,Mania,मनिया,pending_official_boundary,,,,
+dholpur,Dholpur,धौलपुर,dholpur--rajakhera,Rajakhera,रा़जाखेड़ा,census2011_historic,Rajakhera,Dholpur,519,00519
+dholpur,Dholpur,धौलपुर,dholpur--sarmathura,Sarmathura,सरमथुरा,census2011_historic,SARMATHURA,Dholpur,6389,
+dholpur,Dholpur,धौलपुर,dholpur--sepau,Sepau,सेंपऊ,census2011_historic,Sepau,Dholpur,517,00517
+nagaur,Nagaur,नागौर,nagaur--khinwsar,Khinwsar,खींवसर,census2011_historic,Kheenvsar,Nagaur,561,00561
+nagaur,Nagaur,नागौर,nagaur--jayal,Jayal,जायल,census2011_historic,Jayal,Nagaur,559,00559
+nagaur,Nagaur,नागौर,nagaur--degana,Degana,डेगाना,census2011_historic,Degana,Nagaur,563,00563
+nagaur,Nagaur,नागौर,nagaur--deh,Deh,डेह,pending_official_boundary,,,,
+nagaur,Nagaur,नागौर,nagaur--nagaur,Nagaur,नागौर,census2011_historic,Nagaur,Nagaur,560,00560
+nagaur,Nagaur,नागौर,nagaur--mundwa,Mundwa,मूण्डवा,census2011_historic,MUNDWA,Nagaur,6378,
+nagaur,Nagaur,नागौर,nagaur--merta,Merta,मेड़ता,census2011_historic,Merta,Nagaur,562,00562
+nagaur,Nagaur,नागौर,nagaur--riyan-badi,Riyan Badi,रिंयाबङी,census2011_historic,RIYAN BADI,Nagaur,6069,
+nagaur,Nagaur,नागौर,nagaur--sanju,Sanju,साँजू,pending_official_boundary,,,,
+pali,Pali,पाली,pali--desuri,Desuri,देसूरी,census2011_historic,Desuri,Pali,603,00603
+pali,Pali,पाली,pali--pali,Pali,पाली,census2011_historic,Pali,Pali,601,00601
+pali,Pali,पाली,pali--bali,Bali,बाली,census2011_historic,Bali,Pali,605,00605
+pali,Pali,पाली,pali--marwar-junction,Marwar Junction,मारवाड़ जंक्शन,census2011_historic,Marwar Junction,Pali,602,00602
+pali,Pali,पाली,pali--rani,Rani,रानी,census2011_historic,Rani,Pali,6898,
+pali,Pali,पाली,pali--rohat,Rohat,रोहट,census2011_historic,Rohat,Pali,600,00600
+pali,Pali,पाली,pali--sumerpur,Sumerpur,सुमेरपुर,census2011_historic,Sumerpur,Pali,604,00604
+pali,Pali,पाली,pali--sojat,Sojat,सोजत,census2011_historic,Sojat,Pali,599,00599
+pratapgarh,Pratapgarh,प्रतापगढ,pratapgarh--arnod,Arnod,अरनोद,census2011_historic,Arnod,Pratapgarh,700,00700
+pratapgarh,Pratapgarh,प्रतापगढ,pratapgarh--chhoti-sadri,Chhoti Sadri,छोटीसादडी,census2011_historic,Chhoti Sadri,Pratapgarh,698,00698
+pratapgarh,Pratapgarh,प्रतापगढ,pratapgarh--dalot,Dalot,दलोट,pending_official_boundary,,,,
+pratapgarh,Pratapgarh,प्रतापगढ,pratapgarh--dhariyawad,Dhariyawad,धरियावद,census2011_historic,Dhariawad,Pratapgarh,696,00696
+pratapgarh,Pratapgarh,प्रतापगढ,pratapgarh--peepalkhunt,Peepalkhunt,पिपलखुँट,census2011_historic,Peepalkhoont,Pratapgarh,697,00697
+pratapgarh,Pratapgarh,प्रतापगढ,pratapgarh--pratapgarh,Pratapgarh,प्रतापगढ,census2011_historic,Pratapgarh,Pratapgarh,699,00699
+pratapgarh,Pratapgarh,प्रतापगढ,pratapgarh--suhagpura,Suhagpura,सुहागपुरा,pending_official_boundary,,,,
+phalodi,Phalodi,फलोदी,phalodi--aau,Aau,आऊ,pending_official_boundary,,,,
+phalodi,Phalodi,फलोदी,phalodi--ghantiyali,Ghantiyali,घंटियाली,pending_official_boundary,,,,
+phalodi,Phalodi,फलोदी,phalodi--dechu,Dechu,देचू,pending_official_boundary,,,,
+phalodi,Phalodi,फलोदी,phalodi--phalodi,Phalodi,फलोदी,census2011_historic,Phalodi,Jodhpur,567,00567
+phalodi,Phalodi,फलोदी,phalodi--bap,Bap,बाप,census2011_historic,Bap,Jodhpur,6048,
+phalodi,Phalodi,फलोदी,phalodi--bapini,Bapini,बापिणी,pending_official_boundary,,,,
+phalodi,Phalodi,फलोदी,phalodi--lohawat,Lohawat,लोहावट,census2011_historic,LOHAWAT,Jodhpur,6391,
+phalodi,Phalodi,फलोदी,phalodi--setrawa,Setrawa,सेतरावा,pending_official_boundary,,,,
+banswara,Banswara,बाँसवाड़ा,banswara--abapura,Abapura,अबापुरा,census2011_historic,Abapura,Banswara,6612,
+banswara,Banswara,बाँसवाड़ा,banswara--arthuna,Arthuna,अरथूना,pending_official_boundary,,,,
+banswara,Banswara,बाँसवाड़ा,banswara--anandpuri,Anandpuri,आनन्दपुरी,census2011_historic,ANANDPURI,Banswara,6061,
+banswara,Banswara,बाँसवाड़ा,banswara--kushalgarh,Kushalgarh,कुशलगढ़,census2011_historic,Kushalgarh,Banswara,654,00654
+banswara,Banswara,बाँसवाड़ा,banswara--garhi,Garhi,गढ़ी,census2011_historic,Garhi,Banswara,651,00651
+banswara,Banswara,बाँसवाड़ा,banswara--ganoda,Ganoda,गनोड़ा,census2011_historic,Ganoda,Banswara,6611,
+banswara,Banswara,बाँसवाड़ा,banswara--gangadtalai,Gangadtalai,गाँगड़तलाई,census2011_historic,Gangadtalai,Banswara,6610,
+banswara,Banswara,बाँसवाड़ा,banswara--ghatol,Ghatol,घाटोल,census2011_historic,Ghatol,Banswara,650,00650
+banswara,Banswara,बाँसवाड़ा,banswara--chhoti-sarwan,Chhoti Sarwan,छोटी-सरवन,census2011_historic,CHHOTI SARWAN,Banswara,6042,
+banswara,Banswara,बाँसवाड़ा,banswara--banswara,Banswara,बाँसवाड़ा,census2011_historic,Banswara,Banswara,652,00652
+banswara,Banswara,बाँसवाड़ा,banswara--bagidora,Bagidora,बागीडोरा,census2011_historic,Bagidora,Banswara,653,00653
+banswara,Banswara,बाँसवाड़ा,banswara--sajjangarh,Sajjangarh,सज्जनगढ,census2011_historic,SAJJANGARH,Banswara,6043,
+barmer,Barmer,बाड़मेर,barmer--gadra-road,Gadra Road,गडरारोड,census2011_historic,Gadraroad,Barmer,6906,
+barmer,Barmer,बाड़मेर,barmer--chohtan,Chohtan,चौहटन,census2011_historic,Chohtan,Barmer,584,00584
+barmer,Barmer,बाड़मेर,barmer--dhanau,Dhanau,धनाऊ,pending_official_boundary,,,,
+barmer,Barmer,बाड़मेर,barmer--nokhra,Nokhra,नौखड़ा,pending_official_boundary,,,,
+barmer,Barmer,बाड़मेर,barmer--batadu,Batadu,बाटाडू,pending_official_boundary,,,,
+barmer,Barmer,बाड़मेर,barmer--barmer,Barmer,बाड़मेर,census2011_historic,Barmer,Barmer,582,00582
+barmer,Barmer,बाड़मेर,barmer--barmer-gramin,Barmer Gramin,बाड़मेर ग्रामीण,pending_official_boundary,,,,
+barmer,Barmer,बाड़मेर,barmer--baytu,Baytu,बायतु,census2011_historic,Baytoo,Barmer,578,00578
+barmer,Barmer,बाड़मेर,barmer--ramsar,Ramsar,रामसर,census2011_historic,Ramsar,Barmer,583,00583
+barmer,Barmer,बाड़मेर,barmer--sheo,Sheo,शिव,census2011_historic,Sheo,Barmer,577,00577
+barmer,Barmer,बाड़मेर,barmer--sedwa,Sedwa,सेङवा,census2011_historic,SEDWA,Barmer,6045,
+baran,Baran,बाराँ,baran--atru,Atru,अटरू,census2011_historic,Atru,Baran,673,00673
+baran,Baran,बाराँ,baran--antah,Antah,अन्ता,census2011_historic,Antah,Baran,671,00671
+baran,Baran,बाराँ,baran--kishanganj,Kishanganj,किशनगँज,census2011_historic,Kishanganj,Baran,674,00674
+baran,Baran,बाराँ,baran--chhabra,Chhabra,छबड़ा,census2011_historic,Chhabra,Baran,676,00676
+baran,Baran,बाराँ,baran--chhipabarod,Chhipabarod,छिपाबड़ोद,census2011_historic,Chhipabarod,Baran,677,00677
+baran,Baran,बाराँ,baran--baran,Baran,बाराँ,census2011_historic,Baran,Baran,672,00672
+baran,Baran,बाराँ,baran--mangrol,Mangrol,माँगरोल,census2011_historic,Mangrol,Baran,670,00670
+baran,Baran,बाराँ,baran--shahbad,Shahbad,शाहबाद,census2011_historic,Shahbad,Baran,675,00675
+balotra,Balotra,बालोतरा,balotra--kalyanpur,Kalyanpur,कल्याणपुर,pending_official_boundary,,,,
+balotra,Balotra,बालोतरा,balotra--gida,Gida,गिङा,census2011_historic,Gida,Barmer,6907,
+balotra,Balotra,बालोतरा,balotra--gudha-malani,Gudha Malani,गुढामलानी,census2011_historic,Gudha Malani,Barmer,581,00581
+balotra,Balotra,बालोतरा,balotra--dhorimanna,Dhorimanna,धोरीमन्ना,census2011_historic,DHORIMANNA,Barmer,6050,
+balotra,Balotra,बालोतरा,balotra--pachpadra,Pachpadra,पचपदरा,census2011_historic,Pachpadra,Barmer,579,00579
+balotra,Balotra,बालोतरा,balotra--patodi,Patodi,पाटोदी,pending_official_boundary,,,,
+balotra,Balotra,बालोतरा,balotra--samdari,Samdari,समदड़ी,census2011_historic,Samdari,Barmer,6904,
+balotra,Balotra,बालोतरा,balotra--sindhari,Sindhari,सिणधरी,census2011_historic,Sindhari,Barmer,6052,
+balotra,Balotra,बालोतरा,balotra--siwana,Siwana,सिवाना,census2011_historic,Siwana,Barmer,580,00580
+bikaner,Bikaner,बीकानेर,bikaner--kolayat,Kolayat,कोलायत,census2011_historic,Kolayat,Bikaner,476,00476
+bikaner,Bikaner,बीकानेर,bikaner--khajuwala,Khajuwala,खाजूवाला,census2011_historic,Khajuwala,Bikaner,478,00478
+bikaner,Bikaner,बीकानेर,bikaner--sri-dungargarh,Sri Dungargarh,ङूगरगढ़,census2011_historic,Sridungargarh,Bikaner,480,00480
+bikaner,Bikaner,बीकानेर,bikaner--chhatargarh,Chhatargarh,छत्तरगढ़,census2011_historic,Chhatargarh,Bikaner,479,00479
+bikaner,Bikaner,बीकानेर,bikaner--jasrasar,Jasrasar,जसरासर,pending_official_boundary,,,,
+bikaner,Bikaner,बीकानेर,bikaner--nokha,Nokha,नोखा,census2011_historic,Nokha,Bikaner,477,00477
+bikaner,Bikaner,बीकानेर,bikaner--pugal,Pugal,पूगल,census2011_historic,Poogal,Bikaner,474,00474
+bikaner,Bikaner,बीकानेर,bikaner--bajju,Bajju,बज्जू,pending_official_boundary,,,,
+bikaner,Bikaner,बीकानेर,bikaner--bikaner,Bikaner,बीकानेर,census2011_historic,Bikaner,Bikaner,473,00473
+bikaner,Bikaner,बीकानेर,bikaner--lunkaransar,Lunkaransar,लूणकरणसर,census2011_historic,Lunkaransar,Bikaner,475,00475
+bikaner,Bikaner,बीकानेर,bikaner--handa,Handa,हदा,pending_official_boundary,,,,
+bundi,Bundi,बूँदी,bundi--indergarh,Indergarh,ईन्द्रगढ़,census2011_historic,Indragarh,Bundi,624,00624
+bundi,Bundi,बूँदी,bundi--keshoraipatan,Keshoraipatan,केशोरायपाटन,census2011_historic,Keshoraipatan,Bundi,625,00625
+bundi,Bundi,बूँदी,bundi--taleda,Taleda,तालेड़ा,census2011_historic,TALERA,Bundi,6033,
+bundi,Bundi,बूँदी,bundi--nainwa,Nainwa,नैनवा,census2011_historic,Nainwa,Bundi,623,00623
+bundi,Bundi,बूँदी,bundi--bundi,Bundi,बून्दी,census2011_historic,Bundi,Bundi,626,00626
+bundi,Bundi,बूँदी,bundi--raithal,Raithal,रायथल,pending_official_boundary,,,,
+bundi,Bundi,बूँदी,bundi--hindoli,Hindoli,हिण्डोली,census2011_historic,Hindoli,Bundi,622,00622
+beawar,Beawar,ब्यावर,beawar--jaitaran,Jaitaran,जैतारण,census2011_historic,Jaitaran,Pali,597,00597
+beawar,Beawar,ब्यावर,beawar--tatgarh,Tatgarh,टाटगढ़,census2011_historic,Tatgarh,Ajmer,6656,
+beawar,Beawar,ब्यावर,beawar--badnor,Badnor,बदनौर,census2011_historic,Badnor,Bhilwara,6066,
+beawar,Beawar,ब्यावर,beawar--vijaynagar,Vijaynagar,बिजयनगर,census2011_historic,Vijaynagar,Ajmer,6661,
+beawar,Beawar,ब्यावर,beawar--beawar,Beawar,ब्यावर,census2011_historic,Beawar,Ajmer,609,00609
+beawar,Beawar,ब्यावर,beawar--masuda,Masuda,मसूदा,census2011_historic,Masuda,Ajmer,610,00610
+beawar,Beawar,ब्यावर,beawar--raipur,Raipur,रायपुर,census2011_historic,Raipur,Pali,598,00598
+bharatpur,Bharatpur,भरतपुर,bharatpur--uchhain,Uchhain,उच्चैन,pending_official_boundary,,,,
+bharatpur,Bharatpur,भरतपुर,bharatpur--nadbai,Nadbai,नदबई,census2011_historic,Nadbai,Bharatpur,509,00509
+bharatpur,Bharatpur,भरतपुर,bharatpur--bayana,Bayana,बयाना,census2011_historic,Bayana,Bharatpur,513,00513
+bharatpur,Bharatpur,भरतपुर,bharatpur--weir,Weir,बैर,census2011_historic,Weir,Bharatpur,512,00512
+bharatpur,Bharatpur,भरतपुर,bharatpur--bharatpur,Bharatpur,भरतपुर,census2011_historic,Bharatpur,Bharatpur,511,00511
+bharatpur,Bharatpur,भरतपुर,bharatpur--bhusawar,Bhusawar,भुसावर,census2011_historic,Bhusawar,Bharatpur,6665,
+bharatpur,Bharatpur,भरतपुर,bharatpur--rudawal,Rudawal,रुदावल,pending_official_boundary,,,,
+bharatpur,Bharatpur,भरतपुर,bharatpur--rupbas,Rupbas,रुपवास,census2011_historic,Rupbas,Bharatpur,514,00514
+bhilwara,Bhilwara,भीलवाड़ा,bhilwara--antali,Antali,अंटाली,pending_official_boundary,,,,
+bhilwara,Bhilwara,भीलवाड़ा,bhilwara--asind,Asind,आसीन्द,census2011_historic,Asind,Bhilwara,627,00627
+bhilwara,Bhilwara,भीलवाड़ा,bhilwara--kareda,Kareda,करेड़ा,census2011_historic,Kareda,Bhilwara,6064,
+bhilwara,Bhilwara,भीलवाड़ा,bhilwara--kachhola,Kachhola,काछोला,pending_official_boundary,,,,
+bhilwara,Bhilwara,भीलवाड़ा,bhilwara--kotri,Kotri,कोटड़ी,census2011_historic,Kotri,Bhilwara,635,00635
+bhilwara,Bhilwara,भीलवाड़ा,bhilwara--jahazpur,Jahazpur,जहाजपुर,census2011_historic,Jahazpur,Bhilwara,636,00636
+bhilwara,Bhilwara,भीलवाड़ा,bhilwara--phooliya-kalan,Phooliya Kalan,फूलियाकलां,census2011_historic,Phooliya Kalan,Bhilwara,6067,
+bhilwara,Bhilwara,भीलवाड़ा,bhilwara--banera,Banera,बनेड़ा,census2011_historic,Banera,Bhilwara,630,00630
+bhilwara,Bhilwara,भीलवाड़ा,bhilwara--bijolia,Bijolia,बीजोलिया,census2011_historic,Bijoliya,Bhilwara,638,00638
+bhilwara,Bhilwara,भीलवाड़ा,bhilwara--bhilwara,Bhilwara,भीलवाड़ा,census2011_historic,Bhilwara,Bhilwara,634,00634
+bhilwara,Bhilwara,भीलवाड़ा,bhilwara--mandal,Mandal,माँडल,census2011_historic,Mandal,Bhilwara,631,00631
+bhilwara,Bhilwara,भीलवाड़ा,bhilwara--mandalgarh,Mandalgarh,माण्डलगढ़,census2011_historic,Mandalgarh,Bhilwara,637,00637
+bhilwara,Bhilwara,भीलवाड़ा,bhilwara--raipur,Raipur,रायपुरा,census2011_historic,Raipur,Bhilwara,632,00632
+bhilwara,Bhilwara,भीलवाड़ा,bhilwara--shahpura,Shahpura,शाहपुरा,census2011_historic,Shahpura,Bhilwara,629,00629
+bhilwara,Bhilwara,भीलवाड़ा,bhilwara--sahara,Sahara,सहाड़ा,census2011_historic,Sahara,Bhilwara,633,00633
+bhilwara,Bhilwara,भीलवाड़ा,bhilwara--hamirgarh,Hamirgarh,हमीरगढ़,census2011_historic,Hameergarh,Bhilwara,6068,
+bhilwara,Bhilwara,भीलवाड़ा,bhilwara--hurda,Hurda,हुरड़ा,census2011_historic,Hurda,Bhilwara,628,00628
+rajsamand,Rajsamand,राजसमन्द,rajsamand--amet,Amet,आमेट,census2011_historic,Amet,Rajsamand,641,00641
+rajsamand,Rajsamand,राजसमन्द,rajsamand--kumbhalgarh,Kumbhalgarh,कुम्भलगढ़,census2011_historic,Kumbhalgarh,Rajsamand,642,00642
+rajsamand,Rajsamand,राजसमन्द,rajsamand--kuwariya,Kuwariya,कुवांरिया,pending_official_boundary,,,,
+rajsamand,Rajsamand,राजसमन्द,rajsamand--khamnor,Khamnor,खमनोर,census2011_historic,KHAMNOR,Rajsamand,6393,
+rajsamand,Rajsamand,राजसमन्द,rajsamand--gadbor,Gadbor,गढृबोर,census2011_historic,GARHBOR,Rajsamand,6392,
+rajsamand,Rajsamand,राजसमन्द,rajsamand--delwara,Delwara,देलवाड़ा,pending_official_boundary,,,,
+rajsamand,Rajsamand,राजसमन्द,rajsamand--deogarh,Deogarh,देवगढ़,census2011_historic,Deogarh,Rajsamand,640,00640
+rajsamand,Rajsamand,राजसमन्द,rajsamand--nathdwara,Nathdwara,नाथद्वारा,census2011_historic,Nathdwara,Rajsamand,645,00645
+rajsamand,Rajsamand,राजसमन्द,rajsamand--bhim,Bhim,भीम,census2011_historic,Bhim,Rajsamand,639,00639
+rajsamand,Rajsamand,राजसमन्द,rajsamand--rajsamand,Rajsamand,राजसमन्द,census2011_historic,Rajsamand,Rajsamand,643,00643
+rajsamand,Rajsamand,राजसमन्द,rajsamand--relmagra,Relmagra,रेलमगरा,census2011_historic,Railmagra,Rajsamand,644,00644
+rajsamand,Rajsamand,राजसमन्द,rajsamand--sardargarh,Sardargarh,सरदारगढ़,pending_official_boundary,,,,
+salumbar,Salumbar,सलूम्बर,salumbar--jhallara,Jhallara,झल्लारा,pending_official_boundary,,,,
+salumbar,Salumbar,सलूम्बर,salumbar--lasadiya,Lasadiya,लसाडिया,census2011_historic,Lasadiya,Udaipur,691,00691
+salumbar,Salumbar,सलूम्बर,salumbar--sarada,Sarada,सराड़ा,census2011_historic,Sarada,Udaipur,693,00693
+salumbar,Salumbar,सलूम्बर,salumbar--salumbar,Salumbar,सलूम्बर,census2011_historic,Salumbar,Udaipur,692,00692
+salumbar,Salumbar,सलूम्बर,salumbar--semari,Semari,सेमारी,census2011_historic,Semari,Udaipur,6911,
+sawai-madhopur,Sawai Madhopur,सवाईमाधोपुर,sawai-madhopur--gangapur-city,Gangapur City,गंगापुरसिटी,census2011_historic,Gangapur,Sawai Madhopur,526,00526
+sawai-madhopur,Sawai Madhopur,सवाईमाधोपुर,sawai-madhopur--chauth-ka-barwara,Chauth Ka Barwara,चौथ का बरवाड़ा,census2011_historic,Chauth Ka Barwara,Sawai Madhopur,530,00530
+sawai-madhopur,Sawai Madhopur,सवाईमाधोपुर,sawai-madhopur--talawara,Talawara,तलावड़ा,pending_official_boundary,,,,
+sawai-madhopur,Sawai Madhopur,सवाईमाधोपुर,sawai-madhopur--barnala,Barnala,बरनाला,pending_official_boundary,,,,
+sawai-madhopur,Sawai Madhopur,सवाईमाधोपुर,sawai-madhopur--bamanwas,Bamanwas,बामनवास,census2011_historic,Bamanwas,Sawai Madhopur,527,00527
+sawai-madhopur,Sawai Madhopur,सवाईमाधोपुर,sawai-madhopur--bonli,Bonli,बौंली,census2011_historic,Bonli,Sawai Madhopur,529,00529
+sawai-madhopur,Sawai Madhopur,सवाईमाधोपुर,sawai-madhopur--malarna-dungar,Malarna Dungar,मलाना ङूगर,census2011_historic,Malarna Doongar,Sawai Madhopur,528,00528
+sawai-madhopur,Sawai Madhopur,सवाईमाधोपुर,sawai-madhopur--mitrapura,Mitrapura,मित्रपुरा,pending_official_boundary,,,,
+sawai-madhopur,Sawai Madhopur,सवाईमाधोपुर,sawai-madhopur--wazirpur,Wazirpur,वजीरपुर,census2011_historic,WAZEERPUR,Sawai Madhopur,6386,
+sawai-madhopur,Sawai Madhopur,सवाईमाधोपुर,sawai-madhopur--sawai-madhopur,Sawai Madhopur,सवाईमाधोपुर,census2011_historic,Sawai Madhopur,Sawai Madhopur,531,00531
+sirohi,Sirohi,सिरोही,sirohi--abu-road,Abu Road,आबूरोड़,census2011_historic,Abu Road,Sirohi,595,00595
+sirohi,Sirohi,सिरोही,sirohi--deldar,Deldar,देलदर,pending_official_boundary,,,,
+sirohi,Sirohi,सिरोही,sirohi--pindwara,Pindwara,पिण्डवाड़ा,census2011_historic,Pindwara,Sirohi,594,00594
+sirohi,Sirohi,सिरोही,sirohi--revdar,Revdar,रेवदर,census2011_historic,Reodar,Sirohi,596,00596
+sirohi,Sirohi,सिरोही,sirohi--shivganj,Shivganj,शिवगंज,census2011_historic,Sheoganj,Sirohi,592,00592
+sirohi,Sirohi,सिरोही,sirohi--sirohi,Sirohi,सिरोही,census2011_historic,Sirohi,Sirohi,593,00593
+sikar,Sikar,सीकर,sikar--khandela,Khandela,खण्डेला,census2011_historic,KHENDELA,Sikar,6384,
+sikar,Sikar,सीकर,sikar--dantaramgarh,Dantaramgarh,दाँतारामगढ़,census2011_historic,Danta Ramgarh,Sikar,554,00554
+sikar,Sikar,सीकर,sikar--dhod,Dhod,धोद,census2011_historic,DHOD,Sikar,6387,
+sikar,Sikar,सीकर,sikar--neem-ka-thana,Neem Ka Thana,नीम का थाना,census2011_historic,Neem-Ka-Thana,Sikar,556,00556
+sikar,Sikar,सीकर,sikar--nechhwa,Nechhwa,नेछवा,pending_official_boundary,,,,
+sikar,Sikar,सीकर,sikar--patan,Patan,पाटन,pending_official_boundary,,,,
+sikar,Sikar,सीकर,sikar--fatehpur,Fatehpur,फतेहपुर,census2011_historic,Fatehpur,Sikar,551,00551
+sikar,Sikar,सीकर,sikar--ramgarh-shekhawati,Ramgarh Shekhawati,रामगढ़ शेखावाटी,census2011_historic,RAMGARH SHEKAWATI,Sikar,6388,
+sikar,Sikar,सीकर,sikar--reengus,Reengus,रींगस,pending_official_boundary,,,,
+sikar,Sikar,सीकर,sikar--laxmangarh,Laxmangarh,लक्ष्मणगढ़,census2011_historic,Lachhmangarh,Sikar,552,00552
+sikar,Sikar,सीकर,sikar--shri-madhopur,Shri Madhopur,श्रीमाधोपुर,census2011_historic,Sri Madhopur,Sikar,555,00555
+sikar,Sikar,सीकर,sikar--sikar,Sikar,सीकर,census2011_historic,Sikar,Sikar,553,00553
+sikar,Sikar,सीकर,sikar--sikar-gramin,Sikar Gramin,सीकर ग्रामीण,pending_official_boundary,,,,
+hanumangarh,Hanumangarh,हनुमानगढ़,hanumangarh--tibi,Tibi,टिब्बी,census2011_historic,Tibi,Hanumangarh,467,00467
+hanumangarh,Hanumangarh,हनुमानगढ़,hanumangarh--nohar,Nohar,नोहर,census2011_historic,Nohar,Hanumangarh,471,00471
+hanumangarh,Hanumangarh,हनुमानगढ़,hanumangarh--pallu,Pallu,पल्लू,pending_official_boundary,,,,
+hanumangarh,Hanumangarh,हनुमानगढ़,hanumangarh--pilibanga,Pilibanga,पिलीबँगा,census2011_historic,Pilibanga,Hanumangarh,469,00469
+hanumangarh,Hanumangarh,हनुमानगढ़,hanumangarh--bhadra,Bhadra,भादरा,census2011_historic,Bhadra,Hanumangarh,472,00472
+hanumangarh,Hanumangarh,हनुमानगढ़,hanumangarh--rawatsar,Rawatsar,रावतसर,census2011_historic,Rawatsar,Hanumangarh,470,00470
+hanumangarh,Hanumangarh,हनुमानगढ़,hanumangarh--sangaria,Sangaria,साँगरिया,census2011_historic,Sangaria,Hanumangarh,466,00466
+hanumangarh,Hanumangarh,हनुमानगढ़,hanumangarh--hanumangarh,Hanumangarh,हनुमानगढ़,census2011_historic,Hanumangarh,Hanumangarh,468,00468

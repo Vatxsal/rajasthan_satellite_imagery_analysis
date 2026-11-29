@@ -7,7 +7,7 @@ import {
   PROCESS_MAX_OUTPUT_PX,
   type ClipGeometry,
 } from "@/lib/cdse/geometry";
-import { districtsFc, ilrsFc, resolveDistrictId, tehsilsFc } from "@/lib/data/boundaries";
+import { districtsFc, ilrsFc, resolveAreaId, tehsilsFc } from "@/lib/data/boundaries";
 import { imageryCache, imageryCacheKey } from "@/lib/cache";
 import { getServerEnv } from "@/lib/env";
 import { authorize, forbiddenRoleResponse } from "@/lib/auth/guard";
@@ -70,12 +70,13 @@ function geometryFromIds(params: {
     if (feature) return feature.geometry as ClipGeometry;
   }
   if (params.tehsilId) {
-    const feature = tehsilsFc.features.find((f) => f.properties?.id === params.tehsilId);
+    const tehsilId = resolveAreaId("tehsil", params.tehsilId);
+    const feature = tehsilId ? tehsilsFc.features.find((f) => f.properties?.id === tehsilId) : undefined;
     if (feature) return feature.geometry as ClipGeometry;
   }
   if (params.districtId) {
     const feature = districtsFc.features.find(
-      (f) => f.properties?.id === resolveDistrictId(params.districtId!),
+      (f) => f.properties?.id === resolveAreaId("district", params.districtId!),
     );
     if (feature) return feature.geometry as ClipGeometry;
   }

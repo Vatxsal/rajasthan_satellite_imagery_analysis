@@ -32,13 +32,14 @@ function rajasthanSquare(): GeoJSON.Polygon {
 }
 
 test("resolveAreaRef: admin refs resolve with kind admin and full ResolvedArea", () => {
+  // Legacy Census-era ids resolve onto the 2026 slug ids.
   const ref: AreaRef = { kind: "admin", level: "district", areaId: "d-jaipur" };
   const resolved = resolveAreaRef(ref);
   assert.ok(resolved, "d-jaipur should resolve");
   assert.equal(resolved.kind, "admin");
   if (resolved.kind !== "admin") return;
   assert.equal(resolved.level, "district");
-  assert.equal(resolved.id, "d-jaipur");
+  assert.equal(resolved.id, "jaipur");
   assert.ok(resolved.name.length > 0);
   assert.equal(resolved.bbox.length, 4);
 });
