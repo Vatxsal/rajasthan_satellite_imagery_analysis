@@ -26,7 +26,8 @@ export type BasemapId = "streets" | "satellite";
 
 /** Shown by each map's AttributionControl for the boundary overlays. */
 export const BOUNDARY_ATTRIBUTION =
-  "Districts © OpenStreetMap contributors (ODbL) · Tehsils © Datameet / Census 2011";
+  "Administrative boundaries: Local Government Directory (Ministry of Panchayati Raj) " +
+  "and Census of India 2011 via ramSeraph/indian_admin_boundaries (CC0 1.0) and india-geodata (CC BY 4.0)";
 
 export const NOMINATIM_SEARCH_URL = "https://nominatim.openstreetmap.org/search";
 export const NOMINATIM_REVERSE_URL = "https://nominatim.openstreetmap.org/reverse";

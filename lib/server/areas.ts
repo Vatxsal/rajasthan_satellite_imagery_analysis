@@ -1,13 +1,16 @@
-import { districtsFc, ilrsFc, resolveDistrictId, tehsilsFc } from "@/lib/data/boundaries";
+import { districtsFc, ilrsFc, resolveAreaId, tehsilsFc } from "@/lib/data/boundaries";
 import type { AreaLevel, BBox } from "@/lib/data";
 import { bboxFromGeometry } from "@/lib/cdse/geometry";
+import { apiError } from "./api";
 
 /**
- * Server-side area lookup shared by /api/scenes, /api/imagery and /api/tiles.
- * Sources are the boundary datasets served by the data adapter
- * (data/boundaries/*.geojson — refreshed via scripts/fetch-districts-41.ts,
- * else the bundled mock boundaries). District ids accept alternate spellings
- * through resolveDistrictId.
+ * Server-side area lookup shared by /api/scenes, /api/imagery and
+ * /api/tiles. Boundaries come from data/admin (41 districts, 424 tehsils —
+ * 313 with Census-2011 polygons; boundary-pending tehsils have no polygon and
+ * therefore cannot be resolved as areas).
+ *
+ * Legacy Census-era ids (`d-jalor`, `t-ganganagar-anupgarh`) are mapped to
+ * the current slug ids through lib/data/areaIds before lookup.
  */
 
 export interface ResolvedArea {
@@ -17,6 +20,23 @@ export interface ResolvedArea {
   districtId: string;
   geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon;
   bbox: BBox;
+}
+
+/** Shown when a legacy id cannot be mapped onto the 2026 dataset. */
+export const AREA_GONE_MESSAGE =
+  "This area no longer exists in the current (2026) boundary dataset. " +
+  "Pick a current district or tehsil, or draw an area with the Draw tool.";
+
+/** 404 for an unknown/legacy area — names the removal when the id is legacy. */
+export function areaLookupError(level: AreaLevel, areaId: string): Error {
+  const legacyShape = /^[dt]-/.test(String(areaId ?? ""));
+  return apiError(
+    404,
+    legacyShape ? "AREA_REMOVED" : "AREA_NOT_FOUND",
+    legacyShape
+      ? AREA_GONE_MESSAGE
+      : "Unknown area. Pick a district or tehsil from the list, or draw an area with the Draw tool.",
+  );
 }
 
 export function resolveArea(level: AreaLevel, areaId: string): ResolvedArea | null {
@@ -36,24 +56,27 @@ export function resolveArea(level: AreaLevel, areaId: string): ResolvedArea | nu
     };
   }
   if (level === "tehsil") {
-    const feature = tehsilsFc.features.find((f) => f.properties?.id === areaId);
-    if (!feature) return null;
+    const tehsilId = resolveAreaId("tehsil", areaId);
+    if (!tehsilId) return null;
+    const feature = tehsilsFc.features.find((f) => f.properties?.id === tehsilId);
+    if (!feature || !feature.geometry) return null;
     const geometry = feature.geometry as GeoJSON.Polygon;
     const bbox = bboxFromGeometry(geometry);
     if (!bbox) return null;
     return {
       level,
-      id: areaId,
-      name: String(feature.properties?.name ?? areaId),
-      districtId: String(feature.properties?.districtId ?? ""),
+      id: tehsilId,
+      name: String(feature.properties?.name ?? tehsilId),
+      districtId: String(feature.properties?.district_id ?? feature.properties?.districtId ?? ""),
       geometry,
       bbox,
     };
   }
-  const districtId = resolveDistrictId(areaId);
+  const districtId = resolveAreaId("district", areaId);
+  if (!districtId) return null;
   const feature = districtsFc.features.find((f) => f.properties?.id === districtId);
-  if (!feature) return null;
-  const geometry = feature.geometry as GeoJSON.Polygon;
+  if (!feature || !feature.geometry) return null;
+  const geometry = feature.geometry as GeoJSON.Polygon | GeoJSON.MultiPolygon;
   const bbox = bboxFromGeometry(geometry);
   if (!bbox) return null;
   return {

@@ -340,6 +340,7 @@ export const useInspectorStore = create<InspectorState>((set, get) => ({
       id: admin.tehsil.id,
       name: admin.tehsil.name,
       districtId: admin.tehsil.districtId ?? admin.district?.id ?? "",
+      boundaryStatus: "census2011_historic",
       geometry: admin.tehsil.geometry,
       bbox: tehsilBbox,
     };

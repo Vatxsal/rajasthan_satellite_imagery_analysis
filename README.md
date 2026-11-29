@@ -167,6 +167,37 @@ All Copernicus, Gemini and email calls are **server-side**; the browser never se
 
 ---
 
+## 🗺️ Administrative boundaries
+
+Districts and tehsils come from the prepared 2026 dataset in `data/admin/` (see [docs/admin-data.md](docs/admin-data.md) for the full preparation notes, caveats and sources):
+
+| File | Content |
+| --- | --- |
+| `rajasthan_admin_master.json` | 41 districts and **424 tehsils** (English + Hindi names, tehsil `boundary_status`) |
+| `districts_41_derived.geojson` | 41 district polygons — **derived** by dissolving Census 2011 sub-district polygons into the current district structure |
+| `tehsils_census2011_matched.geojson` | **313** tehsil polygons — Census 2011 sub-district boundaries matched by name (`census2011_historic`) |
+| `rajasthan_outline.geojson` | state outline |
+| `rajasthan_district_tehsil_master_en.csv` | the same hierarchy as a table with LGD / Census codes |
+
+Counts are computed from the files (landing page, validator, tests) — nothing is hard-coded. **111 tehsils** were created or re-delineated after 2011 and have `boundary_status: "pending_official_boundary"`: they appear in the Tehsil dropdown with a "Boundary pending" note but cannot be analysed (select the district or draw an area instead). Tehsil polygons marked "Census 2011 boundary" are historic — their extent may differ from the current tehsil, and the per-tehsil breakdown in Compare Stats says so ("N of M tehsils have boundaries; the rest are included in their parent area").
+
+**District geometry is derived, not official**: new districts follow tehsil lines, so where a district border cuts through an old tehsil the border can be off by that tehsil's width. Replace both layers with the official state-GIS layer when it is available:
+
+```bash
+npm run build          # builds .test-build
+node .test-build/scripts/import-official-boundaries.js \
+  --districts official_districts.geojson --tehsils official_tehsils.geojson \
+  --mapping mapping.json [--crs EPSG:4326|EPSG:3857] [--dry-run]
+```
+
+The importer validates geometry (valid + no self-intersections for single polygons), the expected 41 districts / at least 424 tehsils, and matches every name to the master hierarchy (normalisation + alias table; unmatched names are listed and block the write). It fixes winding order, writes `boundary_status: "official"`, prints a diff (new / missing / renamed / area changes >=1% districts, >=5% tehsils) and **refuses to overwrite on any validation error**. It is fully offline. Known caveats: **Khandar** (Sawai Madhopur) exists in the Census/LGD data but not in the 2026 master sheet — ask the client which is authoritative before importing; and the shipped Beawar district polygon self-intersects (reported by the validator and kept as shipped — no silent repair).
+
+Legacy ids keep working: saved queries, saved shapes, deep links and emailed links written with Census-era ids (`d-jalor`, `t-ganganagar-anupgarh`, `t-chittaurgarh-pratapgarh`, …) are mapped through name normalisation + the rename alias table onto the current slug ids (`jalore`, `sri-ganganagar--anupgarh`, …); ids that no longer exist (Vijainagar, Kalinjara, Khandar, ambiguous Raipur) answer "This area no longer exists in the current (2026) boundary dataset — pick a current district or tehsil, or draw an area".
+
+*Administrative boundaries: Local Government Directory (Ministry of Panchayati Raj) and Census of India 2011 via ramSeraph/indian_admin_boundaries (CC0 1.0) and india-geodata (CC BY 4.0).*
+
+---
+
 ## 🔍 Change Detection
 
 Compare two Sentinel-2 dates over the selected district / tehsil / ILR. Every number comes from the deterministic raster pipeline in `lib/analysis/`; Gemini only phrases the results. Needs live data (`cdse`).

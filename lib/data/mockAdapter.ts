@@ -1,4 +1,4 @@
-import { districtsFc, ilrsFc, tehsilsFc } from "./boundaries";
+import { ADMIN_HIERARCHY, districtsFc, ilrsFc, tehsilsFc } from "./boundaries";
 import type { DataAdapter } from "./adapter";
 import type {
   BBox,
@@ -61,21 +61,54 @@ function bboxOfPolygon(geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon): BBox {
 }
 
 function toDistrict(f: GeoJSON.Feature): District {
-  const p = f.properties as { id: string; name: string };
-  const geometry = f.geometry as GeoJSON.Polygon;
-  return { id: p.id, name: p.name, geometry, bbox: bboxOfPolygon(geometry) };
-}
-
-function toTehsil(f: GeoJSON.Feature): Tehsil {
-  const p = f.properties as { id: string; name: string; districtId: string };
-  const geometry = f.geometry as GeoJSON.Polygon;
+  const p = f.properties as {
+    id: string;
+    name: string;
+    name_hi?: string | null;
+    tehsils_total?: number;
+    tehsils_with_boundary?: number;
+  };
+  const geometry = f.geometry as GeoJSON.Polygon | GeoJSON.MultiPolygon;
   return {
     id: p.id,
     name: p.name,
-    districtId: p.districtId,
+    ...(p.name_hi ? { nameHi: p.name_hi } : {}),
     geometry,
     bbox: bboxOfPolygon(geometry),
+    boundaryStatus: "derived_from_census2011_tehsils",
+    ...(typeof p.tehsils_total === "number" ? { tehsilsTotal: p.tehsils_total } : {}),
+    ...(typeof p.tehsils_with_boundary === "number"
+      ? { tehsilsWithBoundary: p.tehsils_with_boundary }
+      : {}),
   };
+}
+
+/**
+ * All tehsils of every district from the master hierarchy — boundary-pending
+ * ones included (geometry null; the UI disables them for analysis).
+ */
+function toTehsilList(): Tehsil[] {
+  const geometryById = new Map<string, GeoJSON.Polygon>();
+  for (const f of tehsilsFc.features) {
+    const id = String(f.properties?.id ?? "");
+    if (id && f.geometry) geometryById.set(id, f.geometry as GeoJSON.Polygon);
+  }
+  const list: Tehsil[] = [];
+  for (const district of ADMIN_HIERARCHY.districts) {
+    for (const t of district.tehsils) {
+      const geometry = geometryById.get(t.id) ?? null;
+      list.push({
+        id: t.id,
+        name: t.name,
+        ...(t.name_hi ? { nameHi: t.name_hi } : {}),
+        districtId: district.id,
+        boundaryStatus: t.boundary_status,
+        geometry,
+        bbox: geometry ? bboxOfPolygon(geometry) : null,
+      });
+    }
+  }
+  return list.slice().sort((a, b) => a.name.localeCompare(b.name));
 }
 
 function toIlr(f: GeoJSON.Feature): Ilr {
@@ -99,15 +132,12 @@ function toIlr(f: GeoJSON.Feature): Ilr {
 const districtFeatures = [...districtsFc.features].sort((a, b) =>
   String(a.properties?.name).localeCompare(String(b.properties?.name)),
 );
-const tehsilFeatures = [...tehsilsFc.features].sort((a, b) =>
-  String(a.properties?.name).localeCompare(String(b.properties?.name)),
-);
 const ilrFeatures = [...ilrsFc.features].sort((a, b) =>
   String(a.properties?.name).localeCompare(String(b.properties?.name)),
 );
 
 const districts: District[] = districtFeatures.map(toDistrict);
-const tehsils: Tehsil[] = tehsilFeatures.map(toTehsil);
+const tehsils: Tehsil[] = toTehsilList();
 const ilrs: Ilr[] = ilrFeatures.map(toIlr);
 
 function parseIsoDay(value: string): number {
@@ -177,7 +207,7 @@ function resolveArea(params: SearchParams): ResolvedArea | null {
   }
   if (params.tehsilId) {
     const tehsil = tehsils.find((t) => t.id === params.tehsilId);
-    if (tehsil) return { districtId: tehsil.districtId, bbox: tehsil.bbox };
+    if (tehsil && tehsil.bbox) return { districtId: tehsil.districtId, bbox: tehsil.bbox };
   }
   if (params.districtId) {
     const district = districts.find((d) => d.id === params.districtId);

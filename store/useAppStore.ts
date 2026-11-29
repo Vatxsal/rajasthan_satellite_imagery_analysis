@@ -28,7 +28,8 @@ export interface AreaSelection {
   level: AreaLevel;
   id: string;
   name: string;
-  geometry: GeoJSON.Polygon;
+  /** Districts may be MultiPolygon (derived from dissolved tehsils). */
+  geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon;
   bbox: BBox;
 }
 
@@ -61,7 +62,12 @@ export interface DownloadDialogState {
 
 function toSelection(
   level: AreaLevel,
-  area: { id: string; name: string; geometry: GeoJSON.Polygon; bbox: BBox },
+  area: {
+    id: string;
+    name: string;
+    geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon;
+    bbox: BBox;
+  },
 ): AreaSelection {
   return { level, id: area.id, name: area.name, geometry: area.geometry, bbox: area.bbox };
 }
@@ -291,7 +297,11 @@ export const useAppStore = create<AppState>((set, get) => {
       tehsilId: tehsil?.id ?? null,
       ilrId: null,
       ilrSel: null,
-      tehsilSel: tehsil ? toSelection("tehsil", tehsil) : null,
+      // Boundary-pending tehsils have no polygon and cannot be analysed.
+      tehsilSel:
+        tehsil && tehsil.geometry && tehsil.bbox
+          ? toSelection("tehsil", { ...tehsil, geometry: tehsil.geometry, bbox: tehsil.bbox })
+          : null,
     }),
   setIlr: (ilr) =>
     set({

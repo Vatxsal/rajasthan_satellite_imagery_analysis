@@ -9,6 +9,8 @@
 interface LandingCopyProps {
   districtCount: number;
   tehsilCount: number;
+  /** Tehsils whose polygon is loaded (the rest are boundary-pending). */
+  tehsilsWithBoundary: number;
   resolutionM: number;
   revisitDays: number;
 }
@@ -22,12 +24,19 @@ const CHANGE_LINES: { index: string; head: string; body: string }[] = [
 export default function LandingCopy({
   districtCount,
   tehsilCount,
+  tehsilsWithBoundary,
   resolutionM,
   revisitDays,
 }: LandingCopyProps) {
   const facts: { label: string; value: string }[] = [
     { label: "Districts", value: String(districtCount) },
-    { label: "Tehsils", value: String(tehsilCount) },
+    {
+      label: "Tehsils",
+      value:
+        tehsilsWithBoundary === tehsilCount
+          ? String(tehsilCount)
+          : `${tehsilsWithBoundary}/${tehsilCount}`,
+    },
     { label: "Resolution", value: `${resolutionM} m` },
     { label: "Revisit", value: `~${revisitDays} d` },
   ];

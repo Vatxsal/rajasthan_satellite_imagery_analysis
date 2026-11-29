@@ -5,19 +5,38 @@ export type CompositeId = "true-color" | "false-color" | "ndvi";
 
 export type AreaLevel = "district" | "tehsil" | "ilr";
 
+/** Boundary provenance of an administrative polygon (see docs/admin-data.md). */
+export type BoundaryStatus =
+  | "census2011_historic"
+  | "pending_official_boundary"
+  | "official"
+  | "derived_from_census2011_tehsils";
+
 export interface District {
   id: string;
   name: string;
-  geometry: GeoJSON.Polygon;
+  /** Hindi name from the master hierarchy, when available. */
+  nameHi?: string;
+  /** Derived from Census 2011 tehsils — not the official district layer. */
+  geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon;
   bbox: BBox;
+  boundaryStatus?: BoundaryStatus;
+  /** Tehsils in the master hierarchy (boundary-pending ones included). */
+  tehsilsTotal?: number;
+  /** Tehsils with a polygon. */
+  tehsilsWithBoundary?: number;
 }
 
 export interface Tehsil {
   id: string;
   name: string;
+  nameHi?: string;
   districtId: string;
-  geometry: GeoJSON.Polygon;
-  bbox: BBox;
+  boundaryStatus: BoundaryStatus;
+  /** null when the tehsil was created after 2011 and has no loaded boundary
+   *  ("pending_official_boundary") — such tehsils cannot be analysed. */
+  geometry: GeoJSON.Polygon | null;
+  bbox: BBox | null;
 }
 
 export interface Ilr {

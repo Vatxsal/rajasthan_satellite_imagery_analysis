@@ -58,27 +58,34 @@ export const metadata: Metadata = {
 
 /* ------------------------------------------------------------------ data */
 
-interface GeoJsonFile {
-  features: { properties: { id?: string; name?: string } }[];
-}
-
 interface LandingFacts {
   districtCount: number;
   tehsilCount: number;
+  tehsilsWithBoundary: number;
 }
 
-/** District/tehsil counts straight from the boundary files (never hard-coded). */
+/**
+ * District/tehsil counts straight from the 2026 admin dataset (never
+ * hard-coded): 41 districts and 424 tehsils, of which 313 have a polygon.
+ * Guarded by scripts/boundaries.test.ts.
+ */
 let factsCache: LandingFacts | null = null;
 
 function loadLandingFacts(): LandingFacts {
   if (factsCache) return factsCache;
-  const read = (name: string): GeoJsonFile =>
-    JSON.parse(
-      fs.readFileSync(path.join(process.cwd(), "data", "boundaries", name), "utf8"),
-    ) as GeoJsonFile;
+  const master = JSON.parse(
+    fs.readFileSync(
+      path.join(process.cwd(), "data", "admin", "rajasthan_admin_master.json"),
+      "utf8",
+    ),
+  ) as { districts: Array<{ tehsils: Array<{ boundary_status: string }> }> };
+  const tehsils = master.districts.flatMap((district) => district.tehsils);
   factsCache = {
-    districtCount: read("districts.geojson").features.length,
-    tehsilCount: read("tehsils.geojson").features.length,
+    districtCount: master.districts.length,
+    tehsilCount: tehsils.length,
+    tehsilsWithBoundary: tehsils.filter(
+      (tehsil) => tehsil.boundary_status !== "pending_official_boundary",
+    ).length,
   };
   return factsCache;
 }
@@ -216,6 +223,7 @@ export default async function LoginPage({
             <LandingCopy
               districtCount={facts.districtCount}
               tehsilCount={facts.tehsilCount}
+              tehsilsWithBoundary={facts.tehsilsWithBoundary}
               resolutionM={RESOLUTION_M}
               revisitDays={REVISIT_DAYS}
             />

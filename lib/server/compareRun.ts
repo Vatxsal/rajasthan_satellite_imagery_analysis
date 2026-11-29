@@ -41,7 +41,7 @@ import { ensureCached } from "@/lib/compare/ensureArtifact";
 import { dataSource, getServerEnv, resolveChangeRules } from "@/lib/env";
 import { tehsilsFc } from "@/lib/data/boundaries";
 import { apiError } from "@/lib/server/api";
-import { resolveArea, type ResolvedArea } from "@/lib/server/areas";
+import { areaLookupError, resolveArea, type ResolvedArea } from "@/lib/server/areas";
 // Relative imports: test builds compile lib files with commonjs, where the
 // "@/lib/…" alias does not resolve at runtime.
 import { sharedInstance } from "../singleton";
@@ -219,7 +219,7 @@ export function resolveCompareParams(
 
   const area = resolveArea(body.level, body.areaId);
   if (!area) {
-    throw apiError(404, "AREA_NOT_FOUND", "Unknown area for this comparison.");
+    throw areaLookupError(body.level, body.areaId);
   }
 
   const areaKm2 = bboxAreaKm2(area.bbox);

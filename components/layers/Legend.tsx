@@ -51,8 +51,8 @@ export function useLegendEntries(): LegendEntry[] {
     },
     {
       key: "tehsils",
-      label: "Tehsil",
-      swatch: <LineSwatch color="var(--text)" width={1} dash="dashed" />,
+      label: "Tehsil boundary (Census 2011)",
+      swatch: <LineSwatch color="var(--text-muted)" width={1} dash="dashed" />,
     },
     {
       key: "ilrs",

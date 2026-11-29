@@ -1,28 +1,48 @@
 import { booleanValid, feature } from "@turf/turf";
-import realDistrictsFc from "@/data/boundaries/districts.geojson";
-import realTehsilsFc from "@/data/boundaries/tehsils.geojson";
-import mockDistrictsFc from "@/data/mock/districts.geojson";
+import masterDistrictsFc from "@/data/admin/districts_41_derived.geojson";
+import masterTehsilsFc from "@/data/admin/tehsils_census2011_matched.geojson";
+import stateOutlineFc from "@/data/admin/rajasthan_outline.geojson";
 import mockIlrsFc from "@/data/mock/ilrs.geojson";
-import mockTehsilsFc from "@/data/mock/tehsils.geojson";
+import { ADMIN_HIERARCHY, districtRecord, isBoundaryPending } from "./areaIds";
 
-export { DISTRICT_ID_ALIASES, resolveDistrictId } from "./districtAliases";
+export {
+  ADMIN_HIERARCHY,
+  districtRecord,
+  isBoundaryPending,
+  normalizeName,
+  resolveAreaId,
+  resolveDistrictId,
+  resolveTehsilId,
+  tehsilRecord,
+  tehsilRecordsForDistrict,
+  type AdminBoundaryStatus,
+  type AdminDistrictRecord,
+  type AdminTehsilRecord,
+} from "./areaIds";
 
 /**
- * Active boundary datasets. Districts are the current 41 (OpenStreetMap,
- * ODbL — written by `scripts/fetch-districts-41.ts`); tehsils are the
- * Census-2011 set re-parented to the new district layout. Both live in
- * data/boundaries/*.geojson and fall back to the bundled mock boundaries
- * while those are empty/placeholder. ILR units stay on the mock set
- * (empty in practice) until real data arrives.
+ * Active administrative boundaries (2026 dataset, prepared from
+ * District_Tehsil_Master.xlsx + Census 2011 / LGD polygons):
+ *
+ *  - 41 districts     -> data/admin/districts_41_derived.geojson
+ *                        (derived by dissolving Census 2011 sub-district
+ *                         polygons - NOT the official district layer)
+ *  - 424 tehsils      -> data/admin/rajasthan_admin_master.json (hierarchy,
+ *                        names, boundary_status; 111 pending, no polygon)
+ *  - 313 tehsil polys -> data/admin/tehsils_census2011_matched.geojson
+ *                        (historic Census 2011 extents, marked as such)
+ *  - state outline    -> data/admin/rajasthan_outline.geojson
+ *
+ * Every count shown in the UI/README derives from these files through
+ * ADMIN_COUNTS - never hard-coded.
  */
 
 type FeatureCollection = GeoJSON.FeatureCollection;
 
 /**
- * GeoJSON RFC 7946 winding: exterior rings CCW, holes CW. The Datameet
- * shapefile/TopoJSON tehsils use the opposite convention, and Sentinel Hub's
- * geometry mask treats clockwise exteriors as holes — yielding fully transparent
- * renders. Normalise once at load so every consumer gets RFC-correct rings.
+ * GeoJSON RFC 7946 winding: exterior rings CCW, holes CW. Sentinel Hub's
+ * geometry mask treats clockwise exteriors as holes - yielding fully
+ * transparent renders - so normalise once at load.
  */
 function ringSignedArea(ring: number[][]): number {
   let sum = 0;
@@ -56,6 +76,12 @@ function normalizeGeometry(geometry: GeoJSON.Geometry): GeoJSON.Geometry {
   return geometry;
 }
 
+/**
+ * NOTE: one shipped district polygon (the Beawar district) self-intersects in
+ * the prepared dataset (reported by the validator, see docs/admin-data.md).
+ * It is kept as shipped - buffer repairs were tested and distorted its area
+ * by hundreds of km2 - so the defect stays visible instead of silent.
+ */
 function orientFeatureCollection(fc: FeatureCollection): FeatureCollection {
   return {
     type: "FeatureCollection",
@@ -66,17 +92,63 @@ function orientFeatureCollection(fc: FeatureCollection): FeatureCollection {
   };
 }
 
-function pick(real: FeatureCollection, mock: FeatureCollection): FeatureCollection {
-  // Real files are re-normalised in case they were generated pre-fix.
-  return real.features.length > 0 ? orientFeatureCollection(real) : mock;
-}
+/** District polygons with the master hierarchy counts merged into properties. */
+const districtFeatures = (masterDistrictsFc as FeatureCollection).features.map((f) => {
+  const props = (f.properties ?? {}) as Record<string, unknown>;
+  const id = String(props.id ?? "");
+  const record = districtRecord(id);
+  const tehsils = record?.tehsils ?? [];
+  return {
+    ...f,
+    properties: {
+      ...props,
+      id,
+      name: String(props.name ?? record?.name ?? id),
+      name_hi: props.name_hi ?? record?.name_hi ?? null,
+      boundary_status: "derived_from_census2011_tehsils",
+      tehsils_total: tehsils.length,
+      tehsils_with_boundary: tehsils.filter(
+        (t) => !isBoundaryPending(t.boundary_status),
+      ).length,
+    },
+  };
+});
 
-export const districtsFc: FeatureCollection = pick(realDistrictsFc as FeatureCollection, mockDistrictsFc as FeatureCollection);
-export const tehsilsFc: FeatureCollection = pick(realTehsilsFc as FeatureCollection, mockTehsilsFc as FeatureCollection);
+export const districtsFc: FeatureCollection = orientFeatureCollection({
+  type: "FeatureCollection",
+  features: districtFeatures,
+});
+
+export const tehsilsFc: FeatureCollection = orientFeatureCollection(
+  masterTehsilsFc as FeatureCollection,
+);
+
 export const ilrsFc: FeatureCollection = mockIlrsFc as FeatureCollection;
+export const stateOutline: FeatureCollection = stateOutlineFc as FeatureCollection;
 
-/** True when the live Datameet boundaries are active (vs mock fallback). */
-export const usingRealBoundaries = (realDistrictsFc as FeatureCollection).features.length > 0;
+/** Dataset counts - every displayed number derives from these. */
+export const ADMIN_COUNTS = (() => {
+  const districts = ADMIN_HIERARCHY.districts.length;
+  let tehsils = 0;
+  let tehsilsWithBoundary = 0;
+  for (const district of ADMIN_HIERARCHY.districts) {
+    tehsils += district.tehsils.length;
+    tehsilsWithBoundary += district.tehsils.filter(
+      (t) => !isBoundaryPending(t.boundary_status),
+    ).length;
+  }
+  return {
+    districts,
+    tehsils,
+    tehsilsWithBoundary,
+    tehsilsPending: tehsils - tehsilsWithBoundary,
+    districtPolygons: districtsFc.features.length,
+    tehsilPolygons: tehsilsFc.features.length,
+  } as const;
+})();
+
+/** True when the shipped dataset provides real polygons (always, since 2026). */
+export const usingRealBoundaries = districtsFc.features.length > 0;
 
 /**
  * Warn (once per load) about invalid or self-intersecting boundary geometry

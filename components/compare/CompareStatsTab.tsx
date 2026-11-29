@@ -18,6 +18,7 @@ import type { CompareDiagnostics, DeltaHistogram } from "@/lib/analysis/diagnost
 import type { CompareSpeckle, Sensitivity, ThresholdOverrides } from "@/lib/analysis/config";
 import { classColor } from "@/lib/analysis/config";
 import ThresholdEditor from "./ThresholdEditor";
+import { districtRecord } from "@/lib/data/boundaries";
 import { useCompareStore, type CompareInputMode } from "@/store/useCompareStore";
 import { useAppStore } from "@/store/useAppStore";
 import { usePreferencesStore } from "@/store/usePreferencesStore";
@@ -831,6 +832,26 @@ export default function CompareStatsTab({ tab }: CompareStatsTabProps) {
       {/* ---------------------------------------------------- per-tehsil */}
       {stats.tehsils && stats.tehsils.length > 0 && (
         <div className="flex flex-col gap-1.5">
+          <p className="text-[10px] leading-snug text-muted">
+            {(() => {
+              const record =
+                metadata.areaLevel === "district" ? districtRecord(metadata.areaId) : null;
+              const total = record?.tehsils.length ?? 0;
+              const withBoundary =
+                record?.tehsils.filter(
+                  (t) => t.boundary_status !== "pending_official_boundary",
+                ).length ?? 0;
+              const parts = [
+                total > 0
+                  ? `${withBoundary} of ${total} tehsils have boundaries; the rest are included in their parent area.`
+                  : "Per-tehsil breakdown covers the tehsils with loaded boundaries only.",
+                metadata.areaLevel === "district"
+                  ? "District geometry is derived from Census 2011 tehsil polygons (not the official district layer)."
+                  : "",
+              ].filter(Boolean);
+              return parts.join(" ");
+            })()}
+          </p>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-[11px] text-muted">
               Click a tehsil to highlight it on the map.
