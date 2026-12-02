@@ -202,8 +202,8 @@ export interface CompareArtifact {
   width: number;
   height: number;
   bbox: [number, number, number, number];
-  /** Phase 3: raw arrays behind the deflated planes + patch aux — the detail
-   *  orchestrator computes core-scoped counts before these are dropped. */
+  /** Raw arrays behind the deflated planes + patch aux (used by the probe and
+   *  the derived-index cache before these are dropped). */
   coverage: Uint8Array;
   source: Uint8Array;
   magnitude: MagnitudePlanes;
@@ -296,8 +296,8 @@ export function prepareCompare(input: RunCompareInput, options: PrepareOptions =
     Math.min(maxPx, Math.floor(nativeLongSidePx(bbox)), PROCESS_MAX_OUTPUT_PX),
   );
   const { width, height } = input.outputSize ?? computeOutputSize(bbox, nativeCap);
-  // Explicit grids (detail blocks / screening / probe windows) bypass the
-  // cap above — validate them at the same last line as the fetch itself.
+  // Explicit grids (probe windows) bypass the cap above — validate them at
+  // the same last line as the fetch itself.
   assertProcessOutputSize(width, height);
   const grid = makeAnalysisGrid(bbox, width, height);
   const minPatchHa = input.minPatchHa ?? DEFAULT_MIN_PATCH_HA;

@@ -51,7 +51,6 @@ const summaryBodySchema = z.object({
   sensitivity: z.enum(["low", "medium", "high", "veryhigh", "auto"]).optional(),
   minPatchHa: z.coerce.number().optional(),
   speckle: z.enum(["gentle", "legacy"]).optional(),
-  detail: z.enum(["quick", "detailed", "smart"]).optional(),
   // Phase-thresholds: nested override map (POST body — validated + clamped by
   // the canonical schema at resolve time).
   thresholds: thresholdsSchema.optional(),

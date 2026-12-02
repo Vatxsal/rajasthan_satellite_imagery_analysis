@@ -146,6 +146,17 @@ export const queryCompareSchema = z
   .strict();
 
 /** Fully stored query (what list/get/create/update return). */
+/** Drops mode keys written by the retired Smart/Detailed picker before the
+ *  strict stored-row parse (no migration: read-only tolerance). */
+function stripLegacyModeKeys(value: unknown): unknown {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  const copy = { ...(value as Record<string, unknown>) };
+  delete copy.detail;
+  delete copy.confirm;
+  delete copy.mode;
+  return copy;
+}
+
 export const savedQuerySchema = z.object({
   id: z.string().min(1).max(64),
   name: lineText(1, 80),
@@ -154,7 +165,7 @@ export const savedQuerySchema = z.object({
   dateRange: queryDateRangeSchema,
   maxCloud: z.number().int().min(0).max(100),
   composite: z.enum(["true-color", "false-color", "ndvi"]),
-  compare: queryCompareSchema.nullish(),
+  compare: z.preprocess(stripLegacyModeKeys, queryCompareSchema.nullish()),
   pinned: z.boolean().default(false),
   createdAt: timestamp,
   updatedAt: timestamp,

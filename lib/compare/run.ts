@@ -15,10 +15,6 @@ export interface AnalyzeRequestBody {
   inputMode?: "single" | "composite";
   /** ±days around each date for composite inputs (0-15). */
   compositeWindowDays?: number;
-  /** Phase 3 detail mode (omitted = quick). */
-  detail?: "quick" | "detailed" | "smart";
-  /** Phase 3: client acknowledged the estimate card (detail runs only). */
-  confirm?: boolean;
   /** Phase-thresholds: per-run overrides (omitted/null = preset thresholds). */
   thresholds?: ThresholdOverrides | null;
 }
@@ -35,7 +31,7 @@ export class CompareRunError extends Error {
 }
 
 type Frame =
-  | { type: "stage"; stage: CompareStage; index?: number; total?: number }
+  | { type: "stage"; stage: CompareStage }
   | {
       type: "result";
       key: string;
@@ -45,19 +41,12 @@ type Frame =
       /** Inline events (first ANALYZE_EVENTS_CAP) — the Events list/markers read
        *  them from here, no follow-up fetch. Optional for older servers. */
       events?: AnalyzeResponse["events"];
-      /** Phase 3: detailed/smart runs — the map switches to the tile source. */
-      detail?: AnalyzeResponse["detail"];
     }
   | { type: "error"; code: string; message: string };
 
-/** Phase 3 estimate card lives in lib/compare/detailClient (pure arithmetic
- *  estimate + the client-orchestrated detail flow). Re-exported here so the
- *  store/dialog keep one import surface. */
-export type { DetailEstimateResponse } from "@/lib/compare/detailClient";
-
 interface StreamOptions {
   signal?: AbortSignal;
-  onStage?: (stage: CompareStage, block?: { index: number; total: number }) => void;
+  onStage?: (stage: CompareStage) => void;
 }
 
 /**
@@ -101,12 +90,7 @@ export async function streamAnalyze(
   const consume = (raw: string): AnalyzeResponse | null => {
     const frame = JSON.parse(raw) as Frame;
     if (frame.type === "stage") {
-      options.onStage?.(
-        frame.stage,
-        frame.stage === "block"
-          ? { index: frame.index ?? 0, total: frame.total ?? 0 }
-          : undefined,
-      );
+      options.onStage?.(frame.stage);
       return null;
     }
     if (frame.type === "error") {
@@ -118,7 +102,6 @@ export async function streamAnalyze(
       aiEnabled: frame.aiEnabled,
       stats: frame.stats,
       events: frame.events ?? [],
-      ...(frame.detail ? { detail: frame.detail } : {}),
     };
   };
 

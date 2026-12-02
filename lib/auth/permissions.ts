@@ -48,8 +48,6 @@ export const CAPABILITIES = [
   "compare.adjust-sensitivity",
   /** Minimum patch size away from the default. */
   "compare.adjust-min-patch",
-  /** Phase 3: detailed (tiled, native-resolution) comparison runs + tiles. */
-  "compare.detailed",
   /** Phase-thresholds: per-run detection threshold overrides (SSO only). */
   "compare.thresholds",
   /** PNG imagery renders, up to the role's pixel cap. */
@@ -100,7 +98,6 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   "compare.district": "District-level compare",
   "compare.adjust-sensitivity": "Adjust sensitivity",
   "compare.adjust-min-patch": "Adjust minimum patch",
-  "compare.detailed": "Detailed comparison",
   "compare.thresholds": "Detection threshold overrides",
   "downloads.png": "PNG preview download",
   "downloads.geotiff": "GeoTIFF download",
@@ -132,8 +129,6 @@ export interface RoleLimits {
   searchesPerDay: number;
   /** Compare analyses per UTC day (per session AND per IP). */
   comparePerDay: number;
-  /** Phase 3: detailed comparison runs per UTC day (per session AND per IP). */
-  detailedPerDay: number;
   /** AI summaries per UTC day (per session AND per IP). */
   aiSummariesPerDay: number;
   /** Max edge length in px for /api/imagery renders. */
@@ -170,7 +165,6 @@ export const PERMISSIONS: Readonly<Record<Role, RolePolicy>> = {
       "compare.district": false,
       "compare.adjust-sensitivity": false,
       "compare.adjust-min-patch": false,
-      "compare.detailed": false,
       "compare.thresholds": false,
       "downloads.png": true,
       "downloads.geotiff": false,
@@ -203,7 +197,6 @@ export const PERMISSIONS: Readonly<Record<Role, RolePolicy>> = {
       tileZoomMax: 12,
       searchesPerDay: 30,
       comparePerDay: 3,
-      detailedPerDay: 0,
       aiSummariesPerDay: 0,
       downloadMaxPx: 1024,
       savedQueriesMax: 5,
@@ -220,7 +213,6 @@ export const PERMISSIONS: Readonly<Record<Role, RolePolicy>> = {
       "compare.district": true,
       "compare.adjust-sensitivity": true,
       "compare.adjust-min-patch": true,
-      "compare.detailed": true,
       "compare.thresholds": true,
       "downloads.png": true,
       "downloads.geotiff": true,
@@ -247,8 +239,6 @@ export const PERMISSIONS: Readonly<Record<Role, RolePolicy>> = {
       // Not in the brief for SSO — generous placeholder, adjust freely.
       searchesPerDay: 300,
       comparePerDay: 50,
-      /** Phase 3: detailed runs are long multi-block analyses — 3/day. */
-      detailedPerDay: 3,
       aiSummariesPerDay: 30,
       downloadMaxPx: 2500,
       savedQueriesMax: 50,
@@ -258,7 +248,7 @@ export const PERMISSIONS: Readonly<Record<Role, RolePolicy>> = {
 };
 
 /** Daily quota buckets. Which capability consumes which bucket: */
-export type QuotaKind = "search" | "compare" | "detailed" | "aiSummary" | "inspectSample";
+export type QuotaKind = "search" | "compare" | "aiSummary" | "inspectSample";
 
 /**
  * Capability → daily quota. Only these capabilities are metered; calling
@@ -268,7 +258,6 @@ export type QuotaKind = "search" | "compare" | "detailed" | "aiSummary" | "inspe
 export const QUOTA_BY_CAPABILITY: Readonly<Partial<Record<Capability, QuotaKind>>> = {
   "scenes.search": "search",
   "compare.analyses": "compare",
-  "compare.detailed": "detailed",
   "ai.summary": "aiSummary",
   "inspect.sample": "inspectSample",
 };
@@ -282,7 +271,6 @@ export type CounterLimitKey = {
 export const QUOTA_LIMIT_KEY: Readonly<Record<QuotaKind, CounterLimitKey>> = {
   search: "searchesPerDay",
   compare: "comparePerDay",
-  detailed: "detailedPerDay",
   aiSummary: "aiSummariesPerDay",
   inspectSample: "inspectSamplesPerDay",
 };

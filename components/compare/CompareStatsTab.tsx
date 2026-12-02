@@ -987,6 +987,12 @@ export default function CompareStatsTab({ tab }: CompareStatsTabProps) {
               )}
             </span>
           </MethodRow>
+          {metadata.metersPerPixel > 10 && (
+            <p className="text-[10px] text-muted">
+              Analysed at about {metadata.metersPerPixel.toFixed(0)} m per pixel. For full 10 m
+              detail choose a tehsil or draw an area up to 100 km².
+            </p>
+          )}
           <MethodRow label="Analysed area">{haRound(stats.areaHa, areaUnit)}</MethodRow>
           <MethodRow label="Valid data">{stats.validPct.toFixed(1)}% of the area</MethodRow>
           {metadata.gapFill && (

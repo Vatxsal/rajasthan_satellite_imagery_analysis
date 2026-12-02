@@ -123,7 +123,6 @@ All Copernicus, Gemini and email calls are **server-side**; the browser never se
 | `DAILY_RENDER_BUDGET` | server | `3000` | Daily render cap per instance (`0` = off) |
 | `TILE_CACHE_DIR` | server | unset | Disk tile cache (auto-off on Vercel) |
 | `COMPARE_MAX_PX` / `COMPARE_RATE_LIMIT_PER_MIN` | server | `1500` / `6` | Analysis grid cap and analyze limit |
-| `COMPARE_MAX_BLOCKS` | server | `500` | Phase 3: max native 1024² blocks in one detailed run |
 | `PER_ANALYSIS_PU_LIMIT` | server | `700` | PU cap per analysis, estimated before fetching (`0` = off) |
 | `CHANGE_RULES` / `CHANGE_ENGINE` | server | `fused` / `v1` | Change-rule mode: `legacy`, `fused` or `ml`; `CHANGE_ENGINE` picks v1/v2 for `legacy` only |
 | `S1_ENABLED` / `S1_WINDOW_DAYS` | server | `true` / `6` | Sentinel-1 GRD evidence for fused/ml rules and its ±day temporal median |
@@ -245,18 +244,6 @@ What each rule means, in plain words:
 | Water loss min MNDWI (A) | date A must really have been open water | 0 to 0.30 | below 0: damp fields count as lost water |
 
 The editor also draws the run's Δ-index histograms (≈200 bins over the analysed pixels) with **draggable threshold markers** and live counts: "N pixels · X% of the analysed area beyond this threshold", with a ⚠ likely-noise warning once a rule's share passes ~5%. That feedback is pure browser math — nothing is sent until Re-run. A threshold or preset re-run **re-classifies from the cached per-date index rasters** (zero new Copernicus renders, seconds instead of minutes); thresholds fork the *classified result* cache key, never the raster cache, so nothing recomputes twice. Custom runs are labelled **"Custom thresholds"** with their values and starting preset in the Stats and Events headers, the CSV / GeoJSON exports, the emailed report and the AI summary input (the model is instructed never to describe a custom run as default).
-
-### 🧱 Detailed & smart runs
-
-SSO users can pick the analysis **detail level** in the compare bar: **Quick** (the standard ≤1500 px whole-AOI grid), **Smart** (default for districts) or **Detailed**.
-
-- **Detailed** splits the area into native **1024 px (≈10.2 km) blocks** with a 32 px context margin and classifies each at full 10 m resolution. Patches that cross a block seam are united (union-find over the neighbour labels) so events, stats and the map read as one analysis.
-- **Smart** first runs a coarse **screening pass** (at most 2000 px per side — always ONE render pair), then refines only the **hot blocks** (Δ above 0.6× a threshold, or the top 5 % of magnitude) plus a one-block buffer. Skipped blocks read as analysed-unchanged.
-- **Client-orchestrated, short requests.** The cost card is **pure arithmetic** (`/api/compare/detail/estimate` — no Copernicus calls). After you confirm, `/detail/begin` takes the quotas and runs the single screening pass; the browser then fetches blocks through `/detail/block` **three at a time** with **2 retries** (backoff for 429/5xx) on a dedicated rate-limit bucket (`COMPARE_BLOCK_RATE_LIMIT_PER_MIN`, default 180 — the 6/min analyze bucket never throttles a legitimate run). A failed block **does not kill the run**: the others still merge, the bar shows "N of M blocks failed" with **Retry failed blocks** (only the failures refetch — cached blocks are free). `/detail/merge` streams the merged events as NDJSON and never buffers one large response.
-- **Costs & limits.** Blocks are roughly 8 PU each (two dates + SAR/DEM evidence when fused); the card shows blocks, a PU range (Smart: screening + 0–100 % of blocks), a wall-clock range and **today's remaining render budget** (`DAILY_RENDER_BUDGET`) — a run that cannot fit is refused at begin with the remaining count. Detailed runs need the SSO `compare.detailed` capability (3/day) and are capped by `COMPARE_MAX_BLOCKS`.
-- **Error codes** (each message names the stage and a next step): `ESTIMATE_FAILED`, `GRID_TOO_LARGE`, `RATE_LIMITED` (with retry seconds), `BUDGET_EXCEEDED` (with remaining), `SCREENING_FAILED`, `BLOCK_FAILED` (count), `MERGE_FAILED`, `TIMEOUT`, plus the CDSE ones (`CDSE_QUOTA`, `CDSE_AUTH`, `CDSE_BAD_REQUEST`). Typical next steps: use Quick mode, pick a smaller tehsil, or retry later.
-- On the map, detailed results render from a native-resolution **XYZ tile route** (`/api/compare/tiles/{z}/{x}/{y}`) instead of the single overlay image — zoom in to see field-level change boundaries. All the diagnostic layers (coverage, gap-fill, magnitude) tile natively too; class toggles and *show unchanged* ride the tile URL.
-- Every compare route declares `maxDuration` explicitly (≤300 s); block requests are sized so one block finishes well inside it.
 
 ### 📍 Probe: why did (or didn't) this point change? (Phase 4)
 
@@ -389,7 +376,6 @@ Exactly two roles exist — **guest** and **sso**. There is no admin/member tier
 | District-level compare | 🔒 | ✅ |
 | Adjust sensitivity | 🔒 | ✅ |
 | Adjust minimum patch | 🔒 | ✅ |
-| Detailed comparison | 🔒 | ✅ |
 | Detection threshold overrides | 🔒 | ✅ |
 | PNG preview download | ✅ | ✅ |
 | GeoTIFF download | 🔒 | ✅ |
@@ -410,9 +396,9 @@ Exactly two roles exist — **guest** and **sso**. There is no admin/member tier
 | System status panel | 🔒 | ✅ |
 | High-resolution imagery | 🔒 | ✅ |
 
-**Guest limits:** 90-day window · tiles z≤12 · 30/day searches · 3/day analyses · 0/day detailed · 0/day AI · PNG ≤1024 px · 5 saved queries.
+**Guest limits:** 90-day window · tiles z≤12 · 30/day searches · 3/day analyses · 0/day AI · PNG ≤1024 px · 5 saved queries.
 
-**SSO limits:** full archive · tiles z≤14 · 300/day searches · 50/day analyses · 3/day detailed · 30/day AI · PNG ≤2500 px · 50 saved queries.
+**SSO limits:** full archive · tiles z≤14 · 300/day searches · 50/day analyses · 30/day AI · PNG ≤2500 px · 50 saved queries.
 
 🔒 = not available for that role (the API answers `403 FORBIDDEN_ROLE`; the UI shows a lock popover).
 Daily quotas are counted per session **and** per client IP for each UTC day.
