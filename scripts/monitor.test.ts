@@ -14,8 +14,23 @@ import {
   timeBudgetExhausted,
 } from "../lib/monitor/plan";
 import { candidatesFromArtifact } from "../lib/monitor/engine";
-import { runMonitorArea, runMonitorBatch, type MonitorDeps } from "../lib/monitor/run";
-import { createMonitorStore, type MonitorStore } from "../lib/monitor/store";
+import { isLeaseActive, leaseRemainingMinutes } from "../lib/monitor/constants";
+import {
+  adminRepairPlan,
+  ensureAdminRecipient,
+  maskEmail,
+  recipientConflict,
+} from "../lib/monitor/recipients";
+import {
+  MonitorTimeoutError,
+  cleanupStaleWork,
+  processPendingWork,
+  releaseAreaLock,
+  runMonitorArea,
+  runMonitorBatch,
+  type MonitorDeps,
+} from "../lib/monitor/run";
+import { createMonitorStore, mapPostgrestError, type MonitorStore } from "../lib/monitor/store";
 import type {
   AlertLogRow,
   AlertRecipient,
@@ -81,7 +96,7 @@ class MemoryStore implements MonitorStore {
       .filter(
         (a) =>
           a.enabled &&
-          !a.running_since &&
+          !isLeaseActive(a.running_since) &&
           Date.parse(a.next_run_at) <= Date.parse(this.claimBefore),
       )
       .slice(0, limit);
@@ -93,11 +108,44 @@ class MemoryStore implements MonitorStore {
     const area = this.areas.find((a) => a.id === id);
     if (area) area.running_since = null;
   }
-  async leaseArea(id: string) {
+  async acquireLease(id: string, now: Date) {
     const area = this.areas.find((a) => a.id === id);
-    if (!area || area.running_since) return false;
-    area.running_since = new Date().toISOString();
+    if (!area) return false;
+    if (isLeaseActive(area.running_since, now)) return false;
+    area.running_since = now.toISOString();
     return true;
+  }
+  async leaseArea(id: string) {
+    return this.acquireLease(id, new Date());
+  }
+  async cleanupStale(now: Date, leaseMinutes: number) {
+    const cutoff = now.getTime() - leaseMinutes * 60_000;
+    let runs = 0;
+    let areas = 0;
+    for (const run of this.runs) {
+      if (run.status === "running" && Date.parse(run.started_at) < cutoff) {
+        run.status = "failed";
+        run.error = "Interrupted or timed out";
+        run.finished_at = now.toISOString();
+        runs += 1;
+      }
+    }
+    for (const area of this.areas) {
+      if (area.running_since && Date.parse(area.running_since) < cutoff) {
+        area.running_since = null;
+        areas += 1;
+      }
+    }
+    return { runs, areas };
+  }
+  async markAreaRunsFailed(areaId: string, message: string) {
+    for (const run of this.runs) {
+      if (run.area_id === areaId && run.status === "running") {
+        run.status = "failed";
+        run.error = message;
+        run.finished_at = new Date().toISOString();
+      }
+    }
   }
   async getArea(id: string) {
     return this.areas.find((a) => a.id === id) ?? null;
@@ -465,7 +513,7 @@ test("claim and lease: mocked Supabase client receives the RPC args and lease PA
         status: 200,
       });
     }
-    if (url.includes("/watch_areas?id=eq.area-1") && url.includes("running_since=is.null")) {
+    if (url.includes("/watch_areas?id=eq.area-1") && url.includes("running_since.is.null")) {
       return new Response(JSON.stringify([{ id: "area-1" }]), { status: 200 });
     }
     return new Response("[]", { status: 200 });
@@ -478,7 +526,7 @@ test("claim and lease: mocked Supabase client receives the RPC args and lease PA
   assert.equal(claimed.length, 1);
   assert.equal(claimed[0].id, "area-1");
   assert.equal(await store.leaseArea("area-1"), true);
-  assert.match(calls[1].url, /running_since=is\.null/);
+  assert.match(calls[1].url, /running_since\.is\.null/);
 });
 
 // ------------------------------------------------------------ selection tests
@@ -806,8 +854,10 @@ test("time budget: stops before the next area and releases its lease", async () 
     }),
   );
   assert.equal(result.areas, 2);
-  assert.equal(result.succeeded, 1);
-  assert.equal(result.status, "partial");
+  assert.equal(result.succeeded, 0);
+  assert.equal(result.failed, 1);
+  assert.equal(result.status, "error");
+  assert.match(store.runs[0].error ?? "", /Timed out at stage/);
   assert.ok(store.released.includes("area-b"));
   const secondRun = store.runs.filter((run) => run.area_id === "area-b");
   assert.equal(secondRun.length, 0);
@@ -825,6 +875,245 @@ test("idempotent double invocation: a second cron tick claims nothing while leas
   // Next run is scheduled in the future; nothing is due.
   const second = await runMonitorBatch(deps);
   assert.equal(second.areas, 0);
+});
+
+// ------------------------------------------------- lease / pending / stale
+
+test("lease helpers: 15-minute window, stale is not running", () => {
+  const now = new Date("2026-06-01T12:00:00Z");
+  const fresh = new Date(now.getTime() - 5 * 60_000).toISOString();
+  const stale = new Date(now.getTime() - 16 * 60_000).toISOString();
+  assert.equal(isLeaseActive(fresh, now), true);
+  assert.equal(isLeaseActive(stale, now), false);
+  assert.equal(isLeaseActive(null, now), false);
+  assert.equal(leaseRemainingMinutes(fresh, now), 10);
+  assert.equal(leaseRemainingMinutes(stale, now), 0);
+});
+
+test("acquireLease takes over a stale lock but refuses a fresh one", async () => {
+  const store = new MemoryStore();
+  const area = areaFixture();
+  store.areas.push(area);
+  const now = new Date("2026-06-01T12:00:00Z");
+  assert.equal(await store.acquireLease(area.id, now), true);
+  assert.equal(await store.acquireLease(area.id, new Date(now.getTime() + 5 * 60_000)), false);
+  area.running_since = new Date(now.getTime() - 20 * 60_000).toISOString();
+  assert.equal(await store.acquireLease(area.id, now), true);
+});
+
+test("finalize-before-evidence: a killed evidence step still leaves a succeeded, scheduled run", async () => {
+  const store = new MemoryStore();
+  const area = areaFixture({ next_run_at: "2026-06-01T00:00:00Z" });
+  store.areas.push(area);
+  const result = await runMonitorArea(
+    area,
+    "cron",
+    depsFor(store, {
+      captureEvidenceImpl: async () => {
+        throw new Error("render killed");
+      },
+    }),
+    store.settings,
+  );
+  assert.equal(result.status, "succeeded");
+  assert.equal(area.last_run_at !== null, true);
+  assert.equal(area.running_since, null);
+  assert.notEqual(area.next_run_at, "2026-06-01T00:00:00Z");
+  const run = store.runs[0];
+  assert.equal(run.status, "succeeded");
+  assert.equal(run.stats?.evidence_pending, true);
+  assert.equal(run.stats?.notify_pending, true);
+});
+
+test("pending work: next pass stores evidence and sends the digest", async () => {
+  const store = new MemoryStore();
+  const area = areaFixture();
+  store.areas.push(area);
+  const run = await store.createRun(area.id, "cron", "done");
+  await store.updateRun(run.id, {
+    status: "succeeded",
+    date_a: "2026-03-20",
+    date_b: "2026-05-20",
+    analysed_pct: 95,
+  });
+  const event = await store.insertEvent({
+    area_id: area.id,
+    class: "builtup_increase",
+    geometry: square(73.8, 26.9, 0.001),
+    centroid_lng: 73.8005,
+    centroid_lat: 26.9005,
+    status: "new",
+    confidence: 90,
+    tier: "high",
+    area_ha: 1,
+    peak_area_ha: 1,
+    first_date: "2026-05-20",
+    last_date: "2026-05-20",
+    observations: 2,
+    persisted: true,
+  });
+  let captured = 0;
+  let digests = 0;
+  const result = await processPendingWork(
+    store,
+    ENV,
+    store.settings,
+    new Date("2026-06-01T00:00:00Z"),
+    Date.now() + 120_000,
+    depsFor(store, {
+      captureEvidenceImpl: async () => {
+        captured += 1;
+        return { beforePath: "a/before.jpg", afterPath: "a/after.jpg" };
+      },
+      sendAdminDigestImpl: async () => {
+        digests += 1;
+        return { sent: true, notified: 1, recipients: 1 };
+      },
+    }),
+  );
+  assert.equal(captured, 1);
+  assert.equal(digests, 1);
+  assert.equal(result.notified, 1);
+  const updated = store.events.find((row) => row.id === event.id)!;
+  assert.equal(updated.before_path, "a/before.jpg");
+  assert.equal(updated.after_path, "a/after.jpg");
+});
+
+test("stale cleanup marks old running rows failed and clears areas", async () => {
+  const store = new MemoryStore();
+  const area = areaFixture();
+  store.areas.push(area);
+  const old = new Date(Date.now() - 20 * 60_000).toISOString();
+  area.running_since = old;
+  const run = await store.createRun(area.id, "cron", "analyze");
+  await store.updateRun(run.id, { started_at: old, status: "running" });
+  const result = await cleanupStaleWork(store, new Date());
+  assert.equal(result.runs, 1);
+  assert.equal(result.areas, 1);
+  assert.equal(store.runs[0].status, "failed");
+  assert.equal(store.runs[0].error, "Interrupted or timed out");
+  assert.equal(area.running_since, null);
+});
+
+test("timeout marks the run failed with the stage and releases the lock", async () => {
+  const store = new MemoryStore();
+  const area = areaFixture();
+  store.areas.push(area);
+  await store.acquireLease(area.id, new Date());
+  const result = await runMonitorArea(
+    area,
+    "manual",
+    depsFor(store, {
+      analyzeImpl: async () => {
+        throw new MonitorTimeoutError("analyze");
+      },
+    }),
+    store.settings,
+  );
+  assert.equal(result.status, "failed");
+  assert.match(result.error ?? "", /Timed out at stage analyze/);
+  assert.equal(store.released.includes(area.id), true);
+});
+
+test("manual success never changes next_run_at or consecutive_failures", async () => {
+  const store = new MemoryStore();
+  const area = areaFixture({
+    next_run_at: "2026-06-10T00:00:00Z",
+    consecutive_failures: 3,
+  });
+  store.areas.push(area);
+  const result = await runMonitorArea(
+    area,
+    "manual",
+    depsFor(store, { analyzeImpl: async () => artifactWith([], 95) }),
+    store.settings,
+  );
+  assert.equal(result.status, "succeeded");
+  assert.equal(area.next_run_at, "2026-06-10T00:00:00Z");
+  assert.equal(area.consecutive_failures, 3);
+  assert.equal(area.last_run_at !== null, true);
+});
+
+test("release lock clears the lease and marks its run failed", async () => {
+  const store = new MemoryStore();
+  const area = areaFixture();
+  store.areas.push(area);
+  await store.acquireLease(area.id, new Date());
+  const run = await store.createRun(area.id, "cron", "events");
+  await releaseAreaLock(store, area.id);
+  assert.equal(area.running_since, null);
+  const updated = store.runs.find((row) => row.id === run.id)!;
+  assert.equal(updated.status, "failed");
+  assert.equal(updated.error, "Released manually");
+});
+
+// ---------------------------------------------------------------- recipients
+
+test("admin repair: insert when missing, activate when inactive, keep one row", () => {
+  assert.deepEqual(adminRepairPlan([], "admin@example.org"), { action: "insert" });
+  const inactive = {
+    id: "r1",
+    email: "admin@example.org",
+    role: "admin",
+    active: false,
+  } as AlertRecipient;
+  assert.deepEqual(adminRepairPlan([inactive], "admin@example.org"), {
+    action: "activate",
+    id: "r1",
+  });
+  const active = { ...inactive, active: true };
+  assert.deepEqual(adminRepairPlan([active], "admin@example.org"), { action: "none" });
+  const wrongEmail = { ...inactive, email: "old@example.org" };
+  assert.deepEqual(adminRepairPlan([wrongEmail], "admin@example.org"), {
+    action: "replace-email",
+    id: "r1",
+  });
+});
+
+test("recipient conflicts name the existing role/state; other area scopes are allowed", () => {
+  const rows = [
+    {
+      id: "r1",
+      email: "Person@Example.org",
+      role: "authority",
+      active: false,
+      area_id: null,
+    },
+  ] as AlertRecipient[];
+  const conflict = recipientConflict(rows, "person@example.org", null);
+  assert.equal(
+    conflict?.message,
+    "This email is already in the list (as authority, inactive). Edit it instead.",
+  );
+  assert.equal(recipientConflict(rows, "person@example.org", "area-1"), null);
+  assert.equal(maskEmail("person@example.org"), "per***@example.org");
+});
+
+test("ensureAdminRecipient repairs an inactive admin row", async () => {
+  const store = new MemoryStore();
+  const row = await store.addRecipient({
+    email: "admin@example.org",
+    role: "admin",
+    name: "Admin",
+    active: false,
+    area_id: null,
+  });
+  await ensureAdminRecipient(store, "admin@example.org");
+  assert.equal(store.recipients.find((item) => item.id === row.id)?.active, true);
+});
+
+test("recipient unique violation maps to the specific EMAIL_TAKEN message", () => {
+  const failure = mapPostgrestError(
+    409,
+    {
+      code: "23505",
+      message:
+        'duplicate key value violates unique constraint "alert_recipients_area_email_key"',
+    },
+    "alert_recipients",
+  );
+  assert.equal(failure.code, "EMAIL_TAKEN");
+  assert.match(failure.message, /already in the list for that area scope/i);
 });
 
 // -------------------------------------------------------------- email tests

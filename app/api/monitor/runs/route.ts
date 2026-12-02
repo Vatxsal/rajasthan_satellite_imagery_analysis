@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { errorResponse } from "@/lib/server/api";
 import { isMonitorError, requireMonitor } from "@/lib/monitor/api";
+import { cleanupStaleWork } from "@/lib/monitor/run";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,6 +19,7 @@ export async function GET(request: Request): Promise<Response> {
   try {
     const url = new URL(request.url);
     const query = querySchema.parse(Object.fromEntries(url.searchParams.entries()));
+    await cleanupStaleWork(access.store, new Date());
     const items = await access.store.listRuns(query.areaId ?? null, query.limit);
     return NextResponse.json({ items });
   } catch (error) {

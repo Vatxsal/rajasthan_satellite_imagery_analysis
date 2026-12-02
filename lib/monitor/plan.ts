@@ -7,7 +7,12 @@
 import { area as turfArea, booleanIntersects, intersect } from "@turf/turf";
 import type { CatalogHit } from "@/lib/cdse/catalog";
 import { CLASS, classLabel } from "@/lib/analysis/config";
-import { CLASS_LABELS, MONITOR_CLASS_KEYS, type MonitorClassKey } from "./constants";
+import {
+  CLASS_LABELS,
+  MONITOR_CLASS_KEYS,
+  MONITOR_LEASE_MINUTES,
+  type MonitorClassKey,
+} from "./constants";
 import type {
   ChangeEventRow,
   ConfidenceTier,
@@ -15,7 +20,7 @@ import type {
   MonitorSettings,
 } from "./types";
 
-export { MONITOR_CLASS_KEYS };
+export { MONITOR_CLASS_KEYS, MONITOR_LEASE_MINUTES };
 export type { MonitorClassKey };
 
 export const MONITOR_CLOUD_MAX = 20;
@@ -26,7 +31,6 @@ export const MONITOR_DUPLICATE_CENTROID_M = 30;
 export const MONITOR_MAX_NEW_EVIDENCE = 10;
 export const MONITOR_MAX_FAILURES = 5;
 export const MONITOR_SKIP_RECHECK_HOURS = 48;
-export const MONITOR_LEASE_MINUTES = 15;
 
 const DAY_MS = 86_400_000;
 

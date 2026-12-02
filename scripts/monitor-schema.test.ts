@@ -288,3 +288,16 @@ test("Process payload (A, earlier date): window capped at the midpoint, single-d
     to: "2026-03-15T23:59:59Z",
   });
 });
+
+test("dashboard shows the empty state and read-only admin mailbox copy", () => {
+  const dashboard = readFileSync(
+    join(process.cwd(), "components", "monitoring", "MonitoringDashboard.tsx"),
+    "utf8",
+  );
+  assert.match(dashboard, /No events yet\. Events appear after a successful run\./);
+  assert.match(dashboard, /Admin digest mailbox/);
+  assert.match(dashboard, /Admin digests go here while/);
+  assert.match(dashboard, /Read-only|read-only/);
+  assert.match(dashboard, /Release lock/);
+  assert.match(dashboard, /lock expires in/);
+});

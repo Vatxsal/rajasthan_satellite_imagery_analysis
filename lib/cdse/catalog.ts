@@ -108,7 +108,7 @@ export async function searchCatalog(
     },
     body: JSON.stringify(buildCatalogSearchBody(query)),
     cache: "no-store",
-    signal: AbortSignal.timeout(30_000),
+    signal: AbortSignal.timeout(60_000),
   });
 
   if (!response.ok) {
