@@ -10,8 +10,12 @@
 import { getServerEnv } from "@/lib/env";
 import { consumeRenderBudget } from "@/lib/server/budget";
 import { getAccessToken } from "@/lib/cdse/auth";
-import { mapCdseStatus } from "@/lib/cdse/errors";
-import { assertProcessOutputSize, type ClipGeometry } from "@/lib/cdse/geometry";
+import { mapCdseStatus, sanitizeUpstreamMessage } from "@/lib/cdse/errors";
+import {
+  assertProcessOutputSize,
+  orientClipGeometry,
+  type ClipGeometry,
+} from "@/lib/cdse/geometry";
 import type { BBox } from "@/lib/data";
 import { COMPARE_EVALSCRIPT, COMPARE_EVALSCRIPT_COMPOSITE } from "./evalscript";
 import { compositeTimeRange } from "./composite";
@@ -31,15 +35,56 @@ export interface ProcessDataInput {
 
 interface ProcessOptions {
   geometry: ClipGeometry;
-  evalscript: string;
+  evalscript?: string;
   size: CompareRasterSize;
   /** Dataset entries — sentinel-2-l2a by default, sentinel-1-grd for SAR.
    *  Each entry carries its own dataFilter.timeRange. */
+  data?: ProcessDataInput[];
+  /** Pre-built request body (keeps one payload builder for every caller). */
+  body?: Record<string, unknown>;
+}
+
+/**
+ * Builds the Process API body shared by the interactive compare and the
+ * monitoring cron: counter-clockwise numeric geometry, integer output size
+ * and the request's evalscript/dataset entries.
+ */
+export function buildProcessRequest(options: {
+  geometry: ClipGeometry;
+  evalscript: string;
+  size: CompareRasterSize;
   data: ProcessDataInput[];
+  format?: "image/tiff" | "image/png";
+}): Record<string, unknown> {
+  return {
+    input: {
+      bounds: {
+        properties: { crs: "http://www.opengis.net/def/crs/EPSG/0/4326" },
+        geometry: orientClipGeometry(options.geometry),
+      },
+      data: options.data,
+    },
+    output: {
+      width: Math.round(options.size.width),
+      height: Math.round(options.size.height),
+      responses: [
+        { identifier: "default", format: { type: options.format ?? "image/tiff" } },
+      ],
+    },
+    evalscript: options.evalscript,
+  };
 }
 
 export async function fetchAnalysisRaster(options: ProcessOptions): Promise<Buffer> {
-  const { geometry, evalscript, size, data } = options;
+  const { geometry, size } = options;
+  const requestBody =
+    options.body ??
+    buildProcessRequest({
+      geometry,
+      evalscript: options.evalscript ?? "",
+      size,
+      data: options.data ?? [],
+    });
   // Last-line guard: never POST an output the Process API must refuse —
   // the caller gets a clear message and no processing units are spent.
   assertProcessOutputSize(size.width, size.height);
@@ -72,21 +117,7 @@ export async function fetchAnalysisRaster(options: ProcessOptions): Promise<Buff
           "Content-Type": "application/json",
           Accept: "image/tiff",
         },
-        body: JSON.stringify({
-          input: {
-            bounds: {
-              properties: { crs: "http://www.opengis.net/def/crs/EPSG/0/4326" },
-              geometry,
-            },
-            data,
-          },
-          output: {
-            width: size.width,
-            height: size.height,
-            responses: [{ identifier: "default", format: { type: "image/tiff" } }],
-          },
-          evalscript,
-        }),
+        body: JSON.stringify(requestBody),
         cache: "no-store",
         // One generous retry covers queue spikes without letting a dead
         // render hang forever; the second attempt gets a quarter more.
@@ -100,6 +131,11 @@ export async function fetchAnalysisRaster(options: ProcessOptions): Promise<Buff
         // but only while it is the per-minute limit, not exhausted quota.
         if (response.status === 429) {
           const body = await response.text().catch(() => "");
+          console.warn(
+            `[cdse:process] status=429 request=${sanitizeUpstreamMessage(
+              JSON.stringify(requestBody),
+            )} response=${sanitizeUpstreamMessage(body)}`,
+          );
           const mapped = mapCdseStatus(429, body);
           if (mapped.code === "CDSE_RATE_LIMIT" && rateRetries < MAX_RATE_RETRIES) {
             rateRetries += 1;
@@ -110,7 +146,13 @@ export async function fetchAnalysisRaster(options: ProcessOptions): Promise<Buff
           }
           throw mapped;
         }
-        throw mapCdseStatus(response.status, await response.text().catch(() => ""));
+        const bodyText = await response.text().catch(() => "");
+        console.warn(
+          `[cdse:process] status=${response.status} request=${sanitizeUpstreamMessage(
+            JSON.stringify(requestBody),
+          )} response=${sanitizeUpstreamMessage(bodyText)}`,
+        );
+        throw mapCdseStatus(response.status, bodyText);
       }
 
       const buffer = Buffer.from(await response.arrayBuffer());
@@ -133,6 +175,54 @@ export async function fetchAnalysisRaster(options: ProcessOptions): Promise<Buff
       throw error;
     }
   }
+}
+
+/** v1 payload: one UTC day (mosaic of that day's scenes). */
+export function buildCompareSingleRequest(
+  geometry: ClipGeometry,
+  date: string,
+  size: CompareRasterSize,
+): Record<string, unknown> {
+  return buildProcessRequest({
+    geometry,
+    evalscript: COMPARE_EVALSCRIPT,
+    size,
+    data: [
+      {
+        type: "sentinel-2-l2a",
+        dataFilter: {
+          timeRange: { from: `${date}T00:00:00Z`, to: `${date}T23:59:59Z` },
+          mosaickingOrder: "mostRecent",
+        },
+        processing: { upsampling: "BICUBIC", downsampling: "BILINEAR" },
+      },
+    ],
+  });
+}
+
+/** v2 payload: median composite of every valid orbit in a ±window around date. */
+export function buildCompareCompositeRequest(
+  geometry: ClipGeometry,
+  date: string,
+  size: CompareRasterSize,
+  windowDays: number,
+  otherDate: string,
+): Record<string, unknown> {
+  return buildProcessRequest({
+    geometry,
+    evalscript: COMPARE_EVALSCRIPT_COMPOSITE,
+    size,
+    data: [
+      {
+        type: "sentinel-2-l2a",
+        dataFilter: {
+          timeRange: compositeTimeRange(date, windowDays, otherDate),
+          mosaickingOrder: "mostRecent",
+        },
+        processing: { upsampling: "BICUBIC", downsampling: "BILINEAR" },
+      },
+    ],
+  });
 }
 
 /** v1 input: one UTC day (mosaic of that day's scenes). */

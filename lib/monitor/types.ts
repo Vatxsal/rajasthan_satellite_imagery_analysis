@@ -1,7 +1,7 @@
 /** Shared row/contract types for urban change monitoring (matches the
  *  monitoring_schema.sql tables provisioned in Supabase). */
 
-import type { Sensitivity } from "@/lib/analysis/config";
+import type { PresetDb } from "./constants";
 
 export type MonitorRunStatus = "running" | "succeeded" | "failed" | "skipped";
 export type MonitorTrigger = "cron" | "manual";
@@ -39,7 +39,7 @@ export interface WatchArea {
   enabled: boolean;
   cadence_days: number;
   baseline_days: number;
-  preset: Sensitivity;
+  preset: PresetDb;
   min_patch_ha: number;
   next_run_at: string;
   last_run_at: string | null;
@@ -168,6 +168,7 @@ export interface MonitorAreaResult {
   notified: number;
   rendersUsed: number;
   error?: string;
+  stage?: string;
 }
 
 export interface CronSummary {

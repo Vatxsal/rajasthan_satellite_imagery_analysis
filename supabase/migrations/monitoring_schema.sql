@@ -15,6 +15,7 @@ create table if not exists public.monitor_settings (
   require_persistence boolean not null default true,
   last_cron_at timestamptz,
   last_cron_status text,
+  constraint monitor_settings_status_check check (last_cron_status in ('ok', 'partial', 'error')),
   updated_at timestamptz not null default now()
 );
 
@@ -46,7 +47,16 @@ create table if not exists public.watch_areas (
   consecutive_failures integer not null default 0,
   created_by text,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  constraint watch_areas_name_check check (char_length(name) between 1 and 100),
+  constraint watch_areas_preset_check check (preset in ('low', 'medium', 'high', 'very_high', 'auto')),
+  constraint watch_areas_classes_check check (
+    cardinality(classes) >= 1
+    and classes <@ array['builtup_increase', 'veg_loss', 'veg_gain', 'water_gain', 'water_loss']::text[]
+  ),
+  constraint watch_areas_cadence_check check (cadence_days between 3 and 90),
+  constraint watch_areas_baseline_check check (baseline_days between 14 and 365),
+  constraint watch_areas_min_patch_check check (min_patch_ha between 0.01 and 100)
 );
 
 create index if not exists watch_areas_due_idx on public.watch_areas (next_run_at) where enabled;
@@ -70,7 +80,9 @@ create table if not exists public.monitor_runs (
   pu_estimate numeric,
   stats jsonb,
   error text,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  constraint monitor_runs_status_check check (status in ('running', 'succeeded', 'failed', 'skipped')),
+  constraint monitor_runs_trigger_check check (trigger in ('cron', 'manual'))
 );
 
 create index if not exists monitor_runs_area_idx on public.monitor_runs (area_id, started_at desc);
@@ -107,7 +119,9 @@ create table if not exists public.change_events (
   before_path text,
   after_path text,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  constraint change_events_status_check check (status in ('new', 'confirmed', 'field_check', 'false_positive', 'resolved')),
+  constraint change_events_tier_check check (tier is null or tier in ('high', 'medium', 'low'))
 );
 
 create index if not exists change_events_area_idx on public.change_events (area_id, status);
@@ -137,7 +151,8 @@ create table if not exists public.alert_recipients (
   email text not null,
   role text not null default 'admin',
   active boolean not null default true,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  constraint alert_recipients_role_check check (role in ('admin', 'authority'))
 );
 
 create index if not exists alert_recipients_role_idx on public.alert_recipients (role) where active;

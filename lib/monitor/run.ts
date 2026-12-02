@@ -7,6 +7,7 @@
 
 import { searchCatalog, type CatalogHit } from "@/lib/cdse/catalog";
 import type { ServerEnv } from "@/lib/env";
+import { sanitizeUpstreamMessage } from "@/lib/cdse/errors";
 import type { MonitorStore } from "./store";
 import {
   MONITOR_BASELINE_TOLERANCE_DAYS,
@@ -78,6 +79,7 @@ interface AreaContext {
   dateB: string | null;
   analysedPct: number | null;
   rendersUsed: number;
+  stage: string;
 }
 
 function noDigest(reason: string): DigestResult {
@@ -123,7 +125,14 @@ export async function runMonitorArea(
     };
   }
 
-  const ctx: AreaContext = { run, dateA: null, dateB: null, analysedPct: null, rendersUsed: 0 };
+  const ctx: AreaContext = {
+    run,
+    dateA: null,
+    dateB: null,
+    analysedPct: null,
+    rendersUsed: 0,
+    stage: "search",
+  };
 
   const finishSkip = async (reason: string, nextAt: string): Promise<MonitorAreaResult> => {
     const finished = deps.now().toISOString();
@@ -151,13 +160,15 @@ export async function runMonitorArea(
   };
 
   try {
+    ctx.stage = "search";
     const searchFrom = addDays(isoDate(now), -(area.cadence_days + 10));
     const hits = await search({
       bbox: bboxOfArea(area),
       from: searchFrom,
       to: isoDate(now),
       maxCloud: 100,
-      limit: 200,
+      // CDSE STAC rejects limit > 100 (the monitoring failure).
+      limit: 100,
     });
     const sceneB = latestScene(hits, area.last_scene_date);
     if (!sceneB) {
@@ -165,13 +176,15 @@ export async function runMonitorArea(
     }
     ctx.dateB = sceneB.date;
 
+    ctx.stage = "baseline";
+    await store.updateRun(run.id, { stage: "baseline" });
     const target = addDays(sceneB.date, -area.baseline_days);
     const baselineHits = await search({
       bbox: bboxOfArea(area),
       from: addDays(target, -MONITOR_BASELINE_TOLERANCE_DAYS),
       to: sceneB.date,
       maxCloud: 100,
-      limit: 200,
+      limit: 100,
     });
     const baseline = selectBaseline(baselineHits, sceneB.date, area.baseline_days);
     if (!baseline) {
@@ -195,6 +208,7 @@ export async function runMonitorArea(
       return await finishSkip("BUDGET", nextSkipAt(now, "BUDGET"));
     }
 
+    ctx.stage = "analyze";
     let analysis;
     try {
       analysis = await analyze(area, baseline.date, sceneB.date, (stage) => {
@@ -209,6 +223,7 @@ export async function runMonitorArea(
       throw error;
     }
     ctx.analysedPct = analysis.validPct;
+    ctx.stage = "events";
     await store.updateRun(run.id, { stage: "events", analysed_pct: analysis.validPct });
 
     if (shouldSkipCoverage(analysis.validPct)) {
@@ -309,6 +324,7 @@ export async function runMonitorArea(
     }
 
     if (newRows.length > 0) {
+      ctx.stage = "evidence";
       await store.updateRun(run.id, { stage: "evidence" });
       let budgetUsed = await store.rendersToday(dayStart);
       for (const entry of newRows.slice(0, MONITOR_MAX_NEW_EVIDENCE)) {
@@ -334,6 +350,7 @@ export async function runMonitorArea(
       }
     }
 
+    ctx.stage = "notify";
     await store.updateRun(run.id, { stage: "notify" });
     const allRows = await store.listAreaEvents(area.id);
     let admin: DigestResult = noDigest("SKIPPED");
@@ -385,30 +402,40 @@ export async function runMonitorArea(
       rendersUsed: ctx.rendersUsed,
     };
   } catch (error) {
-    const message = sanitizeErrorMessage(error);
+    const upstream = sanitizeUpstreamMessage(
+      (error as { upstream?: string } | null)?.upstream ?? error,
+    );
+    const message = upstream || sanitizeErrorMessage(error);
     const failures = area.consecutive_failures + 1;
     const disable = failures >= MONITOR_MAX_FAILURES;
     const finished = deps.now().toISOString();
     try {
       await store.updateRun(run.id, {
         status: "failed",
-        stage: "failed",
+        stage: ctx.stage,
         date_a: ctx.dateA,
         date_b: ctx.dateB,
         analysed_pct: ctx.analysedPct,
-        stats: { renders_used: ctx.rendersUsed },
-        error: message,
+        stats: {
+          renders_used: ctx.rendersUsed,
+          debug: { stage: ctx.stage, upstream: message },
+        },
+        error: message.slice(0, 1000),
         finished_at: finished,
       });
-      await store.updateArea(area.id, {
-        consecutive_failures: failures,
-        next_run_at: nextRetryAt(now, failures),
-        ...(disable ? { enabled: false } : {}),
-      });
-      if (disable) {
-        const alreadySent = await store.failureNoticeSent(area.id).catch(() => true);
-        if (!alreadySent) {
-          await failureNotice({ env, store, area, message, now: deps.now() });
+      // Only the cron path advances the schedule / failure counter; a manual
+      // "Run now" failure leaves them untouched.
+      if (trigger === "cron") {
+        await store.updateArea(area.id, {
+          consecutive_failures: failures,
+          next_run_at: nextRetryAt(now, failures),
+          ...(disable ? { enabled: false } : {}),
+        });
+        if (disable) {
+          const alreadySent = await store.failureNoticeSent(area.id).catch(() => true);
+          if (!alreadySent) {
+            await failureNotice({ env, store, area, message, now: deps.now() });
+          }
         }
       }
     } catch {
@@ -424,6 +451,7 @@ export async function runMonitorArea(
       notified: 0,
       rendersUsed: ctx.rendersUsed,
       error: message,
+      stage: ctx.stage,
     };
   } finally {
     await store.releaseArea(area.id).catch(() => undefined);

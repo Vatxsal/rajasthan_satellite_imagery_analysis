@@ -4,6 +4,8 @@ export class CdseHttpError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    /** Sanitised, truncated upstream body for server-side debugging. */
+    readonly upstream?: string,
   ) {
     super(message);
     this.name = "CdseHttpError";
@@ -11,6 +13,18 @@ export class CdseHttpError extends Error {
     // returns a plain Error — restore the prototype so `instanceof` holds.
     Object.setPrototypeOf(this, CdseHttpError.prototype);
   }
+}
+
+/** Removes credentials/addresses and truncates an upstream message (1 KB). */
+export function sanitizeUpstreamMessage(value: unknown, max = 1000): string {
+  const text = typeof value === "string" ? value : value instanceof Error ? value.message : "";
+  return text
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]+/gi, "Bearer <redacted>")
+    .replace(/\bapikey=[^\s&"]+/gi, "apikey=<redacted>")
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "<address>")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max);
 }
 
 interface UpstreamAuthDetail {
@@ -97,7 +111,7 @@ function isQuotaExhaustion(bodyText?: string): boolean {
 }
 
 /** Maps CDSE HTTP statuses to clear JSON error contracts. Body text is truncated. */
-export function mapCdseStatus(status: number, bodyText?: string): CdseHttpError {
+function buildCdseError(status: number, bodyText?: string): CdseHttpError {
   const { oauthError, detail } = readAuthDetail(bodyText);
 
   // Token endpoint rejected the OAuth client itself — name the OAuth error
@@ -175,4 +189,12 @@ export function mapCdseStatus(status: number, bodyText?: string): CdseHttpError 
     "CDSE_UPSTREAM",
     snippet ? `Copernicus service error: ${snippet}` : "Copernicus service request failed.",
   );
+}
+
+/** Public mapper: attaches a sanitised, truncated upstream body for debugging. */
+export function mapCdseStatus(status: number, bodyText?: string): CdseHttpError {
+  const error = buildCdseError(status, bodyText);
+  const upstream = sanitizeUpstreamMessage(bodyText);
+  if (upstream) (error as { upstream?: string }).upstream = upstream;
+  return error;
 }
