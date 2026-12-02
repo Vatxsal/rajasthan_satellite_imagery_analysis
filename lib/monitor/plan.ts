@@ -7,12 +7,16 @@
 import { area as turfArea, booleanIntersects, intersect } from "@turf/turf";
 import type { CatalogHit } from "@/lib/cdse/catalog";
 import { CLASS, classLabel } from "@/lib/analysis/config";
+import { CLASS_LABELS, MONITOR_CLASS_KEYS, type MonitorClassKey } from "./constants";
 import type {
   ChangeEventRow,
   ConfidenceTier,
   EventCandidate,
   MonitorSettings,
 } from "./types";
+
+export { MONITOR_CLASS_KEYS };
+export type { MonitorClassKey };
 
 export const MONITOR_CLOUD_MAX = 20;
 export const MONITOR_BASELINE_TOLERANCE_DAYS = 10;
@@ -25,17 +29,6 @@ export const MONITOR_SKIP_RECHECK_HOURS = 48;
 export const MONITOR_LEASE_MINUTES = 15;
 
 const DAY_MS = 86_400_000;
-
-/** Semantic class keys stored on watch_areas.classes / change_events.class. */
-export const MONITOR_CLASS_KEYS = [
-  "builtup_increase",
-  "veg_loss",
-  "veg_gain",
-  "water_gain",
-  "water_loss",
-] as const;
-
-export type MonitorClassKey = (typeof MONITOR_CLASS_KEYS)[number];
 
 const CODE_BY_CLASS_KEY: Record<string, number> = {
   builtup_increase: CLASS.bareBuilt,
@@ -72,20 +65,10 @@ export function codesForClassKeys(keys: readonly string[]): number[] {
 
 /** Plain-language copy used in the dashboard and digests. */
 export function plainClassKey(key: string): string {
-  switch (key) {
-    case "builtup_increase":
-      return "Possible new built-up area";
-    case "veg_loss":
-      return "Vegetation loss";
-    case "veg_gain":
-      return "Vegetation gain";
-    case "water_gain":
-      return "Water gain";
-    case "water_loss":
-      return "Water loss";
-    default:
-      return key.replace(/_/g, " ").replace(/^./, (char) => char.toUpperCase());
-  }
+  return (
+    CLASS_LABELS[key as MonitorClassKey] ??
+    key.replace(/_/g, " ").replace(/^./, (char) => char.toUpperCase())
+  );
 }
 
 /** Plain-language class copy for an engine class code. */

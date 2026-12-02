@@ -709,6 +709,38 @@ test("false positives stay suppressed: matches update counters but never re-ente
   assert.ok(!digestIds.includes(suppressed.id));
 });
 
+test("manual failure: records the stage but leaves schedule/failure counters untouched", async () => {
+  const store = new MemoryStore();
+  const area = areaFixture({
+    consecutive_failures: 2,
+    next_run_at: "2026-06-10T00:00:00Z",
+  });
+  store.areas.push(area);
+  const result = await runMonitorArea(
+    area,
+    "manual",
+    depsFor(store, {
+      analyzeImpl: async () => {
+        throw Object.assign(new Error("Copernicus says no"), {
+          upstream: "Parameter 'limit' must be less than or equal to 100.",
+        });
+      },
+    }),
+    store.settings,
+  );
+  assert.equal(result.status, "failed");
+  assert.equal(result.stage, "analyze");
+  assert.match(result.error ?? "", /limit.*100/i);
+  assert.equal(area.consecutive_failures, 2);
+  assert.equal(area.next_run_at, "2026-06-10T00:00:00Z");
+  const run = store.runs[0];
+  assert.equal(run.status, "failed");
+  assert.equal(run.stage, "analyze");
+  assert.equal((run.stats?.debug as { stage?: string }).stage, "analyze");
+  assert.match((run.stats?.debug as { upstream?: string }).upstream ?? "", /limit/);
+  assert.equal(store.released.includes(area.id), true);
+});
+
 test("failure: 5th consecutive failure disables the area, backs off and mails once", async () => {
   const store = new MemoryStore();
   const area = areaFixture({ consecutive_failures: 4 });

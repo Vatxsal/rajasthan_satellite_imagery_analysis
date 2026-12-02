@@ -1,7 +1,7 @@
 import type { BBox } from "@/lib/data";
 import { getServerEnv } from "@/lib/env";
 import { getAccessToken } from "./auth";
-import { mapCdseStatus } from "./errors";
+import { mapCdseStatus, sanitizeUpstreamMessage } from "./errors";
 
 export interface CatalogQuery {
   bbox: BBox;
@@ -10,6 +10,30 @@ export interface CatalogQuery {
   to: string;
   maxCloud: number;
   limit?: number;
+}
+
+/** CDSE STAC allows at most 100 features per search. */
+export const CATALOG_LIMIT_MAX = 100;
+
+/**
+ * Builds the CDSE STAC search body (shared by the interactive catalogue and
+ * the monitoring cron). Limits are clamped to the API maximum so a caller can
+ * never send an invalid payload.
+ */
+export function buildCatalogSearchBody(query: CatalogQuery): Record<string, unknown> {
+  const limit = Math.max(1, Math.min(CATALOG_LIMIT_MAX, Math.floor(query.limit ?? 50)));
+  return {
+    bbox: query.bbox,
+    datetime: `${query.from}T00:00:00Z/${query.to}T23:59:59Z`,
+    collections: ["sentinel-2-l2a"],
+    // CQL2 JSON filter (STAC API filter extension).
+    filter: {
+      op: "<=",
+      args: [{ property: "eo:cloud_cover" }, query.maxCloud],
+    },
+    "filter-lang": "cql2-json",
+    limit,
+  };
 }
 
 export interface CatalogHit {
@@ -62,34 +86,40 @@ function bboxFromGeometry(geometry: GeoJSON.Geometry): BBox | null {
  * Searches the CDSE STAC catalogue (Sentinel-2 L2A) for a bounding box,
  * filtered by cloud cover and sorted lowest-cloud-first.
  */
-export async function searchCatalog(query: CatalogQuery): Promise<CatalogHit[]> {
-  const env = getServerEnv();
-  const token = await getAccessToken();
+export interface CatalogDeps {
+  /** Injectable for golden tests (defaults to the CDSE token + global fetch). */
+  token?: string;
+  fetchImpl?: typeof fetch;
+}
 
-  const response = await fetch(`${env.CDSE_SH_BASE_URL}/catalog/v1/search`, {
+export async function searchCatalog(
+  query: CatalogQuery,
+  deps: CatalogDeps = {},
+): Promise<CatalogHit[]> {
+  const env = getServerEnv();
+  const token = deps.token ?? (await getAccessToken());
+  const fetchImpl = deps.fetchImpl ?? fetch;
+
+  const response = await fetchImpl(`${env.CDSE_SH_BASE_URL}/catalog/v1/search`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      bbox: query.bbox,
-      datetime: `${query.from}T00:00:00Z/${query.to}T23:59:59Z`,
-      collections: ["sentinel-2-l2a"],
-      // CQL2 JSON filter (STAC API filter extension).
-      filter: {
-        op: "<=",
-        args: [{ property: "eo:cloud_cover" }, query.maxCloud],
-      },
-      "filter-lang": "cql2-json",
-      limit: query.limit ?? 50,
-    }),
+    body: JSON.stringify(buildCatalogSearchBody(query)),
     cache: "no-store",
     signal: AbortSignal.timeout(30_000),
   });
 
   if (!response.ok) {
-    throw mapCdseStatus(response.status, await response.text().catch(() => ""));
+    const text = await response.text().catch(() => "");
+    // Server-side only: no credentials, sanitised and truncated.
+    console.warn(
+      `[cdse:catalog] status=${response.status} request=${sanitizeUpstreamMessage(
+        JSON.stringify(buildCatalogSearchBody(query)),
+      )} response=${sanitizeUpstreamMessage(text)}`,
+    );
+    throw mapCdseStatus(response.status, text);
   }
 
   const json = (await response.json()) as { features?: StacFeature[] };

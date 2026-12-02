@@ -15,7 +15,17 @@ import { useCan } from "@/store/useSession";
 import { useDrawStore } from "@/store/useDrawStore";
 import MonitorMap from "./MonitorMap";
 import EventDrawer from "./EventDrawer";
-import { MONITOR_CLASS_KEYS, plainClassKey } from "@/lib/monitor/plan";
+import { plainClassKey } from "@/lib/monitor/plan";
+import {
+  CLASS_LABELS,
+  EVENT_STATUSES,
+  EVENT_STATUS_LABELS,
+  MONITOR_CLASS_KEYS,
+  MONITOR_LIMITS,
+  PRESET_UI_VALUES,
+  RECIPIENT_ROLES,
+  toUiPreset,
+} from "@/lib/monitor/constants";
 import type {
   AlertRecipient,
   ChangeEventRow,
@@ -44,23 +54,9 @@ interface Summary {
   runs: MonitorRun[];
 }
 
-const CLASS_LABEL: Record<string, string> = {
-  veg_gain: "Vegetation gain",
-  veg_loss: "Vegetation loss",
-  builtup_increase: "Possible new built-up area",
-  water_gain: "Water gain",
-  water_loss: "Water loss",
-};
-
-const STATUS_LABEL: Record<string, string> = {
-  new: "New",
-  confirmed: "Confirmed",
-  field_check: "Needs field check",
-  false_positive: "False positive",
-  resolved: "Resolved",
-};
-
-const PRESETS = ["low", "medium", "high", "veryhigh", "auto"] as const;
+const CLASS_LABEL = CLASS_LABELS as Record<string, string>;
+const STATUS_LABEL = EVENT_STATUS_LABELS as Record<string, string>;
+const PRESETS = PRESET_UI_VALUES;
 
 function formatDate(value: string | null | undefined): string {
   if (!value) return "—";
@@ -314,9 +310,9 @@ export default function MonitoringDashboard() {
                       className="h-6 rounded border border-border bg-surface px-1 text-[11px] text-text"
                     >
                       <option value="">All</option>
-                      {Object.entries(STATUS_LABEL).map(([value, label]) => (
+                      {EVENT_STATUSES.map((value) => (
                         <option key={value} value={value}>
-                          {label}
+                          {STATUS_LABEL[value]}
                         </option>
                       ))}
                     </select>
@@ -332,9 +328,9 @@ export default function MonitoringDashboard() {
                       className="h-6 rounded border border-border bg-surface px-1 text-[11px] text-text"
                     >
                       <option value="">All</option>
-                      {Object.entries(CLASS_LABEL).map(([value, label]) => (
+                      {Object.keys(CLASS_LABEL).map((value) => (
                         <option key={value} value={value}>
-                          {label}
+                          {CLASS_LABEL[value]}
                         </option>
                       ))}
                     </select>
@@ -468,6 +464,7 @@ export default function MonitoringDashboard() {
             shapes={shapes}
             savedShapes={savedShapes}
             onMutate={mutation}
+            onRefresh={() => void load()}
           />
         )}
 
@@ -477,6 +474,7 @@ export default function MonitoringDashboard() {
           <SettingsTab
             settings={settings}
             recipients={recipients}
+            areas={summary.areas}
             canManage={canManage}
             busy={busy}
             onMutate={mutation}
@@ -501,6 +499,21 @@ export default function MonitoringDashboard() {
 
 /* ------------------------------------------------------------------ areas */
 
+function skipText(reason: string | null): string {
+  switch (reason) {
+    case "NO_NEW_SCENE":
+      return "no newer clear scene";
+    case "NO_BASELINE":
+      return "no clear baseline scene";
+    case "LOW_COVERAGE":
+      return "too little valid data";
+    case "BUDGET":
+      return "monitoring render budget reached";
+    default:
+      return reason ?? "no change detected";
+  }
+}
+
 function AreasTab({
   areas,
   canManage,
@@ -508,6 +521,7 @@ function AreasTab({
   shapes,
   savedShapes,
   onMutate,
+  onRefresh,
 }: {
   areas: WatchArea[];
   canManage: boolean;
@@ -515,9 +529,43 @@ function AreasTab({
   shapes: { id: string; geometry: GeoJSON.Polygon; name?: string }[];
   savedShapes: { id: string; geometry: GeoJSON.Polygon; name: string }[];
   onMutate: (label: string, fn: () => Promise<unknown>) => Promise<void>;
+  onRefresh: () => void;
 }) {
   const [addOpen, setAddOpen] = useState(false);
   const [editing, setEditing] = useState<WatchArea | null>(null);
+  const [runningId, setRunningId] = useState<string | null>(null);
+  const [results, setResults] = useState<Record<string, string>>({});
+
+  const runNow = async (area: WatchArea) => {
+    setRunningId(area.id);
+    setResults((current) => ({ ...current, [area.id]: "" }));
+    try {
+      const outcome = await api<{
+        status: string;
+        newEvents: number;
+        seenEvents: number;
+        skipReason: string | null;
+        error?: string;
+        stage?: string;
+      }>(`/api/monitor/areas/${area.id}/run`, { method: "POST" });
+      const text =
+        outcome.status === "skipped"
+          ? `Skipped: ${skipText(outcome.skipReason)}.`
+          : outcome.status === "failed"
+            ? `Failed while ${outcome.stage ?? "running"}: ${outcome.error ?? "Copernicus rejected the request"}.`
+            : `Done: ${outcome.newEvents} new, ${outcome.seenEvents} seen events.`;
+      setResults((current) => ({ ...current, [area.id]: text }));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Run failed.";
+      setResults((current) => ({
+        ...current,
+        [area.id]: /already/i.test(message) ? "Already running" : message,
+      }));
+    } finally {
+      setRunningId(null);
+      onRefresh();
+    }
+  };
 
   return (
     <section className="flex flex-col gap-2">
@@ -552,9 +600,14 @@ function AreasTab({
                 <td className="px-2 py-1.5">
                   <p className="font-medium text-text">{area.name}</p>
                   <p className="text-[10px] text-muted">
-                    {((area.area_km2 ?? 0) * 100).toFixed(1)} ha · {area.preset} · min {area.min_patch_ha} ha · classes{" "}
+                    {((area.area_km2 ?? 0) * 100).toFixed(1)} ha · {toUiPreset(area.preset) ?? area.preset} · min {area.min_patch_ha} ha · classes{" "}
                     {area.classes.join(", ")}
                   </p>
+                  {(results[area.id] || area.running_since) && (
+                    <p className="mt-0.5 text-[10px] text-accent" role="status">
+                      {results[area.id] || "Already running"}
+                    </p>
+                  )}
                 </td>
                 <td className="px-2 py-1.5">
                   <span className={cn("rounded px-1.5 py-0.5 text-[10px]", area.enabled ? "bg-accent-soft text-accent" : "bg-surface-2 text-muted")}>
@@ -573,15 +626,18 @@ function AreasTab({
                       <Button
                         size="sm"
                         className="h-6 px-1.5 text-[10px]"
-                        disabled={busy === `run-${area.id}`}
+                        disabled={Boolean(area.running_since) || runningId === area.id}
+                        title={area.running_since ? "A run already holds the lease for this area" : undefined}
                         onClick={() => {
                           if (!window.confirm(`Run ${area.name} now?`)) return;
-                          void onMutate(`run-${area.id}`, () =>
-                            api(`/api/monitor/areas/${area.id}/run`, { method: "POST" }),
-                          );
+                          void runNow(area);
                         }}
                       >
-                        Run now
+                        {area.running_since
+                          ? "Already running"
+                          : runningId === area.id
+                            ? "Running…"
+                            : "Run now"}
                       </Button>
                       <Button size="sm" className="h-6 px-1.5 text-[10px]" onClick={() => setEditing(area)}>
                         Edit
@@ -661,12 +717,48 @@ function AreasTab({
 }
 
 const AREA_DEFAULTS = {
-  cadenceDays: 7,
-  baselineDays: 60,
+  cadenceDays: 14,
+  baselineDays: 45,
   preset: "medium" as (typeof PRESETS)[number],
-  minPatchHa: 0.05,
+  minPatchHa: 0.1,
   enabled: true,
 };
+
+function areaFormError(values: {
+  name: string;
+  cadenceDays: number;
+  baselineDays: number;
+  minPatchHa: number;
+  classes: readonly string[];
+}): string | null {
+  const name = values.name.trim();
+  if (name.length < 1 || name.length > MONITOR_LIMITS.nameMax) {
+    return `Name must be 1-${MONITOR_LIMITS.nameMax} characters.`;
+  }
+  if (
+    !Number.isFinite(values.cadenceDays) ||
+    values.cadenceDays < MONITOR_LIMITS.cadenceMin ||
+    values.cadenceDays > MONITOR_LIMITS.cadenceMax
+  ) {
+    return `Cadence must be ${MONITOR_LIMITS.cadenceMin}-${MONITOR_LIMITS.cadenceMax} days.`;
+  }
+  if (
+    !Number.isFinite(values.baselineDays) ||
+    values.baselineDays < MONITOR_LIMITS.baselineMin ||
+    values.baselineDays > MONITOR_LIMITS.baselineMax
+  ) {
+    return `Baseline must be ${MONITOR_LIMITS.baselineMin}-${MONITOR_LIMITS.baselineMax} days.`;
+  }
+  if (
+    !Number.isFinite(values.minPatchHa) ||
+    values.minPatchHa < MONITOR_LIMITS.minPatchMin ||
+    values.minPatchHa > MONITOR_LIMITS.minPatchMax
+  ) {
+    return `Minimum patch must be ${MONITOR_LIMITS.minPatchMin}-${MONITOR_LIMITS.minPatchMax} ha.`;
+  }
+  if (values.classes.length === 0) return "Choose at least one class.";
+  return null;
+}
 
 function ShapeChoice({
   shapes,
@@ -722,6 +814,8 @@ function AreaDialog({
   const [classes, setClasses] = useState<string[]>(["builtup_increase", "veg_loss"]);
   const [saving, setSaving] = useState(false);
 
+  const formError = areaFormError({ name, cadenceDays, baselineDays, minPatchHa, classes });
+
   const pickGeometry = (): GeoJSON.Polygon | null => {
     if (!shapeKey) return null;
     const [kind, id] = shapeKey.split(":");
@@ -746,18 +840,18 @@ function AreaDialog({
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              maxLength={120}
+              maxLength={MONITOR_LIMITS.nameMax}
               className="h-7 rounded border border-border bg-surface px-2 text-xs text-text"
             />
           </label>
           <div className="grid grid-cols-2 gap-2">
             <label className="flex flex-col gap-0.5 text-[11px] text-muted">
               Cadence (days)
-              <input type="number" min={1} max={90} value={cadenceDays} onChange={(e) => setCadenceDays(Number(e.target.value))} className="h-7 rounded border border-border bg-surface px-2 text-xs text-text" />
+              <input type="number" min={MONITOR_LIMITS.cadenceMin} max={MONITOR_LIMITS.cadenceMax} value={cadenceDays} onChange={(e) => setCadenceDays(Number(e.target.value))} className="h-7 rounded border border-border bg-surface px-2 text-xs text-text" />
             </label>
             <label className="flex flex-col gap-0.5 text-[11px] text-muted">
               Baseline (days)
-              <input type="number" min={10} max={730} value={baselineDays} onChange={(e) => setBaselineDays(Number(e.target.value))} className="h-7 rounded border border-border bg-surface px-2 text-xs text-text" />
+              <input type="number" min={MONITOR_LIMITS.baselineMin} max={MONITOR_LIMITS.baselineMax} value={baselineDays} onChange={(e) => setBaselineDays(Number(e.target.value))} className="h-7 rounded border border-border bg-surface px-2 text-xs text-text" />
             </label>
             <label className="flex flex-col gap-0.5 text-[11px] text-muted">
               Preset
@@ -769,7 +863,7 @@ function AreaDialog({
             </label>
             <label className="flex flex-col gap-0.5 text-[11px] text-muted">
               Minimum patch (ha)
-              <input type="number" min={0.01} max={100} step={0.01} value={minPatchHa} onChange={(e) => setMinPatchHa(Number(e.target.value))} className="h-7 rounded border border-border bg-surface px-2 text-xs text-text" />
+              <input type="number" min={MONITOR_LIMITS.minPatchMin} max={MONITOR_LIMITS.minPatchMax} step={0.01} value={minPatchHa} onChange={(e) => setMinPatchHa(Number(e.target.value))} className="h-7 rounded border border-border bg-surface px-2 text-xs text-text" />
             </label>
           </div>
           <fieldset className="text-[11px] text-muted">
@@ -791,11 +885,16 @@ function AreaDialog({
               ))}
             </div>
           </fieldset>
+          {formError && (
+            <p className="text-[10px] text-danger" role="alert">
+              {formError}
+            </p>
+          )}
           <Button
             variant="primary"
             size="sm"
             className="mt-1 h-7 self-end px-2 text-[11px]"
-            disabled={saving || !shapeKey || !name.trim() || classes.length === 0}
+            disabled={saving || !shapeKey || formError !== null}
             onClick={() => {
               const geometry = pickGeometry();
               if (!geometry) return;
@@ -832,10 +931,11 @@ function EditAreaDialog({
   const [name, setName] = useState(area.name);
   const [cadenceDays, setCadenceDays] = useState(area.cadence_days);
   const [baselineDays, setBaselineDays] = useState(area.baseline_days);
-  const [preset, setPreset] = useState(area.preset);
+  const [preset, setPreset] = useState<(typeof PRESETS)[number]>(toUiPreset(area.preset) ?? "medium");
   const [minPatchHa, setMinPatchHa] = useState(area.min_patch_ha);
   const [classes, setClasses] = useState<string[]>(area.classes);
   const [saving, setSaving] = useState(false);
+  const formError = areaFormError({ name, cadenceDays, baselineDays, minPatchHa, classes });
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -844,20 +944,20 @@ function EditAreaDialog({
         <div className="mt-3 flex flex-col gap-2">
           <label className="flex flex-col gap-0.5 text-[11px] text-muted">
             Name
-            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} className="h-7 rounded border border-border bg-surface px-2 text-xs text-text" />
+            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={MONITOR_LIMITS.nameMax} className="h-7 rounded border border-border bg-surface px-2 text-xs text-text" />
           </label>
           <div className="grid grid-cols-2 gap-2">
             <label className="flex flex-col gap-0.5 text-[11px] text-muted">
               Cadence (days)
-              <input type="number" min={1} max={90} value={cadenceDays} onChange={(e) => setCadenceDays(Number(e.target.value))} className="h-7 rounded border border-border bg-surface px-2 text-xs text-text" />
+              <input type="number" min={MONITOR_LIMITS.cadenceMin} max={MONITOR_LIMITS.cadenceMax} value={cadenceDays} onChange={(e) => setCadenceDays(Number(e.target.value))} className="h-7 rounded border border-border bg-surface px-2 text-xs text-text" />
             </label>
             <label className="flex flex-col gap-0.5 text-[11px] text-muted">
               Baseline (days)
-              <input type="number" min={10} max={730} value={baselineDays} onChange={(e) => setBaselineDays(Number(e.target.value))} className="h-7 rounded border border-border bg-surface px-2 text-xs text-text" />
+              <input type="number" min={MONITOR_LIMITS.baselineMin} max={MONITOR_LIMITS.baselineMax} value={baselineDays} onChange={(e) => setBaselineDays(Number(e.target.value))} className="h-7 rounded border border-border bg-surface px-2 text-xs text-text" />
             </label>
             <label className="flex flex-col gap-0.5 text-[11px] text-muted">
               Preset
-              <select value={preset} onChange={(e) => setPreset(e.target.value as WatchArea["preset"])} className="h-7 rounded border border-border bg-surface px-2 text-xs text-text">
+              <select value={preset} onChange={(e) => setPreset(e.target.value as (typeof PRESETS)[number])} className="h-7 rounded border border-border bg-surface px-2 text-xs text-text">
                 {PRESETS.map((value) => (
                   <option key={value}>{value}</option>
                 ))}
@@ -865,7 +965,7 @@ function EditAreaDialog({
             </label>
             <label className="flex flex-col gap-0.5 text-[11px] text-muted">
               Minimum patch (ha)
-              <input type="number" min={0.01} max={100} step={0.01} value={minPatchHa} onChange={(e) => setMinPatchHa(Number(e.target.value))} className="h-7 rounded border border-border bg-surface px-2 text-xs text-text" />
+              <input type="number" min={MONITOR_LIMITS.minPatchMin} max={MONITOR_LIMITS.minPatchMax} step={0.01} value={minPatchHa} onChange={(e) => setMinPatchHa(Number(e.target.value))} className="h-7 rounded border border-border bg-surface px-2 text-xs text-text" />
             </label>
           </div>
           <fieldset className="text-[11px] text-muted">
@@ -887,11 +987,16 @@ function EditAreaDialog({
               ))}
             </div>
           </fieldset>
+          {formError && (
+            <p className="text-[10px] text-danger" role="alert">
+              {formError}
+            </p>
+          )}
           <Button
             variant="primary"
             size="sm"
             className="mt-1 h-7 self-end px-2 text-[11px]"
-            disabled={saving || !name.trim() || classes.length === 0}
+            disabled={saving || formError !== null}
             onClick={() => {
               setSaving(true);
               void onSave({
@@ -957,8 +1062,17 @@ function RunsTab({ runs, areas }: { runs: MonitorRun[]; areas: Map<string, Watch
               <td className="mono-nums px-2 py-1.5">
                 {run.events_new} / {run.events_seen}
               </td>
-              <td className="max-w-[16rem] px-2 py-1.5 text-[10px] text-muted">
-                {run.error ?? String(run.stats?.skip_reason ?? "—")}
+              <td className="max-w-[18rem] px-2 py-1.5 text-[10px] text-muted">
+                {run.error
+                  ? `Stage: ${
+                      (run.stats?.debug as { stage?: string } | undefined)?.stage ??
+                      run.stage ??
+                      "unknown"
+                    }. Copernicus said: ${
+                      (run.stats?.debug as { upstream?: string } | undefined)?.upstream ??
+                      run.error
+                    }`
+                  : String(run.stats?.skip_reason ?? "—")}
               </td>
             </tr>
           ))}
@@ -980,12 +1094,14 @@ function RunsTab({ runs, areas }: { runs: MonitorRun[]; areas: Map<string, Watch
 function SettingsTab({
   settings,
   recipients,
+  areas,
   canManage,
   busy,
   onMutate,
 }: {
   settings: MonitorSettings | null;
   recipients: AlertRecipient[];
+  areas: WatchArea[];
   canManage: boolean;
   busy: string | null;
   onMutate: (label: string, fn: () => Promise<unknown>) => Promise<void>;
@@ -994,6 +1110,42 @@ function SettingsTab({
   const [email, setEmail] = useState("");
   const [kind, setKind] = useState<"admin" | "authority">("authority");
   const [consent, setConsent] = useState(false);
+  const [checkAreaId, setCheckAreaId] = useState(areas[0]?.id ?? "");
+  const [checking, setChecking] = useState(false);
+  const [checkResult, setCheckResult] = useState<{
+    catalogue?: { ok: boolean; scenes?: number; from?: string | null; to?: string | null; message?: string; stage?: string };
+    storage?: { ok: boolean; message: string } | null;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!checkAreaId && areas[0]) setCheckAreaId(areas[0].id);
+  }, [areas, checkAreaId]);
+
+  const runConnectionCheck = async () => {
+    if (!checkAreaId) return;
+    setChecking(true);
+    setCheckResult(null);
+    try {
+      const result = await api<{
+        catalogue: { ok: boolean; scenes?: number; from?: string | null; to?: string | null; message?: string; stage?: string };
+        storage: { ok: boolean; message: string } | null;
+      }>("/api/monitor/check", {
+        method: "POST",
+        body: JSON.stringify({ areaId: checkAreaId, storage: true }),
+      });
+      setCheckResult(result);
+    } catch (error) {
+      setCheckResult({
+        catalogue: {
+          ok: false,
+          stage: "check",
+          message: error instanceof Error ? error.message : "Check failed.",
+        },
+      });
+    } finally {
+      setChecking(false);
+    }
+  };
 
   useEffect(() => {
     setForm(settings ?? {});
@@ -1007,6 +1159,56 @@ function SettingsTab({
 
   return (
     <section className="grid gap-3 lg:grid-cols-2">
+      <div className="rounded border border-border bg-surface p-3 lg:col-span-2">
+        <h2 className="section-label mb-2">Check connection</h2>
+        <div className="flex flex-wrap items-end gap-2 text-[11px]">
+          <label className="flex flex-col gap-0.5 text-muted">
+            Watch area
+            <select
+              value={checkAreaId}
+              onChange={(e) => setCheckAreaId(e.target.value)}
+              className="h-7 min-w-[12rem] rounded border border-border bg-surface px-2 text-xs text-text"
+            >
+              {areas.map((area) => (
+                <option key={area.id} value={area.id}>
+                  {area.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button
+            size="sm"
+            className="h-7 px-2 text-[11px]"
+            disabled={checking || !checkAreaId}
+            onClick={() => void runConnectionCheck()}
+          >
+            {checking ? "Checking…" : "Check connection"}
+          </Button>
+          <span className="text-[10px] text-muted">
+            Catalogue-only search (no processing units) plus a temporary storage write/delete.
+          </span>
+        </div>
+        {checkResult && (
+          <div className="mt-2 flex flex-col gap-1 text-[11px]">
+            {checkResult.catalogue && (
+              <p className={checkResult.catalogue.ok ? "text-text" : "text-danger"}>
+                {checkResult.catalogue.ok
+                  ? `Found ${checkResult.catalogue.scenes ?? 0} clear scenes between ${
+                      checkResult.catalogue.from ?? "—"
+                    } and ${checkResult.catalogue.to ?? "—"}.`
+                  : `Failed while ${checkResult.catalogue.stage ?? "catalogue"}: ${
+                      checkResult.catalogue.message ?? "unknown error"
+                    }`}
+              </p>
+            )}
+            {checkResult.storage && (
+              <p className={checkResult.storage.ok ? "text-text" : "text-danger"}>
+                Storage: {checkResult.storage.message}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
       <div className="rounded border border-border bg-surface p-3">
         <h2 className="section-label mb-2">Monitor settings</h2>
         <div className="flex flex-col gap-2 text-[11px]">
@@ -1112,7 +1314,7 @@ function SettingsTab({
               placeholder="name@organisation.org"
               className="h-7 rounded border border-border bg-surface px-2 text-xs text-text"
             />
-            <select value={kind} onChange={(e) => setKind(e.target.value as "admin" | "authority")} className="h-7 rounded border border-border bg-surface px-2 text-xs text-text">
+            <select value={kind} onChange={(e) => setKind(e.target.value as (typeof RECIPIENT_ROLES)[number])} className="h-7 rounded border border-border bg-surface px-2 text-xs text-text">
               <option value="authority">Authority recipient</option>
               <option value="admin">Admin recipient</option>
             </select>

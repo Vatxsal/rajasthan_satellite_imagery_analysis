@@ -25,9 +25,142 @@ export class MonitorStoreError extends Error {
     super(message);
     Object.setPrototypeOf(this, MonitorStoreError.prototype);
     this.name = "MonitorStoreError";
-    this.code = code;
     this.status = status;
+    this.code = code;
   }
+}
+
+interface PostgrestFailure {
+  code: string;
+  message: string;
+  httpStatus: number;
+  /** Constraint/column for server-side logging only (never sent to the UI). */
+  field?: string;
+}
+
+function constraintField(constraint: string | undefined, column: string | undefined): string | null {
+  const text = (constraint ?? column ?? "").toLowerCase();
+  if (text.includes("preset")) return "preset";
+  if (text.includes("classes") || text.includes("class")) return "classes";
+  if (text.includes("cadence")) return "cadence";
+  if (text.includes("baseline")) return "baseline";
+  if (text.includes("min_patch")) return "min_patch_ha";
+  if (text.includes("name")) return "name";
+  if (text.includes("status")) return "status";
+  if (text.includes("trigger")) return "trigger";
+  if (text.includes("role")) return "role";
+  if (text.includes("tier")) return "tier";
+  if (text.includes("geometry") || text.includes("area")) return "geometry";
+  return null;
+}
+
+function fieldMessage(field: string | null): string {
+  switch (field) {
+    case "preset":
+      return "Preset is not valid.";
+    case "classes":
+      return "One of the selected classes is not valid.";
+    case "cadence":
+      return "Cadence must be between 3 and 90 days.";
+    case "baseline":
+      return "Baseline must be between 14 and 365 days.";
+    case "min_patch_ha":
+      return "Minimum patch must be between 0.01 and 100 ha.";
+    case "name":
+      return "Name must be between 1 and 100 characters.";
+    case "status":
+      return "Event status is not valid.";
+    case "trigger":
+      return "Run trigger is not valid.";
+    case "role":
+      return "Recipient role is not valid.";
+    case "tier":
+      return "Confidence tier is not valid.";
+    case "geometry":
+      return "Area geometry is not valid.";
+    default:
+      return "Some fields are not valid for this record.";
+  }
+}
+
+/**
+ * Maps a PostgREST/Postgres failure to a short, sanitised contract. The raw
+ * message/details may contain row values (including addresses), so they are
+ * never returned or logged — only the code/constraint/table go to the log.
+ */
+export function mapPostgrestError(
+  status: number,
+  body: unknown,
+  table: string,
+): PostgrestFailure {
+  const record = (body && typeof body === "object" ? body : {}) as {
+    code?: string;
+    message?: string;
+    details?: string;
+    constraint?: string;
+    column?: string;
+  };
+  const pgCode = record.code ?? "";
+  const message = record.message ?? "";
+  const constraint =
+    record.constraint ?? message.match(/constraint "([^"]+)"/i)?.[1];
+  const column = record.column ?? message.match(/column "([^"]+)"/i)?.[1];
+
+  if (pgCode === "23505") {
+    const isArea = table === "watch_areas" || /watch_areas/i.test(constraint ?? "");
+    return {
+      code: "NAME_TAKEN",
+      message: isArea
+        ? "An area with this name already exists."
+        : "A record with this value already exists.",
+      httpStatus: 409,
+      field: "name",
+    };
+  }
+  if (pgCode === "23514") {
+    const field = constraintField(constraint, column);
+    return {
+      code: "INVALID_FIELD",
+      message: fieldMessage(field),
+      httpStatus: 400,
+      field: field ?? undefined,
+    };
+  }
+  if (pgCode === "23502") {
+    const match = message.match(/column "([^"]+)"/i);
+    const field = constraintField(constraint, match?.[1] ?? column);
+    return {
+      code: "FIELD_REQUIRED",
+      message: field ? `${fieldMessage(field)} It is required.` : "A required field is missing.",
+      httpStatus: 400,
+      field: field ?? undefined,
+    };
+  }
+  if (pgCode === "23503") {
+    return {
+      code: "REFERENCE_MISSING",
+      message: "The related record no longer exists.",
+      httpStatus: 400,
+    };
+  }
+  if (pgCode === "42501" || status === 401 || status === 403) {
+    return {
+      code: "MONITOR_STORAGE_FORBIDDEN",
+      message: "Monitoring storage rejected the server credentials.",
+      httpStatus: 503,
+    };
+  }
+  return {
+    code: "MONITOR_STORAGE_ERROR",
+    message: "Monitoring storage rejected the request. Check the entered values.",
+    httpStatus: 400,
+  };
+}
+
+function logPostgrestFailure(table: string, status: number, failure: PostgrestFailure): void {
+  console.warn(
+    `[monitor:storage] table=${table} status=${status} code=${failure.code} field=${failure.field ?? "-"}`,
+  );
 }
 
 type Query = Record<string, string | number | boolean | undefined>;
@@ -130,7 +263,8 @@ export function createMonitorStore(
     } catch {
       throw new MonitorStoreError(
         "MONITOR_STORAGE_UNREACHABLE",
-        "Monitoring storage is unreachable.",
+        "Monitoring storage is unreachable. Try again shortly.",
+        503,
       );
     }
     const text = await response.text();
@@ -148,18 +282,10 @@ export function createMonitorStore(
   async function rest(path: string, init: RequestInit = {}): Promise<unknown> {
     const { response, body } = await request(`${restBase}${path}`, init);
     if (!response.ok) {
-      if (response.status === 401 || response.status === 403) {
-        throw new MonitorStoreError(
-          "MONITOR_STORAGE_FORBIDDEN",
-          "Monitoring storage rejected the server credentials.",
-          503,
-        );
-      }
-      throw new MonitorStoreError(
-        "MONITOR_STORAGE_ERROR",
-        "Monitoring storage request failed.",
-        502,
-      );
+      const table = path.split("?")[0].replace(/^\//, "").split("/")[0] || "monitoring";
+      const failure = mapPostgrestError(response.status, body, table);
+      logPostgrestFailure(table, response.status, failure);
+      throw new MonitorStoreError(failure.code, failure.message, failure.httpStatus);
     }
     return body;
   }

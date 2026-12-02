@@ -10,6 +10,7 @@ import {
 } from "@/lib/analysis/config";
 import type { ConfidenceTier } from "@/lib/analysis/types";
 import { getServerEnv, resolveChangeRules } from "@/lib/env";
+import { toUiPreset } from "./constants";
 import { classKeyForCode, codesForClassKeys } from "./plan";
 import type { WatchArea } from "./types";
 
@@ -97,7 +98,7 @@ export async function runMonitorAnalysis(
       areaName: area.name,
       areaLevel: area.district ? "district" : "tehsil",
       areaId: area.id,
-      sensitivity: area.preset as Sensitivity,
+      sensitivity: (toUiPreset(area.preset) ?? "medium") as Sensitivity,
       minPatchHa: area.min_patch_ha,
       speckle,
       zones: null,

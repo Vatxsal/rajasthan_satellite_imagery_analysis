@@ -28,6 +28,52 @@ export function bboxFromGeometry(geometry: GeoJSON.Geometry): BBox | null {
 }
 
 /** Rough planar area in km² (good enough for quota guard rails). */
+/** Signed planar area (positive = counter-clockwise, GeoJSON RFC 7946). */
+function ringArea2(ring: number[][]): number {
+  let sum = 0;
+  for (let i = 0; i < ring.length - 1; i += 1) {
+    const [x1, y1] = ring[i];
+    const [x2, y2] = ring[i + 1];
+    sum += x1 * y2 - x2 * y1;
+  }
+  return sum / 2;
+}
+
+function orientRing(ring: number[][], counterClockwise: boolean): number[][] {
+  const area = ringArea2(ring);
+  const isCcw = area > 0;
+  return isCcw === counterClockwise ? ring : [...ring].reverse();
+}
+
+/**
+ * Normalises a clip geometry for the Process API: numeric coordinates, a
+ * counter-clockwise exterior ring and clockwise holes (RFC 7946).
+ */
+export function orientClipGeometry(geometry: ClipGeometry): ClipGeometry {
+  if (geometry.type === "Polygon") {
+    return {
+      type: "Polygon",
+      coordinates: geometry.coordinates.map((ring, index) =>
+        orientRing(
+          ring.map(([lng, lat]) => [Number(lng), Number(lat)]),
+          index === 0,
+        ),
+      ),
+    };
+  }
+  return {
+    type: "MultiPolygon",
+    coordinates: geometry.coordinates.map((polygon) =>
+      polygon.map((ring, index) =>
+        orientRing(
+          ring.map(([lng, lat]) => [Number(lng), Number(lat)]),
+          index === 0,
+        ),
+      ),
+    ),
+  };
+}
+
 export function bboxAreaKm2(bbox: BBox): number {
   const [west, south, east, north] = bbox;
   const midLatRad = ((south + north) / 2) * (Math.PI / 180);

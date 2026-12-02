@@ -402,6 +402,14 @@ No emails: check `EMAIL_PROVIDER`, `EMAIL_FIXED_RECIPIENT`, the daily cap and `a
 Areas stuck "running" clear automatically after the 15-minute lease. Check the System status rail
 panel for "no cron call in over 3 days".
 
+A failed **Run now** shows its stage and the sanitised Copernicus message on the area card; the
+same detail appears in the Runs tab (`Stage: … Copernicus said: …`). Manual failures do **not**
+change `next_run_at` or `consecutive_failures` (only the cron path schedules retries). Use
+**Monitoring → Settings → Check connection** to run a catalogue-only search (no processing units)
+for an area plus a temporary storage read/write check. The API error `INVALID_FIELD`/`NAME_TAKEN`
+names the invalid field (e.g. "Preset is not valid."); the database stores presets as
+`very_high` while the UI/engine spell it `veryhigh` — both spellings are accepted by the API.
+
 
 ## 📧 Email Report
 

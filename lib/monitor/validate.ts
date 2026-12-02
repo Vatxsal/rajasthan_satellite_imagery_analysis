@@ -2,24 +2,52 @@
 
 import { z } from "zod";
 import { bboxAreaKm2, bboxFromGeometry } from "@/lib/cdse/geometry";
-import { geometryAreaHa, MONITOR_CLASS_KEYS } from "./plan";
+import {
+  MONITOR_CLASS_KEYS,
+  MONITOR_LIMITS,
+  PRESET_DB_VALUES,
+  toDbPreset,
+} from "./constants";
+import { geometryAreaHa } from "./plan";
 
 export const polygonSchema = z.object({
   type: z.literal("Polygon"),
   coordinates: z.array(z.array(z.array(z.number()))).min(1),
 });
 
+const presetSchema = z.preprocess(
+  (value) => toDbPreset(typeof value === "string" ? value : undefined),
+  z.enum(PRESET_DB_VALUES),
+);
+
 const baseAreaSchema = z.object({
-  name: z.string().trim().min(1).max(120),
-  description: z.string().trim().max(500).optional(),
+  name: z.string().trim().min(1, "Name is required").max(MONITOR_LIMITS.nameMax),
+  description: z.string().trim().max(MONITOR_LIMITS.descriptionMax).optional(),
   geometry: polygonSchema,
   district: z.string().trim().max(120).nullish(),
   tehsil: z.string().trim().max(120).nullish(),
-  cadenceDays: z.coerce.number().int().min(1).max(90).default(7),
-  baselineDays: z.coerce.number().int().min(10).max(730).default(60),
-  preset: z.enum(["low", "medium", "high", "veryhigh", "auto"]).default("medium"),
-  minPatchHa: z.coerce.number().min(0.01).max(100).default(0.05),
-  classes: z.array(z.enum(MONITOR_CLASS_KEYS)).min(1).default(["builtup_increase", "veg_loss"]),
+  cadenceDays: z.coerce
+    .number()
+    .int()
+    .min(MONITOR_LIMITS.cadenceMin)
+    .max(MONITOR_LIMITS.cadenceMax)
+    .default(14),
+  baselineDays: z.coerce
+    .number()
+    .int()
+    .min(MONITOR_LIMITS.baselineMin)
+    .max(MONITOR_LIMITS.baselineMax)
+    .default(45),
+  preset: presetSchema.default("medium"),
+  minPatchHa: z.coerce
+    .number()
+    .min(MONITOR_LIMITS.minPatchMin)
+    .max(MONITOR_LIMITS.minPatchMax)
+    .default(0.1),
+  classes: z
+    .array(z.enum(MONITOR_CLASS_KEYS))
+    .min(1, "Choose at least one class")
+    .default(["builtup_increase", "veg_loss"]),
   enabled: z.boolean().default(true),
 });
 
