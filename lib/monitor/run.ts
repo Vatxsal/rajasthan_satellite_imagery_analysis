@@ -1,13 +1,17 @@
 /**
- * Monitoring orchestration (Phase 1). One cron invocation claims due areas
- * through the DB lease function, then runs each within the time budget:
- * search → baseline → analyze → events → evidence → notify → finish.
- * Every claimed area is released in a finally block so nothing stays locked.
+ * Monitoring orchestration.
+ *
+ * The run is finalized (run succeeded + area last_run_at/last_scene/next_run +
+ * lease released) as soon as events are stored; evidence and digests then run
+ * as pending work within the invocation budget, and are retried at the start
+ * of the next cron/Run now call.
  */
 
 import { searchCatalog, type CatalogHit } from "@/lib/cdse/catalog";
-import type { ServerEnv } from "@/lib/env";
 import { sanitizeUpstreamMessage } from "@/lib/cdse/errors";
+import { ensureAdminRecipient } from "./recipients";
+import { bboxFromGeometry } from "@/lib/cdse/geometry";
+import type { ServerEnv } from "@/lib/env";
 import type { MonitorStore } from "./store";
 import {
   MONITOR_BASELINE_TOLERANCE_DAYS,
@@ -35,7 +39,6 @@ import {
   sendAdminDigest,
   sendAuthorityDigest,
   sendFailureNotice,
-  type DigestResult,
 } from "./emails";
 import type {
   ChangeEventRow,
@@ -45,6 +48,44 @@ import type {
   MonitorSettings,
   WatchArea,
 } from "./types";
+
+/** Hard ceiling for a single upstream call (catalogue/process/evidence). */
+export const MONITOR_UPSTREAM_TIMEOUT_MS = 60_000;
+
+export class MonitorTimeoutError extends Error {
+  readonly code = "MONITOR_TIMEOUT";
+
+  constructor(stage: string) {
+    super(`Timed out at stage ${stage}`);
+    Object.setPrototypeOf(this, MonitorTimeoutError.prototype);
+    this.name = "MonitorTimeoutError";
+  }
+}
+
+export function assertDeadline(deadlineAt: number | undefined, stage: string, nowMs = Date.now()): void {
+  if (deadlineAt !== undefined && nowMs >= deadlineAt) {
+    throw new MonitorTimeoutError(stage);
+  }
+}
+
+/** Rejects when an upstream promise exceeds the 60 s call ceiling. */
+export async function withUpstreamTimeout<T>(
+  promise: Promise<T>,
+  stage: string,
+  ms = MONITOR_UPSTREAM_TIMEOUT_MS,
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(() => reject(new MonitorTimeoutError(stage)), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
 export interface MonitorDeps {
   store: MonitorStore;
@@ -82,12 +123,187 @@ interface AreaContext {
   stage: string;
 }
 
-function noDigest(reason: string): DigestResult {
-  return { sent: false, notified: 0, recipients: 0, reason };
+function bboxOfArea(area: WatchArea): [number, number, number, number] {
+  return [Number(area.min_lng), Number(area.min_lat), Number(area.max_lng), Number(area.max_lat)];
 }
 
-function bboxOfArea(area: WatchArea): [number, number, number, number] {
-  return [area.min_lng, area.min_lat, area.max_lng, area.max_lat];
+function needsEvidence(events: readonly ChangeEventRow[]): boolean {
+  return events.some((event) => !event.before_path || !event.after_path);
+}
+
+function needsNotify(events: readonly ChangeEventRow[], settings: MonitorSettings): boolean {
+  const admin = selectDigestEvents(events, settings).length > 0;
+  const authority =
+    settings.authority_alerts_enabled &&
+    events.some(
+      (event) =>
+        event.status === "confirmed" &&
+        event.evidence?.authority_requested === true &&
+        !event.authority_notified_at,
+    );
+  return admin || authority;
+}
+
+/** Marks running runs/areas past the 15-minute lease as interrupted. */
+export async function cleanupStaleWork(
+  store: MonitorStore,
+  now: Date,
+  leaseMinutes = MONITOR_LEASE_MINUTES,
+): Promise<{ runs: number; areas: number }> {
+  return store.cleanupStale(now, leaseMinutes);
+}
+
+/** Clears a lock and marks its running runs failed (Release lock button). */
+export async function releaseAreaLock(
+  store: MonitorStore,
+  areaId: string,
+  message = "Released manually",
+): Promise<void> {
+  await store.markAreaRunsFailed(areaId, message);
+  await store.updateArea(areaId, { running_since: null });
+}
+
+interface PostWorkResult {
+  notified: number;
+  evidencePending: boolean;
+  notifyPending: boolean;
+}
+
+/** Evidence + digests for one area (best effort, deadline-aware). */
+async function completeAreaPostWork(args: {
+  store: MonitorStore;
+  env: ServerEnv;
+  settings: MonitorSettings;
+  area: WatchArea;
+  run: MonitorRun | null;
+  deps: MonitorDeps;
+  deadlineAt: number;
+  now: Date;
+}): Promise<PostWorkResult> {
+  const { store, env, settings, area, run, deps, deadlineAt, now } = args;
+  const clock = () => deps.now().getTime();
+  const capture = deps.captureEvidenceImpl ?? captureEvidence;
+  const adminDigest = deps.sendAdminDigestImpl ?? sendAdminDigest;
+  const authorityDigest = deps.sendAuthorityDigestImpl ?? sendAuthorityDigest;
+
+  let events = await store.listAreaEvents(area.id);
+  const dayStart = dayStartIso(now);
+  let budgetUsed = await store.rendersToday(dayStart);
+
+  const missing = events.filter((event) => !event.before_path || !event.after_path);
+  let attempted = 0;
+  for (const event of missing) {
+    if (attempted >= MONITOR_MAX_NEW_EVIDENCE) break;
+    if (clock() >= deadlineAt) break;
+    if (!rendersWithinBudget(budgetUsed, 2, env.MONITOR_MAX_RENDERS_PER_DAY)) break;
+    const bbox = bboxFromGeometry(event.geometry);
+    if (!bbox) continue;
+    attempted += 1;
+    const dateA = event.first_date ?? run?.date_a ?? isoDate(now);
+    const dateB = event.last_date ?? run?.date_b ?? isoDate(now);
+    try {
+      const paths = await withUpstreamTimeout(
+        capture(store, area, event.id, bbox, dateA, dateB),
+        "evidence",
+      );
+      await store.updateEvent(event.id, {
+        before_path: paths.beforePath,
+        after_path: paths.afterPath,
+      });
+      budgetUsed += 2;
+    } catch {
+      // Evidence is optional and retried on the next pending pass.
+    }
+  }
+
+  events = await store.listAreaEvents(area.id);
+  let notified = 0;
+  if (run && clock() < deadlineAt) {
+    try {
+      const result = await adminDigest({
+        env,
+        store,
+        settings,
+        area,
+        run,
+        events: selectDigestEvents(events, settings),
+        now,
+      });
+      notified = result.notified;
+    } catch {
+      notified = 0;
+    }
+  }
+  if (run && clock() < deadlineAt) {
+    try {
+      await authorityDigest({ env, store, settings, area, run, events });
+    } catch {
+      // best effort
+    }
+  }
+
+  const refreshed = await store.listAreaEvents(area.id);
+  return {
+    notified,
+    evidencePending: needsEvidence(refreshed),
+    notifyPending: needsNotify(refreshed, settings),
+  };
+}
+
+/**
+ * Completes unfinished evidence/digests (start of every cron call and every
+ * Run now, before claiming new areas). No-op when nothing is pending.
+ */
+export async function processPendingWork(
+  store: MonitorStore,
+  env: ServerEnv,
+  settings: MonitorSettings,
+  now: Date,
+  deadlineAt: number,
+  deps: MonitorDeps,
+  areaId?: string,
+): Promise<{ areas: number; notified: number; evidencePending: number }> {
+  const area = areaId ? await store.getArea(areaId) : null;
+  const areas = areaId ? (area ? [area] : []) : await store.listAreas();
+  let processed = 0;
+  let notified = 0;
+  let evidencePending = 0;
+  for (const candidate of areas) {
+    if (deps.now().getTime() >= deadlineAt) break;
+    const events = await store.listAreaEvents(candidate.id);
+    if (events.length === 0) continue;
+    const run = (await store.listRuns(candidate.id, 1))[0] ?? null;
+    const pending =
+      needsEvidence(events) || needsNotify(events, settings);
+    if (!pending) continue;
+    const result = await completeAreaPostWork({
+      store,
+      env,
+      settings,
+      area: candidate,
+      run,
+      deps,
+      deadlineAt,
+      now,
+    });
+    processed += 1;
+    notified += result.notified;
+    if (result.evidencePending) evidencePending += 1;
+    if (run) {
+      const stats = run.stats ?? {};
+      await store
+        .updateRun(run.id, {
+          stats: {
+            ...stats,
+            notified: Number(stats.notified ?? 0) + result.notified,
+            evidence_pending: result.evidencePending,
+            notify_pending: result.notifyPending,
+          },
+        })
+        .catch(() => undefined);
+    }
+  }
+  return { areas: processed, notified, evidencePending };
 }
 
 /** Runs one area; never throws (failures are recorded on the run/area). */
@@ -96,15 +312,15 @@ export async function runMonitorArea(
   trigger: "cron" | "manual",
   deps: MonitorDeps,
   settings: MonitorSettings,
+  options: { deadlineAt?: number } = {},
 ): Promise<MonitorAreaResult> {
   const { store, env } = deps;
   const now = deps.now();
+  const deadlineAt =
+    options.deadlineAt ?? now.getTime() + env.MONITOR_TIME_BUDGET_SECONDS * 1000;
   const random = deps.random ?? Math.random;
   const search = deps.searchCatalogImpl ?? searchCatalog;
   const analyze = deps.analyzeImpl ?? runMonitorAnalysis;
-  const capture = deps.captureEvidenceImpl ?? captureEvidence;
-  const adminDigest = deps.sendAdminDigestImpl ?? sendAdminDigest;
-  const authorityDigest = deps.sendAuthorityDigestImpl ?? sendAuthorityDigest;
   const failureNotice = deps.sendFailureNoticeImpl ?? sendFailureNotice;
 
   let run: MonitorRun;
@@ -122,6 +338,7 @@ export async function runMonitorArea(
       notified: 0,
       rendersUsed: 0,
       error: sanitizeErrorMessage(error),
+      stage: "search",
     };
   }
 
@@ -133,6 +350,7 @@ export async function runMonitorArea(
     rendersUsed: 0,
     stage: "search",
   };
+  let lockReleased = false;
 
   const finishSkip = async (reason: string, nextAt: string): Promise<MonitorAreaResult> => {
     const finished = deps.now().toISOString();
@@ -146,7 +364,9 @@ export async function runMonitorArea(
       error: reason,
       finished_at: finished,
     });
-    await store.updateArea(area.id, { next_run_at: nextAt });
+    if (trigger === "cron") {
+      await store.updateArea(area.id, { next_run_at: nextAt });
+    }
     return {
       runId: run.id,
       areaId: area.id,
@@ -160,16 +380,18 @@ export async function runMonitorArea(
   };
 
   try {
-    ctx.stage = "search";
+    assertDeadline(deadlineAt, "search", deps.now().getTime());
     const searchFrom = addDays(isoDate(now), -(area.cadence_days + 10));
-    const hits = await search({
-      bbox: bboxOfArea(area),
-      from: searchFrom,
-      to: isoDate(now),
-      maxCloud: 100,
-      // CDSE STAC rejects limit > 100 (the monitoring failure).
-      limit: 100,
-    });
+    const hits = await withUpstreamTimeout(
+      search({
+        bbox: bboxOfArea(area),
+        from: searchFrom,
+        to: isoDate(now),
+        maxCloud: 100,
+        limit: 100,
+      }),
+      "search",
+    );
     const sceneB = latestScene(hits, area.last_scene_date);
     if (!sceneB) {
       return await finishSkip("NO_NEW_SCENE", nextSkipAt(now, "NO_NEW_SCENE"));
@@ -177,15 +399,19 @@ export async function runMonitorArea(
     ctx.dateB = sceneB.date;
 
     ctx.stage = "baseline";
+    assertDeadline(deadlineAt, "baseline", deps.now().getTime());
     await store.updateRun(run.id, { stage: "baseline" });
     const target = addDays(sceneB.date, -area.baseline_days);
-    const baselineHits = await search({
-      bbox: bboxOfArea(area),
-      from: addDays(target, -MONITOR_BASELINE_TOLERANCE_DAYS),
-      to: sceneB.date,
-      maxCloud: 100,
-      limit: 100,
-    });
+    const baselineHits = await withUpstreamTimeout(
+      search({
+        bbox: bboxOfArea(area),
+        from: addDays(target, -MONITOR_BASELINE_TOLERANCE_DAYS),
+        to: sceneB.date,
+        maxCloud: 100,
+        limit: 100,
+      }),
+      "baseline",
+    );
     const baseline = selectBaseline(baselineHits, sceneB.date, area.baseline_days);
     if (!baseline) {
       return await finishSkip("NO_BASELINE", nextSkipAt(now, "NO_BASELINE"));
@@ -203,18 +429,21 @@ export async function runMonitorArea(
 
     const dayStart = dayStartIso(now);
     const usedToday = await store.rendersToday(dayStart);
-    const planned = 2;
-    if (!rendersWithinBudget(usedToday, planned, env.MONITOR_MAX_RENDERS_PER_DAY)) {
+    if (!rendersWithinBudget(usedToday, 2, env.MONITOR_MAX_RENDERS_PER_DAY)) {
       return await finishSkip("BUDGET", nextSkipAt(now, "BUDGET"));
     }
 
     ctx.stage = "analyze";
+    assertDeadline(deadlineAt, "analyze", deps.now().getTime());
     let analysis;
     try {
-      analysis = await analyze(area, baseline.date, sceneB.date, (stage) => {
-        void store.updateRun(run.id, { stage });
-      });
-      ctx.rendersUsed += planned;
+      analysis = await withUpstreamTimeout(
+        analyze(area, baseline.date, sceneB.date, (stage) => {
+          void store.updateRun(run.id, { stage });
+        }),
+        "analyze",
+      );
+      ctx.rendersUsed += 2;
     } catch (error) {
       const code = (error as { code?: string }).code;
       if (code === "DAILY_BUDGET_EXCEEDED") {
@@ -242,6 +471,7 @@ export async function runMonitorArea(
     let seenCount = 0;
 
     for (const candidate of candidates) {
+      assertDeadline(deadlineAt, "events", deps.now().getTime());
       const match = findDuplicate(candidate, matches);
       if (match !== null) {
         const row = existing[match];
@@ -323,56 +553,10 @@ export async function runMonitorArea(
       }
     }
 
-    if (newRows.length > 0) {
-      ctx.stage = "evidence";
-      await store.updateRun(run.id, { stage: "evidence" });
-      let budgetUsed = await store.rendersToday(dayStart);
-      for (const entry of newRows.slice(0, MONITOR_MAX_NEW_EVIDENCE)) {
-        if (!rendersWithinBudget(budgetUsed, 2, env.MONITOR_MAX_RENDERS_PER_DAY)) break;
-        try {
-          const paths = await capture(
-            store,
-            area,
-            entry.row.id,
-            entry.bbox,
-            baseline.date,
-            sceneB.date,
-          );
-          ctx.rendersUsed += 2;
-          budgetUsed += 2;
-          await store.updateEvent(entry.row.id, {
-            before_path: paths.beforePath,
-            after_path: paths.afterPath,
-          });
-        } catch {
-          // Evidence is optional; the event stays without images.
-        }
-      }
-    }
-
-    ctx.stage = "notify";
-    await store.updateRun(run.id, { stage: "notify" });
+    // FINISH EARLY: finalize the run + schedule + lease before evidence/email.
     const allRows = await store.listAreaEvents(area.id);
-    let admin: DigestResult = noDigest("SKIPPED");
-    try {
-      admin = await adminDigest({
-        env,
-        store,
-        settings,
-        area,
-        run,
-        events: selectDigestEvents(allRows, settings),
-        now: deps.now(),
-      });
-    } catch {
-      admin = noDigest("SEND_FAILED");
-    }
-    try {
-      await authorityDigest({ env, store, settings, area, run, events: allRows });
-    } catch {
-      // Authority mail is best effort; the run still succeeds.
-    }
-
+    const evidencePending = needsEvidence(allRows);
+    const notifyPending = needsNotify(allRows, settings);
     const finished = deps.now().toISOString();
     await store.updateRun(run.id, {
       status: "succeeded",
@@ -382,15 +566,67 @@ export async function runMonitorArea(
       analysed_pct: analysis.validPct,
       events_new: newCount,
       events_seen: seenCount,
-      stats: { renders_used: ctx.rendersUsed, notified: admin.notified },
+      stats: {
+        renders_used: ctx.rendersUsed,
+        notified: 0,
+        evidence_pending: evidencePending,
+        notify_pending: notifyPending,
+      },
       finished_at: finished,
     });
     await store.updateArea(area.id, {
       last_run_at: finished,
       last_scene_date: sceneB.date,
-      next_run_at: nextSuccessAt(now, area.cadence_days, random),
-      consecutive_failures: 0,
+      running_since: null,
+      // Only the cron path advances the schedule / resets the counter.
+      ...(trigger === "cron"
+        ? {
+            next_run_at: nextSuccessAt(now, area.cadence_days, random),
+            consecutive_failures: 0,
+          }
+        : {}),
     });
+    lockReleased = true;
+    await store.releaseArea(area.id).catch(() => undefined);
+
+    // Pending work (evidence, digests) runs after finalization, best effort.
+    let post: PostWorkResult = {
+      notified: 0,
+      evidencePending,
+      notifyPending,
+    };
+    if (deps.now().getTime() < deadlineAt) {
+      try {
+        post = await completeAreaPostWork({
+          store,
+          env,
+          settings,
+          area,
+          run: { ...run, date_a: baseline.date, date_b: sceneB.date, analysed_pct: analysis.validPct },
+          deps,
+          deadlineAt,
+          now: deps.now(),
+        });
+      } catch {
+        // Pending flags stay true for the next cron/Run now pass.
+      }
+    }
+    try {
+      const current = (await store.listRuns(area.id, 1))[0];
+      const stats = current?.stats ?? {};
+      await store.updateRun(run.id, {
+        stats: {
+          ...stats,
+          renders_used: ctx.rendersUsed,
+          notified: post.notified,
+          evidence_pending: post.evidencePending,
+          notify_pending: post.notifyPending,
+        },
+      });
+    } catch {
+      // The run is already finalized; pending flags remain for the next pass.
+    }
+
     return {
       runId: run.id,
       areaId: area.id,
@@ -398,14 +634,19 @@ export async function runMonitorArea(
       skipReason: null,
       newEvents: newCount,
       seenEvents: seenCount,
-      notified: admin.notified,
+      notified: post.notified,
       rendersUsed: ctx.rendersUsed,
     };
   } catch (error) {
+    const isTimeout =
+      (error as { code?: string } | null)?.code === "MONITOR_TIMEOUT" ||
+      error instanceof MonitorTimeoutError;
     const upstream = sanitizeUpstreamMessage(
-      (error as { upstream?: string } | null)?.upstream ?? error,
+      (error as { upstream?: string } | null)?.upstream ?? (isTimeout ? "" : error),
     );
-    const message = upstream || sanitizeErrorMessage(error);
+    const message = isTimeout
+      ? `Timed out at stage ${ctx.stage}`
+      : upstream || sanitizeErrorMessage(error);
     const failures = area.consecutive_failures + 1;
     const disable = failures >= MONITOR_MAX_FAILURES;
     const finished = deps.now().toISOString();
@@ -423,8 +664,6 @@ export async function runMonitorArea(
         error: message.slice(0, 1000),
         finished_at: finished,
       });
-      // Only the cron path advances the schedule / failure counter; a manual
-      // "Run now" failure leaves them untouched.
       if (trigger === "cron") {
         await store.updateArea(area.id, {
           consecutive_failures: failures,
@@ -454,7 +693,7 @@ export async function runMonitorArea(
       stage: ctx.stage,
     };
   } finally {
-    await store.releaseArea(area.id).catch(() => undefined);
+    if (!lockReleased) await store.releaseArea(area.id).catch(() => undefined);
   }
 }
 
@@ -463,6 +702,7 @@ export async function runMonitorBatch(deps: MonitorDeps): Promise<CronSummary> {
   const { store, env } = deps;
   const startedAt = deps.now().getTime();
   const startedIso = deps.now().toISOString();
+  const deadlineAt = startedAt + env.MONITOR_TIME_BUDGET_SECONDS * 1000;
 
   const settings = await store.getSettings();
   if (!env.MONITOR_ENABLED || !settings.monitoring_enabled) {
@@ -477,6 +717,17 @@ export async function runMonitorBatch(deps: MonitorDeps): Promise<CronSummary> {
       durationMs: 0,
       reason: "DISABLED",
     };
+  }
+
+  // Admin mailbox must never silently pause digests.
+  await ensureAdminRecipient(store, env.EMAIL_FIXED_RECIPIENT).catch(() => undefined);
+
+  // Stale locks + pending evidence/digests come before new work.
+  await cleanupStaleWork(store, deps.now()).catch(() => undefined);
+  if (!timeBudgetExhausted(startedAt, env.MONITOR_TIME_BUDGET_SECONDS, deps.now().getTime())) {
+    await processPendingWork(store, env, settings, deps.now(), deadlineAt, deps).catch(
+      () => undefined,
+    );
   }
 
   let claimed: WatchArea[] = [];
@@ -512,7 +763,7 @@ export async function runMonitorBatch(deps: MonitorDeps): Promise<CronSummary> {
       break;
     }
     try {
-      const result = await runMonitorArea(area, "cron", deps, settings);
+      const result = await runMonitorArea(area, "cron", deps, settings, { deadlineAt });
       if (result.status === "succeeded") succeeded += 1;
       else if (result.status === "skipped") skipped += 1;
       else failed += 1;

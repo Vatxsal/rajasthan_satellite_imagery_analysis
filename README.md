@@ -410,6 +410,24 @@ for an area plus a temporary storage read/write check. The API error `INVALID_FI
 names the invalid field (e.g. "Preset is not valid."); the database stores presets as
 `very_high` while the UI/engine spell it `veryhigh` — both spellings are accepted by the API.
 
+**"Already running" / stuck lock.** A run holds a 15-minute lease (`watch_areas.running_since`).
+The UI only treats a lock as live inside that window; expired locks are cleared automatically when
+the areas/runs endpoints are read and at the start of every cron call (their `monitor_runs` row is
+marked failed, "Interrupted or timed out"). Runs are finalized as soon as events are stored;
+evidence and digests continue afterwards and are retried on the next cron/Run now pass before new
+areas are claimed. If a fresh run really is stuck, use **Release lock** on the area (SSO): it
+clears `running_since` and marks that run failed ("Released manually"). A `409 ALREADY_RUNNING`
+on Run now means a live lease is still held — wait for it to expire or release it. Manual failures
+never change the schedule or failure counter.
+
+**Recipient errors.** The admin row mirrors `EMAIL_FIXED_RECIPIENT`, is read-only/masked, and is
+repaired automatically (created or reactivated) so admin digests never silently pause. Authority
+recipients are added with the consent checkbox and can be edited/deleted. The database unique index
+is scoped by area + lower(email) and does **not** include role, so the same email cannot be both the
+admin mailbox and an authority recipient: the API answers
+"This email is already in the list (as <role>, <inactive|active>). Edit it instead." The same email
+may be added once per different area scope.
+
 
 ## 📧 Email Report
 

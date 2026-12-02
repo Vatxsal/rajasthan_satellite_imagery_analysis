@@ -63,6 +63,34 @@ export const MONITOR_LIMITS = {
   maxBboxKm: 25,
 } as const;
 
+export const MONITOR_LEASE_MINUTES = 15;
+
+export function leaseCutoff(now: Date, minutes = MONITOR_LEASE_MINUTES): string {
+  return new Date(now.getTime() - minutes * 60_000).toISOString();
+}
+
+export function isLeaseActive(
+  runningSince: string | null | undefined,
+  now: Date = new Date(),
+  minutes = MONITOR_LEASE_MINUTES,
+): boolean {
+  if (!runningSince) return false;
+  const since = Date.parse(runningSince);
+  if (Number.isNaN(since)) return false;
+  return since > now.getTime() - minutes * 60_000;
+}
+
+export function leaseRemainingMinutes(
+  runningSince: string | null | undefined,
+  now: Date = new Date(),
+  minutes = MONITOR_LEASE_MINUTES,
+): number {
+  if (!runningSince) return 0;
+  const since = Date.parse(runningSince);
+  if (Number.isNaN(since)) return 0;
+  return Math.max(0, Math.ceil((since + minutes * 60_000 - now.getTime()) / 60_000));
+}
+
 export const PRESET_LABELS: Record<PresetUi, string> = {
   low: "Low",
   medium: "Medium",

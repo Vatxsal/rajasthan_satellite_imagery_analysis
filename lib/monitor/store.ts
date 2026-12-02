@@ -7,6 +7,7 @@
 import { getServerEnv, type ServerEnv } from "@/lib/env";
 import { supabaseConnection, supabaseConfigured } from "@/lib/server/supabase";
 import type { SupabaseConnection } from "@/lib/queries/repository";
+import { MONITOR_LEASE_MINUTES } from "./constants";
 import type {
   AlertLogRow,
   AlertRecipient,
@@ -45,6 +46,7 @@ function constraintField(constraint: string | undefined, column: string | undefi
   if (text.includes("cadence")) return "cadence";
   if (text.includes("baseline")) return "baseline";
   if (text.includes("min_patch")) return "min_patch_ha";
+  if (text.includes("email")) return "email";
   if (text.includes("name")) return "name";
   if (text.includes("status")) return "status";
   if (text.includes("trigger")) return "trigger";
@@ -68,6 +70,8 @@ function fieldMessage(field: string | null): string {
       return "Minimum patch must be between 0.01 and 100 ha.";
     case "name":
       return "Name must be between 1 and 100 characters.";
+    case "email":
+      return "Email is not valid.";
     case "status":
       return "Event status is not valid.";
     case "trigger":
@@ -108,13 +112,17 @@ export function mapPostgrestError(
 
   if (pgCode === "23505") {
     const isArea = table === "watch_areas" || /watch_areas/i.test(constraint ?? "");
+    const isRecipient =
+      table === "alert_recipients" || /alert_recipients/i.test(constraint ?? "");
     return {
-      code: "NAME_TAKEN",
+      code: isRecipient ? "EMAIL_TAKEN" : "NAME_TAKEN",
       message: isArea
         ? "An area with this name already exists."
-        : "A record with this value already exists.",
+        : isRecipient
+          ? "This email is already in the list for that area scope. Edit it instead."
+          : "A record with this value already exists.",
       httpStatus: 409,
-      field: "name",
+      field: isRecipient ? "email" : "name",
     };
   }
   if (pgCode === "23514") {
@@ -181,7 +189,16 @@ export interface MonitorStore {
 
   claimAreas(limit: number, leaseMinutes: number): Promise<WatchArea[]>;
   releaseArea(id: string): Promise<void>;
+  /**
+   * Takes the 15-minute lease when it is free or stale. Returns false only
+   * while a fresh lease is held.
+   */
+  acquireLease(id: string, now: Date): Promise<boolean>;
+  /** Back-compat alias used by older callers/tests. */
   leaseArea(id: string): Promise<boolean>;
+  /** Marks running rows/areas older than the lease as interrupted. */
+  cleanupStale(now: Date, leaseMinutes: number): Promise<{ runs: number; areas: number }>;
+  markAreaRunsFailed(areaId: string, message: string): Promise<void>;
   getArea(id: string): Promise<WatchArea | null>;
   listAreas(): Promise<WatchArea[]>;
   createArea(input: Partial<WatchArea>): Promise<WatchArea>;
@@ -359,15 +376,66 @@ export function createMonitorStore(
       });
     },
 
-    async leaseArea(id) {
+    async acquireLease(id, now) {
+      const cutoff = new Date(
+        now.getTime() - MONITOR_LEASE_MINUTES * 60_000,
+      ).toISOString();
       const body = (await rest(
-        `/watch_areas?id=eq.${encodeURIComponent(id)}&running_since=is.null&select=id`,
+        `/watch_areas?id=eq.${encodeURIComponent(id)}&or=(running_since.is.null,running_since.lt.${encodeURIComponent(
+          cutoff,
+        )})&select=id`,
         {
           method: "PATCH",
-          body: JSON.stringify({ running_since: new Date().toISOString() }),
+          body: JSON.stringify({ running_since: now.toISOString() }),
         },
       )) as Array<{ id: string }> | null;
       return Array.isArray(body) && body.length > 0;
+    },
+
+    async leaseArea(id) {
+      return this.acquireLease(id, new Date());
+    },
+
+    async cleanupStale(now, leaseMinutes) {
+      const cutoff = new Date(now.getTime() - leaseMinutes * 60_000).toISOString();
+      const runs = (await rest(
+        `/monitor_runs?status=eq.running&started_at=lt.${encodeURIComponent(cutoff)}&select=id`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            status: "failed",
+            error: "Interrupted or timed out",
+            finished_at: now.toISOString(),
+            stats: { debug: { stage: "interrupted", upstream: "Interrupted or timed out" } },
+          }),
+        },
+      )) as Array<{ id: string }> | null;
+      const areas = (await rest(
+        `/watch_areas?running_since=lt.${encodeURIComponent(cutoff)}&select=id`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ running_since: null }),
+        },
+      )) as Array<{ id: string }> | null;
+      return {
+        runs: Array.isArray(runs) ? runs.length : 0,
+        areas: Array.isArray(areas) ? areas.length : 0,
+      };
+    },
+
+    async markAreaRunsFailed(areaId, message) {
+      await rest(
+        `/monitor_runs?area_id=eq.${encodeURIComponent(areaId)}&status=eq.running`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            status: "failed",
+            error: message.slice(0, 1000),
+            finished_at: new Date().toISOString(),
+          }),
+          headers: { Prefer: "return=minimal" },
+        },
+      );
     },
 
     async getArea(id) {

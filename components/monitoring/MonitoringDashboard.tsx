@@ -21,9 +21,10 @@ import {
   EVENT_STATUSES,
   EVENT_STATUS_LABELS,
   MONITOR_CLASS_KEYS,
+  isLeaseActive,
+  leaseRemainingMinutes,
   MONITOR_LIMITS,
   PRESET_UI_VALUES,
-  RECIPIENT_ROLES,
   toUiPreset,
 } from "@/lib/monitor/constants";
 import type {
@@ -52,6 +53,7 @@ interface Summary {
   areas: WatchArea[];
   events: ChangeEventRow[];
   runs: MonitorRun[];
+  latestRuns: MonitorRun[];
 }
 
 const CLASS_LABEL = CLASS_LABELS as Record<string, string>;
@@ -170,6 +172,20 @@ export default function MonitoringDashboard() {
     () => new Map((summary?.areas ?? []).map((area) => [area.id, area])),
     [summary],
   );
+  const latestByArea = useMemo(
+    () => new Map((summary?.latestRuns ?? []).map((run) => [run.area_id, run])),
+    [summary],
+  );
+
+  useEffect(() => {
+    if (!summary) return;
+    const live =
+      (summary.latestRuns ?? []).some((run) => run.status === "running") ||
+      summary.areas.some((area) => isLeaseActive(area.running_since));
+    if (!live) return;
+    const timer = window.setInterval(() => void load(), 10_000);
+    return () => window.clearInterval(timer);
+  }, [summary, load]);
 
   const mutation = useCallback(
     async (label: string, fn: () => Promise<unknown>) => {
@@ -273,6 +289,34 @@ export default function MonitoringDashboard() {
               <StatCard label="High confidence" value={summary.counts.highConfidenceEvents} />
               <StatCard label="Next run" value={summary.nextRunAt ? formatDate(summary.nextRunAt) : "—"} hint={`${summary.counts.failingAreas} area(s) failing`} />
             </section>
+
+            {summary.events.length === 0 && (
+              <section className="rounded border border-border bg-surface px-3 py-2 text-[11px] text-muted">
+                <p className="font-medium text-text">
+                  No events yet. Events appear after a successful run.
+                </p>
+                <ul className="mt-1 flex flex-col gap-0.5">
+                  {summary.areas.map((area) => {
+                    const latest = latestByArea.get(area.id);
+                    return (
+                      <li key={area.id}>
+                        <span className="text-text">{area.name}</span>:{" "}
+                        {latest
+                          ? `${latest.status}${latest.error ? ` — ${latest.error}` : ""}`
+                          : "no runs yet"}
+                      </li>
+                    );
+                  })}
+                </ul>
+                <button
+                  type="button"
+                  onClick={() => setTab("runs")}
+                  className="mt-1 text-accent underline"
+                >
+                  Open the Runs tab
+                </button>
+              </section>
+            )}
 
             <section className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
               <div className="h-[340px]">
@@ -465,6 +509,7 @@ export default function MonitoringDashboard() {
             savedShapes={savedShapes}
             onMutate={mutation}
             onRefresh={() => void load()}
+            latestRuns={latestByArea}
           />
         )}
 
@@ -478,6 +523,7 @@ export default function MonitoringDashboard() {
             canManage={canManage}
             busy={busy}
             onMutate={mutation}
+            onRefresh={() => void load()}
           />
         )}
       </div>
@@ -522,6 +568,7 @@ function AreasTab({
   savedShapes,
   onMutate,
   onRefresh,
+  latestRuns,
 }: {
   areas: WatchArea[];
   canManage: boolean;
@@ -530,11 +577,28 @@ function AreasTab({
   savedShapes: { id: string; geometry: GeoJSON.Polygon; name: string }[];
   onMutate: (label: string, fn: () => Promise<unknown>) => Promise<void>;
   onRefresh: () => void;
+  latestRuns: Map<string, MonitorRun>;
 }) {
   const [addOpen, setAddOpen] = useState(false);
   const [editing, setEditing] = useState<WatchArea | null>(null);
   const [runningId, setRunningId] = useState<string | null>(null);
   const [results, setResults] = useState<Record<string, string>>({});
+
+  const releaseLock = async (area: WatchArea) => {
+    if (!window.confirm(`Release the lock on ${area.name}? Its running run is marked failed.`)) return;
+    setResults((current) => ({ ...current, [area.id]: "Releasing lock…" }));
+    try {
+      await api(`/api/monitor/areas/${area.id}/release`, { method: "POST" });
+      setResults((current) => ({ ...current, [area.id]: "Lock released manually." }));
+    } catch (error) {
+      setResults((current) => ({
+        ...current,
+        [area.id]: error instanceof Error ? error.message : "Could not release the lock.",
+      }));
+    } finally {
+      onRefresh();
+    }
+  };
 
   const runNow = async (area: WatchArea) => {
     setRunningId(area.id);
@@ -595,7 +659,15 @@ function AreasTab({
             </tr>
           </thead>
           <tbody>
-            {areas.map((area) => (
+            {areas.map((area) => {
+              const latest = latestRuns.get(area.id);
+              const leaseActive = isLeaseActive(area.running_since);
+              const lastReason = latest
+                ? latest.error
+                  ? `Stage: ${(latest.stats?.debug as { stage?: string } | undefined)?.stage ?? latest.stage ?? "unknown"}. ${latest.error}`
+                  : String(latest.stats?.skip_reason ?? "")
+                : "";
+              return (
               <tr key={area.id} className="border-t border-border align-top">
                 <td className="px-2 py-1.5">
                   <p className="font-medium text-text">{area.name}</p>
@@ -603,10 +675,19 @@ function AreasTab({
                     {((area.area_km2 ?? 0) * 100).toFixed(1)} ha · {toUiPreset(area.preset) ?? area.preset} · min {area.min_patch_ha} ha · classes{" "}
                     {area.classes.join(", ")}
                   </p>
-                  {(results[area.id] || area.running_since) && (
+                  {leaseActive && (
                     <p className="mt-0.5 text-[10px] text-accent" role="status">
-                      {results[area.id] || "Already running"}
+                      Running since {formatDate(area.running_since)} (stage: {latest?.stage ?? "starting"}),
+                      lock expires in {leaseRemainingMinutes(area.running_since)} min
                     </p>
+                  )}
+                  {!leaseActive && results[area.id] && (
+                    <p className="mt-0.5 text-[10px] text-accent" role="status">
+                      {results[area.id]}
+                    </p>
+                  )}
+                  {lastReason && (
+                    <p className="mt-0.5 max-w-[22rem] text-[10px] text-muted">{lastReason}</p>
                   )}
                 </td>
                 <td className="px-2 py-1.5">
@@ -615,7 +696,25 @@ function AreasTab({
                   </span>
                 </td>
                 <td className="mono-nums px-2 py-1.5">{area.cadence_days}d</td>
-                <td className="px-2 py-1.5 text-muted">{formatDate(area.last_run_at)}</td>
+                <td className="px-2 py-1.5">
+                  <div className="text-muted">{formatDate(area.last_run_at)}</div>
+                  {latest && (
+                    <span
+                      className={cn(
+                        "mt-0.5 inline-block rounded px-1.5 py-0.5 text-[10px]",
+                        latest.status === "succeeded"
+                          ? "bg-accent-soft text-accent"
+                          : latest.status === "failed"
+                            ? "bg-danger/10 text-danger"
+                            : latest.status === "running"
+                              ? "bg-surface-2 text-warning"
+                              : "bg-surface-2 text-muted",
+                      )}
+                    >
+                      {latest.status}
+                    </span>
+                  )}
+                </td>
                 <td className="px-2 py-1.5 text-muted">{formatDate(area.next_run_at)}</td>
                 <td className={cn("mono-nums px-2 py-1.5", area.consecutive_failures > 0 && "text-warning")}>
                   {area.consecutive_failures}
@@ -626,19 +725,24 @@ function AreasTab({
                       <Button
                         size="sm"
                         className="h-6 px-1.5 text-[10px]"
-                        disabled={Boolean(area.running_since) || runningId === area.id}
-                        title={area.running_since ? "A run already holds the lease for this area" : undefined}
+                        disabled={leaseActive || runningId === area.id}
+                        title={leaseActive ? "A run already holds the lease for this area" : undefined}
                         onClick={() => {
                           if (!window.confirm(`Run ${area.name} now?`)) return;
                           void runNow(area);
                         }}
                       >
-                        {area.running_since
-                          ? "Already running"
-                          : runningId === area.id
-                            ? "Running…"
-                            : "Run now"}
+                        {leaseActive ? "Already running" : runningId === area.id ? "Running…" : "Run now"}
                       </Button>
+                      {canManage && leaseActive && (
+                        <Button
+                          size="sm"
+                          className="h-6 px-1.5 text-[10px]"
+                          onClick={() => void releaseLock(area)}
+                        >
+                          Release lock
+                        </Button>
+                      )}
                       <Button size="sm" className="h-6 px-1.5 text-[10px]" onClick={() => setEditing(area)}>
                         Edit
                       </Button>
@@ -674,7 +778,8 @@ function AreasTab({
                   )}
                 </td>
               </tr>
-            ))}
+              );
+            })}
             {areas.length === 0 && (
               <tr>
                 <td colSpan={7} className="px-2 py-4 text-center text-[11px] text-muted">
@@ -1028,6 +1133,7 @@ function RunsTab({ runs, areas }: { runs: MonitorRun[]; areas: Map<string, Watch
             <th className="px-2 py-1.5">Started</th>
             <th className="px-2 py-1.5">Area</th>
             <th className="px-2 py-1.5">Status</th>
+            <th className="px-2 py-1.5">Stage</th>
             <th className="px-2 py-1.5">Trigger</th>
             <th className="px-2 py-1.5">Dates</th>
             <th className="px-2 py-1.5">Analysed</th>
@@ -1054,6 +1160,7 @@ function RunsTab({ runs, areas }: { runs: MonitorRun[]; areas: Map<string, Watch
                   {run.status}
                 </span>
               </td>
+              <td className="px-2 py-1.5 text-muted">{run.stage ?? "—"}</td>
               <td className="px-2 py-1.5 text-muted">{run.trigger}</td>
               <td className="mono-nums px-2 py-1.5 text-muted">
                 {run.date_a ?? "—"} → {run.date_b ?? "—"}
@@ -1078,7 +1185,7 @@ function RunsTab({ runs, areas }: { runs: MonitorRun[]; areas: Map<string, Watch
           ))}
           {runs.length === 0 && (
             <tr>
-              <td colSpan={8} className="px-2 py-4 text-center text-[11px] text-muted">
+              <td colSpan={9} className="px-2 py-4 text-center text-[11px] text-muted">
                 No runs yet.
               </td>
             </tr>
@@ -1098,6 +1205,7 @@ function SettingsTab({
   canManage,
   busy,
   onMutate,
+  onRefresh,
 }: {
   settings: MonitorSettings | null;
   recipients: AlertRecipient[];
@@ -1105,11 +1213,21 @@ function SettingsTab({
   canManage: boolean;
   busy: string | null;
   onMutate: (label: string, fn: () => Promise<unknown>) => Promise<void>;
+  onRefresh: () => void;
 }) {
   const [form, setForm] = useState<Partial<MonitorSettings>>(settings ?? {});
   const [email, setEmail] = useState("");
-  const [kind, setKind] = useState<"admin" | "authority">("authority");
+  const [addName, setAddName] = useState("");
+  const [addOrg, setAddOrg] = useState("");
+  const [addArea, setAddArea] = useState("");
   const [consent, setConsent] = useState(false);
+  const [recipientError, setRecipientError] = useState<string | null>(null);
+  const [recipientBusy, setRecipientBusy] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editOrg, setEditOrg] = useState("");
+  const [editArea, setEditArea] = useState("");
+  const [editActive, setEditActive] = useState(true);
   const [checkAreaId, setCheckAreaId] = useState(areas[0]?.id ?? "");
   const [checking, setChecking] = useState(false);
   const [checkResult, setCheckResult] = useState<{
@@ -1156,6 +1274,31 @@ function SettingsTab({
     setForm((current) => ({ ...current, [key]: event.target.checked }));
   const number = (key: keyof MonitorSettings) => (event: React.ChangeEvent<HTMLInputElement>) =>
     setForm((current) => ({ ...current, [key]: Number(event.target.value) }));
+
+  const recipientAction = async (label: string, action: () => Promise<unknown>) => {
+    setRecipientBusy(label);
+    setRecipientError(null);
+    try {
+      await action();
+      await Promise.resolve(onRefresh());
+    } catch (error) {
+      setRecipientError(error instanceof Error ? error.message : "Recipient action failed.");
+    } finally {
+      setRecipientBusy(null);
+    }
+  };
+
+  const startEdit = (recipient: AlertRecipient) => {
+    setEditingId(recipient.id);
+    setEditName(recipient.name);
+    setEditOrg(recipient.organisation ?? "");
+    setEditArea(recipient.area_id ?? "");
+    setEditActive(recipient.active);
+    setRecipientError(null);
+  };
+
+  const admin = recipients.find((recipient) => recipient.role === "admin");
+  const authority = recipients.filter((recipient) => recipient.role !== "admin");
 
   return (
     <section className="grid gap-3 lg:grid-cols-2">
@@ -1275,34 +1418,125 @@ function SettingsTab({
 
       <div className="rounded border border-border bg-surface p-3">
         <h2 className="section-label mb-2">Alert recipients</h2>
+        {recipientError && (
+          <p className="mb-2 rounded border border-danger/30 bg-danger/10 px-2 py-1 text-[11px] text-danger" role="alert">
+            {recipientError}
+          </p>
+        )}
+
+        <div className="mb-2 rounded border border-border bg-surface-2 px-2 py-1.5 text-[11px]">
+          <p className="font-medium text-text">Admin digest mailbox</p>
+          <p className="mono-nums text-muted">{admin?.email ?? "Not configured in server settings"}</p>
+          <p className="text-[10px] text-muted">
+            Admin digests go here while &quot;Admin digest emails&quot; is checked. This row is
+            read-only and repaired automatically from EMAIL_FIXED_RECIPIENT.
+          </p>
+          <span className={cn("mt-1 inline-block rounded px-1.5 py-0.5 text-[10px]", admin?.active ? "bg-accent-soft text-accent" : "bg-surface-2 text-muted")}>
+            {admin ? (admin.active ? "active" : "inactive (repairing)") : "missing (repairing)"}
+          </span>
+        </div>
+
         <ul className="flex flex-col gap-1 text-[11px]">
-          {recipients.map((recipient) => (
-            <li key={recipient.id} className="flex items-center gap-2 rounded border border-border px-2 py-1">
-              <span className="min-w-0 flex-1 truncate text-text">{recipient.email}</span>
-              <span className="rounded bg-surface-2 px-1 py-0.5 text-[10px] text-muted">{recipient.role}</span>
-              <span className={cn("rounded px-1 py-0.5 text-[10px]", recipient.active ? "bg-accent-soft text-accent" : "bg-surface-2 text-muted")}>
-                {recipient.active ? "active" : "inactive"}
-              </span>
-              {canManage && (
-                <Button
-                  size="sm"
-                  className="h-5 px-1 text-[10px]"
-                  disabled={busy === `recipient-${recipient.id}`}
-                  onClick={() =>
-                    void onMutate(`recipient-${recipient.id}`, () =>
-                      api(`/api/monitor/recipients/${recipient.id}`, {
-                        method: "PATCH",
-                        body: JSON.stringify({ active: !recipient.active }),
-                      }),
-                    )
-                  }
-                >
-                  {recipient.active ? "Deactivate" : "Activate"}
-                </Button>
+          {authority.map((recipient) => (
+            <li key={recipient.id} className="flex flex-col gap-1 rounded border border-border px-2 py-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="min-w-0 flex-1 truncate text-text">{recipient.email}</span>
+                <span className="rounded bg-surface-2 px-1 py-0.5 text-[10px] text-muted">
+                  {recipient.area_id ? areas.find((area) => area.id === recipient.area_id)?.name ?? "area" : "all areas"}
+                </span>
+                <span className={cn("rounded px-1 py-0.5 text-[10px]", recipient.active ? "bg-accent-soft text-accent" : "bg-surface-2 text-muted")}>
+                  {recipient.active ? "active" : "inactive"}
+                </span>
+                {canManage && (
+                  <div className="flex flex-wrap gap-1">
+                    <Button
+                      size="sm"
+                      className="h-5 px-1 text-[10px]"
+                      disabled={recipientBusy === "edit"}
+                      onClick={() => startEdit(recipient)}
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      size="sm"
+                      className="h-5 px-1 text-[10px]"
+                      disabled={recipientBusy === recipient.id}
+                      onClick={() =>
+                        void recipientAction(recipient.id, () =>
+                          api(`/api/monitor/recipients/${recipient.id}`, {
+                            method: "PATCH",
+                            body: JSON.stringify({ active: !recipient.active }),
+                          }),
+                        )
+                      }
+                    >
+                      {recipient.active ? "Deactivate" : "Activate"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      className="h-5 px-1 text-[10px] text-danger"
+                      disabled={recipientBusy === `del-${recipient.id}`}
+                      onClick={() => {
+                        if (!window.confirm(`Delete recipient ${recipient.email}?`)) return;
+                        void recipientAction(`del-${recipient.id}`, () =>
+                          api(`/api/monitor/recipients/${recipient.id}`, { method: "DELETE" }),
+                        );
+                      }}
+                    >
+                      Delete
+                    </Button>
+                  </div>
+                )}
+              </div>
+              {(recipient.name || recipient.organisation) && (
+                <p className="text-[10px] text-muted">
+                  {[recipient.name, recipient.organisation].filter(Boolean).join(" · ")}
+                </p>
+              )}
+              {editingId === recipient.id && (
+                <div className="mt-1 flex flex-col gap-1.5 border-t border-border pt-1.5">
+                  <input value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="Name" className="h-7 rounded border border-border bg-surface px-2 text-xs text-text" />
+                  <input value={editOrg} onChange={(e) => setEditOrg(e.target.value)} placeholder="Organisation" className="h-7 rounded border border-border bg-surface px-2 text-xs text-text" />
+                  <select value={editArea} onChange={(e) => setEditArea(e.target.value)} className="h-7 rounded border border-border bg-surface px-2 text-xs text-text">
+                    <option value="">All areas</option>
+                    {areas.map((area) => (
+                      <option key={area.id} value={area.id}>{area.name}</option>
+                    ))}
+                  </select>
+                  <label className="flex items-center gap-1.5 text-text">
+                    <input type="checkbox" checked={editActive} onChange={(e) => setEditActive(e.target.checked)} />
+                    Active
+                  </label>
+                  <div className="flex gap-1">
+                    <Button
+                      size="sm"
+                      className="h-6 px-2 text-[10px]"
+                      disabled={recipientBusy === "save-edit"}
+                      onClick={() =>
+                        void recipientAction("save-edit", () =>
+                          api(`/api/monitor/recipients/${recipient.id}`, {
+                            method: "PATCH",
+                            body: JSON.stringify({
+                              name: editName.trim(),
+                              organisation: editOrg.trim() || null,
+                              areaId: editArea || null,
+                              active: editActive,
+                            }),
+                          }),
+                        ).then(() => setEditingId(null))
+                      }
+                    >
+                      Save
+                    </Button>
+                    <Button size="sm" className="h-6 px-2 text-[10px]" onClick={() => setEditingId(null)}>
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
               )}
             </li>
           ))}
-          {recipients.length === 0 && <li className="text-muted">No recipients yet.</li>}
+          {authority.length === 0 && <li className="text-muted">No authority recipients yet.</li>}
         </ul>
 
         {canManage && (
@@ -1314,34 +1548,52 @@ function SettingsTab({
               placeholder="name@organisation.org"
               className="h-7 rounded border border-border bg-surface px-2 text-xs text-text"
             />
-            <select value={kind} onChange={(e) => setKind(e.target.value as (typeof RECIPIENT_ROLES)[number])} className="h-7 rounded border border-border bg-surface px-2 text-xs text-text">
-              <option value="authority">Authority recipient</option>
-              <option value="admin">Admin recipient</option>
+            <div className="grid grid-cols-2 gap-1.5">
+              <input value={addName} onChange={(e) => setAddName(e.target.value)} placeholder="Name" className="h-7 rounded border border-border bg-surface px-2 text-xs text-text" />
+              <input value={addOrg} onChange={(e) => setAddOrg(e.target.value)} placeholder="Organisation" className="h-7 rounded border border-border bg-surface px-2 text-xs text-text" />
+            </div>
+            <select value={addArea} onChange={(e) => setAddArea(e.target.value)} className="h-7 rounded border border-border bg-surface px-2 text-xs text-text">
+              <option value="">All areas</option>
+              {areas.map((area) => (
+                <option key={area.id} value={area.id}>{area.name}</option>
+              ))}
             </select>
-            {kind === "authority" && (
-              <label className="flex items-start gap-1.5 text-text">
-                <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5" />
-                This person has agreed to receive these alerts
-              </label>
-            )}
+            <label className="flex items-start gap-1.5 text-text">
+              <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5" />
+              This person has agreed to receive these alerts
+            </label>
             <Button
               size="sm"
               className="h-7 self-start px-2 text-[10px]"
-              disabled={busy === "add-recipient" || !email.trim() || (kind === "authority" && !consent)}
+              disabled={recipientBusy === "add" || !email.trim() || !consent}
               onClick={() =>
-                void onMutate("add-recipient", () =>
+                void recipientAction("add", () =>
                   api("/api/monitor/recipients", {
                     method: "POST",
-                    body: JSON.stringify({ email: email.trim(), role: kind, consent }),
+                    body: JSON.stringify({
+                      email: email.trim(),
+                      role: "authority",
+                      name: addName.trim() || undefined,
+                      organisation: addOrg.trim() || undefined,
+                      areaId: addArea || null,
+                      consent,
+                    }),
                   }),
                 ).then(() => {
                   setEmail("");
+                  setAddName("");
+                  setAddOrg("");
+                  setAddArea("");
                   setConsent(false);
                 })
               }
             >
-              Add recipient
+              Add authority recipient
             </Button>
+            <p className="text-[10px] text-muted">
+              Adding the admin address (or an email already listed for the same area scope) is
+              rejected with a specific message.
+            </p>
           </div>
         )}
       </div>

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { errorResponse, readJsonBody } from "@/lib/server/api";
 import { isMonitorError, requireMonitor } from "@/lib/monitor/api";
 import { areaCreateSchema, deriveArea } from "@/lib/monitor/validate";
+import { cleanupStaleWork } from "@/lib/monitor/run";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,6 +12,7 @@ export async function GET(request: Request): Promise<Response> {
   const access = await requireMonitor(request, "monitor.view");
   if (isMonitorError(access)) return access;
   try {
+    await cleanupStaleWork(access.store, new Date());
     return NextResponse.json({ items: await access.store.listAreas() });
   } catch (error) {
     return errorResponse(error);
