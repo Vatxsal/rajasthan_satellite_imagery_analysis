@@ -86,6 +86,10 @@ export const CAPABILITIES = [
   "system.status",
   /** View high-resolution NRSC Bhoonidhi imagery (/api/vhr/*, SSO only). */
   "vhr.view",
+  /** View the urban change monitoring dashboard (areas, events, runs). */
+  "monitor.view",
+  /** Manage watch areas, recipients, settings and run areas on demand. */
+  "monitor.manage",
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];
@@ -117,6 +121,8 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   "draw.export.shapefile": "Shapefile download",
   "system.status": "System status panel",
   "vhr.view": "High-resolution imagery",
+  "monitor.view": "Urban monitoring dashboard",
+  "monitor.manage": "Manage monitoring",
 };
 
 /** Numeric ceilings per role. `null` = unlimited (full archive window). */
@@ -191,6 +197,8 @@ export const PERMISSIONS: Readonly<Record<Role, RolePolicy>> = {
       // Bhoonidhi high-resolution tiles are metered server storage — SSO
       // only; guests see a locked card with the request button instead.
       "vhr.view": false,
+      "monitor.view": false,
+      "monitor.manage": false,
     },
     limits: {
       searchWindowDays: 90,
@@ -232,6 +240,8 @@ export const PERMISSIONS: Readonly<Record<Role, RolePolicy>> = {
       "draw.export.shapefile": true,
       "system.status": true,
       "vhr.view": true,
+      "monitor.view": true,
+      "monitor.manage": true,
     },
     limits: {
       searchWindowDays: null, // full archive

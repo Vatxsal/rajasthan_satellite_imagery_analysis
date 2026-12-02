@@ -15,12 +15,21 @@ interface HealthCheck {
   provider?: string;
 }
 
+interface MonitorHealth {
+  status: string;
+  message?: string;
+  lastCronAt?: string | null;
+  lastCronStatus?: string | null;
+  dueAreas?: number;
+  failedAreas?: number;
+}
+
 interface SystemStatusPayload {
   dataSource: string;
   buildVersion: string;
   districts: number;
   tehsils: number;
-  health: { cdse: HealthCheck; gemini: HealthCheck; email: HealthCheck };
+  health: { cdse: HealthCheck; gemini: HealthCheck; email: HealthCheck; monitoring?: MonitorHealth };
   today: { render: number; analyze: number; ai: number; email: number };
   roleUsage: Record<QuotaKind, { used: number; limit: number; remaining: number }>;
   limits: {
@@ -38,6 +47,7 @@ const STATUS_TONE: Record<string, string> = {
   ok: "bg-accent-soft text-accent",
   mock: "bg-surface-2 text-muted",
   unconfigured: "bg-surface-2 text-warning",
+  warning: "bg-surface-2 text-warning",
   disabled: "bg-surface-2 text-muted",
   error: "bg-surface-2 text-danger",
   checking: "bg-surface-2 text-muted",
@@ -178,6 +188,34 @@ export default function StatusPanel() {
             <QuotaReadout kind="compare" showWhenFull />
             <QuotaReadout kind="aiSummary" showWhenFull />
           </section>
+
+          {data.health.monitoring && (
+            <section className="flex flex-col gap-1 rounded border border-border bg-surface px-2 py-1.5">
+              <div className="flex items-center gap-1.5">
+                <StatusDot status={data.health.monitoring.status} />
+                <span className="text-xs font-medium text-text">Urban monitoring</span>
+                <span className="mono-nums ml-auto text-[10px] uppercase tracking-wide text-muted">
+                  {data.health.monitoring.status}
+                </span>
+              </div>
+              {data.health.monitoring.message && (
+                <p className="text-[11px] leading-snug text-warning">
+                  {data.health.monitoring.message}
+                </p>
+              )}
+              <p className="mono-nums text-[11px] text-muted">
+                Last cron{" "}
+                {data.health.monitoring.lastCronAt
+                  ? new Date(data.health.monitoring.lastCronAt).toLocaleString("en", {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    })
+                  : "never"}{" "}
+                · {data.health.monitoring.dueAreas ?? 0} due ·{" "}
+                {data.health.monitoring.failedAreas ?? 0} failing
+              </p>
+            </section>
+          )}
 
           <section className="flex flex-col gap-1 rounded border border-border bg-surface-2 px-2 py-1.5 text-[11px] text-muted">
             <p className="flex items-center gap-1.5">

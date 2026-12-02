@@ -201,6 +201,21 @@ const baseSchema = z.object({
   SUPABASE_URL: optionalString,
   /** Supabase service-role/secret key (server only, sensitive — never in the browser). */
   SUPABASE_SERVICE_ROLE_KEY: optionalString,
+
+  // ——— Urban change monitoring (/api/cron/monitor, /api/monitor/*) ———
+  /** Shared secret the Vercel cron sends as `Authorization: Bearer <CRON_SECRET>`.
+   *  Required in production; the route refuses every call without it. */
+  CRON_SECRET: optionalString,
+  /** Global kill switch for the monitoring cron (defaults on). */
+  MONITOR_ENABLED: boolEnvDefault(true),
+  /** Wall-clock budget per cron invocation; stops before the next area. */
+  MONITOR_TIME_BUDGET_SECONDS: z.coerce.number().int().min(10).max(290).default(240),
+  /** Areas claimed (and run) per invocation. */
+  MONITOR_MAX_AREAS_PER_INVOCATION: z.coerce.number().int().min(1).max(10).default(2),
+  /** Monitoring digest emails per UTC day (never marks events when reached). */
+  MONITOR_EMAIL_DAILY_CAP: z.coerce.number().int().min(0).max(50).default(3),
+  /** Renders monitoring may spend per UTC day, reserved on top of the user budget. */
+  MONITOR_MAX_RENDERS_PER_DAY: z.coerce.number().int().min(0).default(40),
 });
 
 /** Strict shape used when NEXT_PUBLIC_DATA_SOURCE=cdse — credentials are mandatory. */
@@ -279,6 +294,12 @@ export interface ServerEnv {
   SAVED_QUERIES_STORE: "auto" | "local" | "supabase";
   SUPABASE_URL?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
+  CRON_SECRET?: string;
+  MONITOR_ENABLED: boolean;
+  MONITOR_TIME_BUDGET_SECONDS: number;
+  MONITOR_MAX_AREAS_PER_INVOCATION: number;
+  MONITOR_EMAIL_DAILY_CAP: number;
+  MONITOR_MAX_RENDERS_PER_DAY: number;
 }
 
 /**

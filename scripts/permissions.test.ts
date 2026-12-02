@@ -85,6 +85,8 @@ test("guest defaults match the brief", () => {
     "draw.export.shapefile",
     "system.status",
     "vhr.view",
+    "monitor.view",
+    "monitor.manage",
   ] as Capability[]) {
     assert.equal(can("guest", capability), false, capability);
   }
