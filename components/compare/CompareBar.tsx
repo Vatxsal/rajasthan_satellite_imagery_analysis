@@ -1,15 +1,10 @@
 "use client";
 
-import { useEffect } from "react";
 import { ChevronDown, ChevronUp, GitCompare, Loader2, X } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 import Button from "@/components/ui/Button";
-import Segmented from "@/components/ui/Segmented";
 import { QuotaReadout } from "@/components/ui/FeatureLock";
-import DetailConfirmDialog from "./DetailConfirmDialog";
-import { COMPARE_STAGE_LABELS, useCompareStore, type CompareDetail } from "@/store/useCompareStore";
-import { selectActiveSelection, useAppStore } from "@/store/useAppStore";
-import { selectCan, useSession } from "@/store/useSession";
+import { COMPARE_STAGE_LABELS, useCompareStore } from "@/store/useCompareStore";
 
 export function formatShortDate(iso: string): string {
   const [y, m, d] = iso.split("-");
@@ -75,31 +70,13 @@ export default function CompareBar() {
   const dateB = useCompareStore((s) => s.dateB);
   const running = useCompareStore((s) => s.running);
   const stage = useCompareStore((s) => s.stage);
-  const blockProgress = useCompareStore((s) => s.blockProgress);
   const error = useCompareStore((s) => s.error);
-  const detailFailed = useCompareStore((s) => s.detailFailed);
-  const retryFailedBlocks = useCompareStore((s) => s.retryFailedBlocks);
   const result = useCompareStore((s) => s.result);
   const drawerOpen = useCompareStore((s) => s.drawerOpen);
   const stripExpanded = useCompareStore((s) => s.stripExpanded);
   const setStripExpanded = useCompareStore((s) => s.setStripExpanded);
   const run = useCompareStore((s) => s.run);
   const setDrawerOpen = useCompareStore((s) => s.setDrawerOpen);
-  const detail = useCompareStore((s) => s.detail);
-  const detailTouched = useCompareStore((s) => s.detailTouched);
-  const setDetail = useCompareStore((s) => s.setDetail);
-  const applyDetailDefault = useCompareStore((s) => s.applyDetailDefault);
-
-  const selectionLevel = useAppStore((s) => selectActiveSelection(s)?.level ?? null);
-  const canDetailed = selectCan(useSession.getState(), "compare.detailed");
-
-  // District detail defaults to Smart (screening keeps the block count sane);
-  // tehsil/ILR default to Quick. Stops once the user picks a mode themselves.
-  useEffect(() => {
-    if (detailTouched) return;
-    if (selectionLevel === "district" && detail === "quick") applyDetailDefault("smart");
-    else if (selectionLevel !== "district" && detail === "smart") applyDetailDefault("quick");
-  }, [selectionLevel, detail, detailTouched, applyDetailDefault]);
 
   if (!compareMode) return null;
 
@@ -107,109 +84,89 @@ export default function CompareBar() {
     dateA && dateB ? Math.round(Math.abs(Date.parse(dateB) - Date.parse(dateA)) / 86_400_000) : null;
   const shortGap = gapDays !== null && gapDays < 30;
   const canRun = Boolean(dateA && dateB) && !running;
+  const coarse =
+    result !== null && result.stats.metadata.metersPerPixel > 10
+      ? result.stats.metadata.metersPerPixel
+      : null;
 
   return (
-    <div className="flex w-full min-w-0 flex-wrap items-center gap-2 border-b border-border bg-surface-2 px-3 py-1.5">
-      <span className="flex shrink-0 items-center gap-1 text-[11px] text-muted" title="Pick one scene as A and another as B">
-        <GitCompare size={13} />
-        Dates
-      </span>
-      <SlotChip slot="A" date={dateA} />
-      <span aria-hidden className="text-[11px] text-muted">→</span>
-      <SlotChip slot="B" date={dateB} />
-      {gapDays !== null && (
-        <span
-          className={cn(
-            "mono-nums shrink-0 text-[11px]",
-            shortGap ? "text-warning" : "text-muted",
-          )}
-          title={
-            shortGap
-              ? "Under 30 days — seasonal noise may dominate the result."
-              : "Interval between the two acquisitions."
-          }
-        >
-          {gapDays}d
-          {shortGap && " short gap"}
+    <div className="flex w-full min-w-0 flex-col gap-1 border-b border-border bg-surface-2 px-3 py-1.5">
+      <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
+        <span className="flex shrink-0 items-center gap-1 text-[11px] text-muted" title="Pick one scene as A and another as B">
+          <GitCompare size={13} />
+          Dates
         </span>
-      )}
+        <SlotChip slot="A" date={dateA} />
+        <span aria-hidden className="text-[11px] text-muted">→</span>
+        <SlotChip slot="B" date={dateB} />
+        {gapDays !== null && (
+          <span
+            className={cn(
+              "mono-nums shrink-0 text-[11px]",
+              shortGap ? "text-warning" : "text-muted",
+            )}
+            title={
+              shortGap
+                ? "Under 30 days — seasonal noise may dominate the result."
+                : "Interval between the two acquisitions."
+            }
+          >
+            {gapDays}d
+            {shortGap && " short gap"}
+          </span>
+        )}
 
-      <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
-        {running && (
-          <span className="flex items-center gap-1.5 text-[11px] text-muted">
-            <Loader2 size={13} className="animate-spin" aria-hidden />
-            {stage === "block" && blockProgress
-              ? `Block ${blockProgress.index}/${blockProgress.total}`
-              : stage
-                ? COMPARE_STAGE_LABELS[stage]
-                : "Working…"}
-          </span>
-        )}
-        {!running && detailFailed && detailFailed.failed.length > 0 && (
-          <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-warning">
-            {detailFailed.failed.length} of {detailFailed.total} blocks failed
-            <Button
-              size="sm"
-              className="h-6 px-2 text-[11px]"
-              title="Only the failed blocks are fetched again — cached blocks are free."
-              onClick={() => void retryFailedBlocks()}
-            >
-              Retry failed blocks
-            </Button>
-          </span>
-        )}
-        {!running && error && (
-          <span className="max-w-[18rem] truncate text-[11px] text-danger" title={error.message}>
-            {error.message}
-          </span>
-        )}
-        {!running && result && !drawerOpen && (
-          <Button size="sm" className="h-6 px-2 text-[11px]" onClick={() => setDrawerOpen(true)}>
-            Show results
-          </Button>
-        )}
-        {canDetailed && (
-          <Segmented<CompareDetail>
-            options={[
-              { value: "quick", label: "Quick" },
-              { value: "smart", label: "Smart" },
-              { value: "detailed", label: "Detailed" },
-            ]}
-            value={detail}
-            onChange={setDetail}
-            ariaLabel="Detail level"
-            fill={false}
-            className="h-6 shrink-0 rounded-sm [&>button]:h-5 [&>button]:rounded-sm [&>button]:px-1.5 [&>button]:py-0.5 [&>button]:text-[11px]"
-          />
-        )}
-        <button
-          type="button"
-          aria-expanded={stripExpanded}
-          aria-label={stripExpanded ? "Hide scene cards" : "Show scene cards"}
-          title={stripExpanded ? "Hide scene cards (slim strip)" : "Show scene cards"}
-          onClick={() => setStripExpanded(!stripExpanded)}
-          className={cn(
-            "grid h-6 w-6 shrink-0 place-items-center rounded border transition-colors duration-150",
-            stripExpanded
-              ? "border-border bg-surface text-muted hover:text-text"
-              : "border-accent bg-accent-soft text-accent",
+        <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+          {running && (
+            <span className="flex items-center gap-1.5 text-[11px] text-muted">
+              <Loader2 size={13} className="animate-spin" aria-hidden />
+              {stage ? COMPARE_STAGE_LABELS[stage] : "Working…"}
+            </span>
           )}
-        >
-          {stripExpanded ? <ChevronDown size={13} /> : <ChevronUp size={13} />}
-        </button>
-        <Button
-          variant="primary"
-          size="sm"
-          className="h-6 px-2.5 text-[11px]"
-          disabled={!canRun}
-          title={dateA && dateB ? "Run change detection" : "Pick two dates first"}
-          onClick={() => void run()}
-        >
-          {running ? "Analyzing…" : "Analyze"}
-        </Button>
-        <QuotaReadout kind={detail === "quick" ? "compare" : "detailed"} className="max-w-[12rem]" />
+          {!running && error && (
+            <span className="max-w-[18rem] truncate text-[11px] text-danger" title={error.message}>
+              {error.message}
+            </span>
+          )}
+          {!running && result && !drawerOpen && (
+            <Button size="sm" className="h-6 px-2 text-[11px]" onClick={() => setDrawerOpen(true)}>
+              Show results
+            </Button>
+          )}
+          <button
+            type="button"
+            aria-expanded={stripExpanded}
+            aria-label={stripExpanded ? "Hide scene cards" : "Show scene cards"}
+            title={stripExpanded ? "Hide scene cards (slim strip)" : "Show scene cards"}
+            onClick={() => setStripExpanded(!stripExpanded)}
+            className={cn(
+              "grid h-6 w-6 shrink-0 place-items-center rounded border transition-colors duration-150",
+              stripExpanded
+                ? "border-border bg-surface text-muted hover:text-text"
+                : "border-accent bg-accent-soft text-accent",
+            )}
+          >
+            {stripExpanded ? <ChevronDown size={13} /> : <ChevronUp size={13} />}
+          </button>
+          <Button
+            variant="primary"
+            size="sm"
+            className="h-6 px-2.5 text-[11px]"
+            disabled={!canRun}
+            title={dateA && dateB ? "Run change detection" : "Pick two dates first"}
+            onClick={() => void run()}
+          >
+            {running ? "Analyzing…" : "Analyze"}
+          </Button>
+          <QuotaReadout kind="compare" className="max-w-[12rem]" />
+        </div>
       </div>
-      <DetailConfirmDialog />
+      {coarse !== null && (
+        <p className="text-[11px] text-muted">
+          Analysed at about {coarse.toFixed(0)} m per pixel. For full 10 m detail choose a tehsil or
+          draw an area up to 100 km².
+        </p>
+      )}
     </div>
   );
 }

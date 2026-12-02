@@ -145,8 +145,6 @@ export interface CompareMetadata {
   minPatchHa: number;
   /** Phase 2 despeckle mode that produced this result (default gentle). */
   speckle?: CompareSpeckle;
-  /** Phase 3: present on detailed/smart runs (absent = quick). */
-  detail?: "detailed" | "smart";
   /** Engine that produced this result (CHANGE_ENGINE). */
   engine: CompareEngine;
   /** Rule mode that produced this result (CHANGE_RULES; omitted pre-Phase 3). */
@@ -228,20 +226,6 @@ export interface AnalyzeResponse {
    * uncapped count — further pages come from GET /api/compare/events.
    */
   events: GeoJSON.Feature[];
-  /** Phase 3: present on detailed/smart results — the map switches from the
-   *  image overlay to the native-resolution XYZ tile source. */
-  detail?: AnalyzeDetail;
-}
-
-/** Phase 3 detail summary on the analyze result frame. */
-export interface AnalyzeDetail {
-  mode: "detailed" | "smart";
-  blocks: number;
-  blocksTotal: number;
-  /** `/api/compare/tiles/{z}/{x}/{y}?…` — {z}/{x}/{y} are placeholders. */
-  tiles: string;
-  /** Blocks that failed and were not merged (retryable). */
-  failedBlocks?: number[];
 }
 
 /** Structured AI summary the /api/compare/summary route returns. */

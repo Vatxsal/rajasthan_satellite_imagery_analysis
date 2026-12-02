@@ -112,7 +112,7 @@ export default function ThresholdEditor({
   onToggleAdvanced,
 }: {
   metadata: CompareMetadata;
-  /** The analysed run's histograms (quick runs; absent on detail entries). */
+  /** The analysed run's histograms (absent when the distribution was not cached). */
   histograms?: { ndvi: DeltaHistogram; mndwi: DeltaHistogram; ndbi: DeltaHistogram };
   advancedOpen: boolean;
   onToggleAdvanced: () => void;
@@ -303,7 +303,7 @@ export default function ThresholdEditor({
         </div>
       ) : (
         <p className="text-[10px] text-muted">
-          Live histograms are available for Quick runs — the analysed distribution is not cached for detailed block runs.
+          Live histograms are available right after a fresh analysis — the analysed distribution is not kept for saved results.
         </p>
       )}
 

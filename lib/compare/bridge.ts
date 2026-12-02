@@ -124,36 +124,6 @@ function imageCoords(bbox: [number, number, number, number]): CompareCoords {
   ];
 }
 
-/** Phase 3: {z}/{x}/{y} tile template + display-layer query params. The tiles
- *  route colours server-side (showUnchanged + legend hides ride the class
- *  layer URL). */
-function detailTileUrl(
-  tiles: string,
-  layer: "class" | "coverage" | "gapfill" | "magnitude",
-  options: { index?: string; showUnchanged?: boolean; hide?: number[] } = {},
-): string {
-  const sep = tiles.includes("?") ? "&" : "?";
-  const parts: string[] = [];
-  if (layer === "coverage") parts.push("layer=coverage");
-  else if (layer === "gapfill") parts.push("layer=gapfill");
-  else if (layer === "magnitude") {
-    parts.push("layer=magnitude");
-    parts.push(`index=${encodeURIComponent(options.index ?? "combined")}`);
-  }
-  if (layer === "class") {
-    if (options.showUnchanged) parts.push("showUnchanged=1");
-    if (options.hide && options.hide.length > 0) {
-      parts.push(`hide=${options.hide.join(",")}`);
-    }
-  }
-  return parts.length > 0 ? `${tiles}${sep}${parts.join("&")}` : tiles;
-}
-
-/** Tile-source zoom band (the route serves the imagery band; MapLibre
- *  overzooms beyond maxzoom instead of requesting empties). */
-const DETAIL_SOURCE_MINZOOM = 7;
-const DETAIL_SOURCE_MAXZOOM = 14;
-
 function firstLabelId(map: MapLibreMap): string | undefined {
   return (map.getStyle().layers ?? []).find((layer) => layer.type === "symbol")?.id;
 }
@@ -203,9 +173,7 @@ function removeSourceLayer(map: MapLibreMap, sourceId: string, layerIds: string[
   if (map.getSource(sourceId)) map.removeSource(sourceId);
 }
 
-/** Classified overlay source — visibility follows the active tab. Phase 3
- *  detailed/smart results use the native-resolution XYZ tile source instead
- *  of the whole-AOI image (server-coloured; recolour blob is bypassed). */
+/** Classified overlay source — visibility follows the active tab. */
 function syncOverlay(map: MapLibreMap): void {
   const state = useCompareStore.getState();
   const result = state.result;
@@ -218,53 +186,10 @@ function syncOverlay(map: MapLibreMap): void {
 
   const visible = state.tab !== "swipe" ? "visible" : "none";
 
-  if (result.detail) {
-    // Legend toggles: hidden class codes ride the tile URL (server-side).
-    const hidden: number[] = [];
-    for (const code of Object.keys(state.classVisible)) {
-      if (!state.classVisible[Number(code)]) hidden.push(Number(code));
-    }
-    const wantedUrl = detailTileUrl(result.detail.tiles, "class", {
-      showUnchanged: state.showUnchanged,
-      hide: hidden.sort((a, b) => a - b),
-    });
-    const existing = map.getSource(SRC.overlay);
-    const urlChanged = appliedOverlayUrl !== wantedUrl;
-    if (!existing || existing.type !== "raster" || urlChanged) {
-      removeSourceLayer(map, SRC.overlay, [LAYER.overlay]);
-      map.addSource(SRC.overlay, {
-        type: "raster",
-        tiles: [wantedUrl],
-        tileSize: 512,
-        minzoom: DETAIL_SOURCE_MINZOOM,
-        maxzoom: DETAIL_SOURCE_MAXZOOM,
-      });
-      appliedOverlayUrl = wantedUrl;
-      appliedOverlayBbox = null;
-      addThematicLayer(
-        map,
-        {
-          id: LAYER.overlay,
-          type: "raster",
-          source: SRC.overlay,
-          layout: { visibility: visible },
-          paint: { "raster-opacity": state.overlayOpacity, "raster-fade-duration": 0 },
-        },
-        layerAnchor(map),
-      );
-    }
-    if (map.getLayer(LAYER.overlay)) {
-      map.setLayoutProperty(LAYER.overlay, "visibility", visible);
-      map.setPaintProperty(LAYER.overlay, "raster-opacity", state.overlayOpacity);
-    }
-    return;
-  }
-
   const wantedUrl = displayOverlayUrl ?? result.overlayUrl;
   const bboxKey = result.bbox.join(",");
   const existingSource = map.getSource(SRC.overlay);
   if (existingSource && existingSource.type !== "image") {
-    // Coming back from a detailed result — the raster source must go.
     removeSourceLayer(map, SRC.overlay, [LAYER.overlay]);
   }
   const existing = map.getSource(SRC.overlay) as ImageSource | undefined;
@@ -310,9 +235,8 @@ function auxLayerUrl(overlayUrl: string, key: AuxKey, magnitudeIndex: string): s
 /**
  * One diagnostic layer: added below the classified overlay (or the boundary
  * lines when no overlay exists) so change classes always paint on top;
- * removed when toggled off; visibility restored after tab switches. Quick
- * results use whole-AOI image sources; detailed/smart results use the same
- * XYZ tile source with a layer query param (raster=true).
+ * removed when toggled off; visibility restored after tab switches. Every
+ * layer is a whole-AOI image source derived from the overlay URL.
  */
 function syncAuxLayer(
   map: MapLibreMap,
@@ -323,41 +247,10 @@ function syncAuxLayer(
   url: string | null,
   visible: boolean,
   bbox: [number, number, number, number],
-  raster: boolean,
 ): void {
   if (!enabled || !url) {
     removeSourceLayer(map, sourceId, [layerId]);
     appliedAux[key] = null;
-    return;
-  }
-  if (raster) {
-    const existing = map.getSource(sourceId);
-    if (!existing || existing.type !== "raster" || appliedAux[key] !== url) {
-      removeSourceLayer(map, sourceId, [layerId]);
-      map.addSource(sourceId, {
-        type: "raster",
-        tiles: [url],
-        tileSize: 512,
-        minzoom: DETAIL_SOURCE_MINZOOM,
-        maxzoom: DETAIL_SOURCE_MAXZOOM,
-      });
-      appliedAux[key] = url;
-      addThematicLayer(
-        map,
-        {
-          id: layerId,
-          type: "raster",
-          source: sourceId,
-          layout: { visibility: visible ? "visible" : "none" },
-          paint: { "raster-opacity": AUX_OPACITY[key], "raster-fade-duration": 0 },
-        },
-        map.getLayer(LAYER.overlay) ? LAYER.overlay : undefined,
-      );
-    }
-    if (map.getLayer(layerId)) {
-      map.setLayoutProperty(layerId, "visibility", visible ? "visible" : "none");
-      map.setPaintProperty(layerId, "raster-opacity", AUX_OPACITY[key]);
-    }
     return;
   }
   const existingSource = map.getSource(sourceId);
@@ -409,18 +302,9 @@ function syncAuxLayers(map: MapLibreMap): void {
   }
   const bbox = result.bbox;
   const visible = state.tab !== "swipe";
-  // Detailed/smart results serve every diagnostic layer from the same tile
-  // route (layer= param); quick results keep the whole-AOI image sources.
-  const raster = Boolean(result.detail);
-  const magnitudeUrl = raster
-    ? detailTileUrl(result.detail!.tiles, "magnitude", { index: state.magnitudeIndex })
-    : auxLayerUrl(result.overlayUrl, "magnitude", state.magnitudeIndex);
-  const coverageUrl = raster
-    ? detailTileUrl(result.detail!.tiles, "coverage")
-    : auxLayerUrl(result.overlayUrl, "coverage", state.magnitudeIndex);
-  const gapUrl = raster
-    ? detailTileUrl(result.detail!.tiles, "gapfill")
-    : auxLayerUrl(result.overlayUrl, "gap", state.magnitudeIndex);
+  const magnitudeUrl = auxLayerUrl(result.overlayUrl, "magnitude", state.magnitudeIndex);
+  const coverageUrl = auxLayerUrl(result.overlayUrl, "coverage", state.magnitudeIndex);
+  const gapUrl = auxLayerUrl(result.overlayUrl, "gap", state.magnitudeIndex);
   // Add order magnitude → coverage → gap keeps the newest addition directly
   // under the overlay, so all three stack below the classified map.
   syncAuxLayer(
@@ -432,7 +316,6 @@ function syncAuxLayers(map: MapLibreMap): void {
     magnitudeUrl,
     visible,
     bbox,
-    raster,
   );
   syncAuxLayer(
     map,
@@ -443,7 +326,6 @@ function syncAuxLayers(map: MapLibreMap): void {
     coverageUrl,
     visible,
     bbox,
-    raster,
   );
   syncAuxLayer(
     map,
@@ -454,7 +336,6 @@ function syncAuxLayers(map: MapLibreMap): void {
     gapUrl,
     visible,
     bbox,
-    raster,
   );
 }
 

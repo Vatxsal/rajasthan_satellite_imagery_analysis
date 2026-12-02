@@ -60,14 +60,6 @@ export default function CompareMapController() {
       }
     };
 
-    // Phase 3: detailed/smart results use server-coloured XYZ tiles — the
-    // recolour blob never applies (class toggles + showUnchanged ride the
-    // tile URL; the bridge rebuilds the source when they change).
-    if (result.detail) {
-      apply(null);
-      return;
-    }
-
     if (!needsRecolor(classVisible, { boost, force: showUnchanged })) {
       apply(null);
       return;

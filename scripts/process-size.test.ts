@@ -8,7 +8,6 @@ import {
   PROCESS_MAX_OUTPUT_PX,
 } from "../lib/cdse/geometry";
 import { nativeLongSidePx } from "../lib/analysis/grid";
-import { DETAIL_BLOCK_PX, DETAIL_OVERLAP_PX, PROCESS_SCREENING_MAX_PX, planDetail, screeningSize } from "../lib/analysis/detail";
 import { prepareCompare } from "../lib/analysis/process";
 
 /**
@@ -97,7 +96,7 @@ test("the documented Process API limit is a single named constant", () => {
   }
 });
 
-test("district AOI (Jaipur-scale): Quick / Smart / Detailed all stay within the limit", () => {
+test("district AOI (Jaipur-scale): the grid stays within the Process limit", () => {
   const native = nativeLongSidePx(JAIPUR);
   console.log(`Jaipur-like district: native long side = ${Math.round(native)} px (10 m)`);
   assert.ok(native > 15_000, "fixture must be district-scale");
@@ -105,50 +104,19 @@ test("district AOI (Jaipur-scale): Quick / Smart / Detailed all stay within the 
   console.log("Quick (COMPARE_MAX_PX default 1500):");
   assertWithinLimit("  quick grid", quickSize(JAIPUR, 1500));
 
-  // The regression: this was capped at 4096 before the fix and Copernicus
-  // answered 400 COMMON_BAD_PAYLOAD ("output->width … 4096").
-  console.log("Smart screening:");
-  const smart = screeningSize(JAIPUR);
-  assertWithinLimit("  screening raster", smart);
-  assert.equal(smart.width, PROCESS_SCREENING_MAX_PX, "a district clamps the screening to the 2000-px cap");
-  // Coarsening is the fix: the effective screening resolution is reported
-  // to the UI (estimate card) instead of failing.
-  const effectiveM = (native * 10) / smart.width;
-  console.log(`  effective screening resolution ≈ ${Math.round(effectiveM)} m`);
-  assert.ok(effectiveM > 40, "a district screens coarser than the 40 m target");
-
-  console.log("Detailed blocks:");
-  const plan = planDetail(JAIPUR);
-  console.log(`  ${plan.blocks.length} blocks of ≤ ${DETAIL_BLOCK_PX + 2 * DETAIL_OVERLAP_PX} px`);
-  for (const block of plan.blocks) {
-    assert.ok(block.width <= DETAIL_BLOCK_PX + 2 * DETAIL_OVERLAP_PX);
-    assert.ok(block.height <= DETAIL_BLOCK_PX + 2 * DETAIL_OVERLAP_PX);
-  }
-  assert.ok(plan.blocks.length > 100, "district lattice is many blocks");
-  // Block rasters feed the Process API one at a time — all within the limit.
-  for (const block of plan.blocks.slice(0, 12)) {
-    assert.doesNotThrow(() => assertProcessOutputSize(block.width, block.height));
-  }
+  // The historical regression: a grid capped at 4096 px made Copernicus
+  // answer 400 COMMON_BAD_PAYLOAD ("output->width ... 2500").
+  console.log("Clamped (COMPARE_MAX_PX=4096):");
+  assertWithinLimit("  clamped grid", quickSize(JAIPUR, 4096));
 });
 
-test("small tehsil AOI: Quick / Smart / Detailed all stay within the limit", () => {
+test("small tehsil AOI: the grid stays within the Process limit", () => {
   const native = nativeLongSidePx(TEHSIL);
   console.log(`Small tehsil: native long side = ${Math.round(native)} px (10 m)`);
   assert.ok(native > 1500 && native < 2500, "fixture must be tehsil-scale");
 
   console.log("Quick (COMPARE_MAX_PX default 1500):");
   assertWithinLimit("  quick grid", quickSize(TEHSIL, 1500));
-
-  console.log("Smart screening:");
-  assertWithinLimit("  screening raster", screeningSize(TEHSIL));
-
-  console.log("Detailed blocks:");
-  const plan = planDetail(TEHSIL);
-  console.log(`  ${plan.blocks.length} blocks`);
-  assert.ok(plan.blocks.length < 20, "tehsil lattice is a handful of blocks");
-  for (const block of plan.blocks) {
-    assert.doesNotThrow(() => assertProcessOutputSize(block.width, block.height));
-  }
 });
 
 test("prepareCompare clamps an oversized COMPARE_MAX_PX env override", () => {

@@ -6,7 +6,6 @@ import type {
   ThresholdOverrides,
 } from "@/lib/analysis/config";
 import type {
-  AnalyzeDetail,
   CompareStats,
   ConfidenceTier,
   SummaryData,
@@ -17,12 +16,6 @@ import { filterEvents } from "@/lib/compare/eventList";
 import { analysisParamsFromMetadata, analysisParamsQuery } from "@/lib/compare/params";
 import { normalizeComparePair } from "@/lib/compare/swipe";
 import { streamAnalyze, type AnalyzeRequestBody } from "@/lib/compare/run";
-import {
-  detailErrorMessage,
-  fetchDetailEstimate,
-  runDetailComparison,
-  type DetailEstimateResponse,
-} from "@/lib/compare/detailClient";
 import type { CompositeId } from "@/lib/data";
 import { IN_FLIGHT, beginInFlight } from "@/lib/inFlight";
 import { registerHomeResetHook } from "@/lib/homeReset";
@@ -35,9 +28,7 @@ export type CompareStage =
   | "fetch-a"
   | "fetch-b"
   | "rescue"
-  | "analyze"
-  | "screen"
-  | "block";
+  | "analyze";
 export type CompareSlot = "dateA" | "dateB";
 export type CompareSummaryStatus = "idle" | "loading" | "done" | "error";
 /** Which server step a loading summary is in (artifact recompute vs Gemini). */
@@ -50,10 +41,6 @@ export type CompareInputMode = "single" | "composite";
 export type CompareSwipeMode = "dates" | "basemap";
 /** Phase 1 magnitude layer plane (overlay route `index=`). */
 export type CompareMagnitudeIndex = "ndvi" | "mndwi" | "ndbi" | "combined";
-/** Phase 3 detail mode: quick (default) | detailed (all native blocks) | smart
- *  (screening pass, then only the hot blocks). */
-export type CompareDetail = "quick" | "detailed" | "smart";
-
 /** One page of change events — client cursor growth step AND server page size. */
 const EVENTS_PAGE_SIZE = 100;
 
@@ -63,8 +50,6 @@ export const COMPARE_STAGE_LABELS: Record<CompareStage, string> = {
   "fetch-b": "Fetching date B",
   rescue: "Checking coverage",
   analyze: "Analyzing",
-  screen: "Screening for hot blocks",
-  block: "Classifying blocks",
 };
 
 /** Result of a completed analysis plus the grid bbox it was rendered for. */
@@ -81,8 +66,6 @@ export interface CompareResult {
   events: GeoJSON.Feature[];
   /** Analysis-grid bbox (geometry bbox, same as the server) for the image source. */
   bbox: [number, number, number, number];
-  /** Phase 3: present on detailed/smart runs — the map uses the tile source. */
-  detail?: AnalyzeDetail;
 }
 
 /** Side panel width bounds (desktop compare results panel). */
@@ -96,8 +79,6 @@ interface CompareState {
   dateB: string | null;
   running: boolean;
   stage: CompareStage | null;
-  /** Phase 3: block-loop position while stage === "block". */
-  blockProgress: { index: number; total: number } | null;
   error: { code: string; message: string } | null;
   result: CompareResult | null;
   tab: CompareTab;
@@ -146,16 +127,6 @@ interface CompareState {
   /** Phase-thresholds: the sensitivity position the sliders started from —
    *  recorded into the result metadata for transparency. */
   thresholdsPreset: Sensitivity;
-  /** Phase 3 detail mode for the next run. */
-  detail: CompareDetail;
-  /** Phase 3: user explicitly picked a detail mode (auto-defaults stop). */
-  detailTouched: boolean;
-  /** Phase 3 estimate card: loading / data / dialog visibility. */
-  detailEstimating: boolean;
-  detailEstimate: DetailEstimateResponse | null;
-  detailConfirmOpen: boolean;
-  /** Detail run part-way: blocks that failed client-side (retryable). */
-  detailFailed: { failed: number[]; total: number } | null;
   /** Phase 1 diagnostic map layers (each served by /api/compare/overlay). */
   coverageLayer: boolean;
   gapLayer: boolean;
@@ -193,21 +164,7 @@ interface CompareState {
   toggleSlot: (date: string, slot: CompareSlot) => void;
   clearPair: () => void;
   run: () => Promise<void>;
-  /** Streaming path for QUICK runs (detail runs go through startDetailRun). */
-  startRun: (confirm: boolean) => Promise<void>;
-  /** Client-orchestrated Smart/Detailed run (blocks + streaming merge). */
-  startDetailRun: (retry: boolean) => Promise<void>;
-  /** Re-fetch only the failed blocks, then merge again (cached = free). */
-  retryFailedBlocks: () => Promise<void>;
-  /** Phase 3: (re)fetches the estimate card for the pending detail run. */
-  refreshDetailEstimate: () => Promise<void>;
-  /** Phase 3: user accepted the estimate — starts the confirmed run. */
-  confirmDetailRun: () => void;
-  /** Phase 3: dialog dismissed — no run starts. */
-  cancelDetailRun: () => void;
-  setDetail: (value: CompareDetail) => void;
-  /** Phase 3 auto-default (district → smart) — does not mark the picker touched. */
-  applyDetailDefault: (value: CompareDetail) => void;
+  startRun: () => Promise<void>;
   setTab: (tab: CompareTab) => void;
   setDrawerOpen: (value: boolean) => void;
   setOverlayOpacity: (value: number) => void;
@@ -255,18 +212,11 @@ interface CompareState {
 
 /** Active run — kept out of the store state (AbortController is not reactive). */
 let activeController: AbortController | null = null;
-/** In-flight detail estimate (the smart screening render) — cancelled with the card. */
-let estimateController: AbortController | null = null;
-/** Last client-orchestrated detail run: the body + its succeeded blocks, so
- *  "Retry failed blocks" only fetches the failures. */
-let lastDetailRun: { body: AnalyzeRequestBody; succeeded: number[] } | null = null;
-
-/** Shared result commit patch (quick stream and detail orchestration). */
+/** Result commit patch shared by the streamed run and deep links. */
 function resultPatch(result: CompareResult): Partial<CompareState> {
   return {
     running: false,
     stage: null,
-    blockProgress: null,
     error: null,
     result,
     drawerOpen: true,
@@ -303,8 +253,6 @@ function resetRunState() {
   runSeq += 1;
   activeController?.abort();
   activeController = null;
-  estimateController?.abort();
-  estimateController = null;
   return runSeq;
 }
 
@@ -352,7 +300,6 @@ export const useCompareStore = create<CompareState>((set, get) => ({
   dateB: null,
   running: false,
   stage: null,
-  blockProgress: null,
   error: null,
   result: null,
   tab: "change-map",
@@ -379,12 +326,6 @@ export const useCompareStore = create<CompareState>((set, get) => ({
   speckle: "gentle" as CompareSpeckle,
   thresholds: null as ThresholdOverrides | null,
   thresholdsPreset: initialPrefs.change.sensitivity as Sensitivity,
-  detail: "quick" as CompareDetail,
-  detailTouched: false,
-  detailEstimating: false,
-  detailEstimate: null,
-  detailConfirmOpen: false,
-  detailFailed: null,
   coverageLayer: false,
   gapLayer: false,
   magnitudeLayer: false,
@@ -416,11 +357,6 @@ export const useCompareStore = create<CompareState>((set, get) => ({
         dateB: null,
         running: false,
         stage: null,
-        blockProgress: null,
-        detailConfirmOpen: false,
-        detailEstimating: false,
-        detailEstimate: null,
-        detailFailed: null,
         error: null,
         ...RESULT_BOUND_RESET,
         stripExpanded: false,
@@ -460,11 +396,6 @@ export const useCompareStore = create<CompareState>((set, get) => ({
       dateA: null,
       dateB: null,
       error: null,
-      blockProgress: null,
-      detailConfirmOpen: false,
-      detailEstimating: false,
-      detailEstimate: null,
-      detailFailed: null,
       ...RESULT_BOUND_RESET,
       ...summaryIdle(),
     });
@@ -483,21 +414,10 @@ export const useCompareStore = create<CompareState>((set, get) => ({
       toast("error", "Pick a tehsil or ILR — district-level compare needs an SSO ID.");
       return;
     }
-    // Phase 3: detail runs open the cost card first (the smart screening
-    // estimate loads in the background); Confirm re-enters via confirmDetailRun.
-    if (state.detail !== "quick") {
-      if (!selectCan(useSession.getState(), "compare.detailed")) {
-        toast("error", "Detailed comparisons need an SSO ID.");
-        return;
-      }
-      set({ detailConfirmOpen: true, detailEstimate: null, detailEstimating: true });
-      void get().refreshDetailEstimate();
-      return;
-    }
-    await get().startRun(false);
+    await get().startRun();
   },
 
-  startRun: async (confirm) => {
+  startRun: async () => {
     const state = get();
     const selection = selectActiveSelection(useAppStore.getState());
     if (!selection) {
@@ -508,20 +428,6 @@ export const useCompareStore = create<CompareState>((set, get) => ({
     if (!state.dateA || !state.dateB) return;
     const pair = normalizeComparePair(state.dateA, state.dateB);
     if (!pair.dateA || !pair.dateB) return;
-
-    const detail = state.detail;
-    const isDetail = detail !== "quick";
-    if (isDetail && !selectCan(useSession.getState(), "compare.detailed")) {
-      toast("error", "Detailed comparisons need an SSO ID.");
-      return;
-    }
-    // Detail runs are CLIENT-orchestrated (short server requests per block) —
-    // never the long single analyze stream.
-    if (isDetail) {
-      void confirm;
-      await get().startDetailRun(false);
-      return;
-    }
 
     activeController?.abort();
     const controller = new AbortController();
@@ -539,8 +445,6 @@ export const useCompareStore = create<CompareState>((set, get) => ({
       dateB: pair.dateB,
       running: true,
       stage: "fetch-a",
-      blockProgress: null,
-      detailFailed: null,
       error: null,
       ...summaryIdle(),
     });
@@ -561,10 +465,9 @@ export const useCompareStore = create<CompareState>((set, get) => ({
         },
         {
           signal: controller.signal,
-          onStage: (stage, block) => {
+          onStage: (stage) => {
             if (seq !== runSeq) return;
-            if (stage === "block") set({ stage, blockProgress: block ?? null });
-            else set({ stage, blockProgress: null });
+            set({ stage });
           },
         },
       );
@@ -579,7 +482,7 @@ export const useCompareStore = create<CompareState>((set, get) => ({
     } catch (error) {
       if (controller.signal.aborted || seq !== runSeq) {
         // Cancelled (area/scenes changed or mode toggled) — stay quiet.
-        if (seq === runSeq) set({ running: false, stage: null, blockProgress: null });
+        if (seq === runSeq) set({ running: false, stage: null });
         return;
       }
       activeController = null;
@@ -589,232 +492,10 @@ export const useCompareStore = create<CompareState>((set, get) => ({
         typeof err.message === "string" && err.message
           ? err.message
           : "Change detection failed. Try again shortly.";
-      set({ running: false, stage: null, blockProgress: null, error: { code, message } });
+      set({ running: false, stage: null, error: { code, message } });
       toast("error", message);
     }
   },
-
-  /**
-   * Phase-detail: client-orchestrated Smart/Detailed run — pure estimate →
-   * begin (quota + screening) → blocks with concurrency 3 + retries →
-   * streaming merge. Failed blocks leave a partial result and a retry path.
-   */
-  startDetailRun: async (retry) => {
-    const state = get();
-    const selection = selectActiveSelection(useAppStore.getState());
-    if (!selection) {
-      toast("error", "Select a district, tehsil or ILR first.");
-      return;
-    }
-    if (!state.dateA || !state.dateB) return;
-    if (state.detail === "quick") return;
-    if (!selectCan(useSession.getState(), "compare.detailed")) {
-      toast("error", "Detailed comparisons need an SSO ID.");
-      return;
-    }
-    const detail = state.detail;
-    const pair = normalizeComparePair(state.dateA, state.dateB);
-    if (!pair.dateA || !pair.dateB) return;
-    const bbox = bboxFromGeometry(selection.geometry);
-    if (!bbox) {
-      toast("error", "Could not read the selected area geometry.");
-      return;
-    }
-    const body: AnalyzeRequestBody = {
-      areaId: selection.id,
-      level: selection.level,
-      dateA: pair.dateA,
-      dateB: pair.dateB,
-      sensitivity: state.sensitivity,
-      minPatchHa: state.minPatchHa,
-      speckle: state.speckle,
-      inputMode: state.inputMode,
-      detail,
-      ...(state.thresholds ? { thresholds: state.thresholds } : {}),
-    };
-    const reuse =
-      retry && lastDetailRun && state.detailFailed
-        ? { indexes: lastDetailRun.succeeded, failed: state.detailFailed.failed }
-        : undefined;
-    // A retry only makes sense for the SAME analysis — a changed area, pair
-    // or tuning falls back to a fresh run (stale block keys must not merge).
-    const sameRun =
-      reuse !== undefined &&
-      lastDetailRun !== null &&
-      lastDetailRun.body.areaId === body.areaId &&
-      lastDetailRun.body.level === body.level &&
-      lastDetailRun.body.dateA === body.dateA &&
-      lastDetailRun.body.dateB === body.dateB &&
-      lastDetailRun.body.sensitivity === body.sensitivity &&
-      lastDetailRun.body.minPatchHa === body.minPatchHa &&
-      lastDetailRun.body.speckle === body.speckle &&
-      lastDetailRun.body.detail === body.detail &&
-      JSON.stringify(lastDetailRun.body.thresholds ?? null) ===
-        JSON.stringify(body.thresholds ?? null);
-    if (reuse && !sameRun) {
-      void get().startDetailRun(false);
-      return;
-    }
-
-    activeController?.abort();
-    const controller = new AbortController();
-    activeController = controller;
-    const seq = ++runSeq;
-    set({
-      dateA: pair.dateA,
-      dateB: pair.dateB,
-      running: true,
-      stage: detail === "smart" && !reuse ? "screen" : "block",
-      blockProgress: reuse ? { index: 0, total: state.detailFailed?.failed.length ?? 0 } : null,
-      detailFailed: reuse ? state.detailFailed : null,
-      error: null,
-      ...summaryIdle(),
-    });
-    try {
-      const outcome = await runDetailComparison(body, {
-        signal: controller.signal,
-        reuse,
-        onProgress: (progress) => {
-          if (seq !== runSeq) return;
-          if (progress.stage === "block") {
-            set({
-              stage: "block",
-              blockProgress:
-                progress.done !== undefined && progress.total !== undefined
-                  ? { index: progress.done, total: progress.total }
-                  : null,
-            });
-          } else if (progress.stage === "screen") {
-            set({ stage: "screen", blockProgress: null });
-          } else {
-            set({ stage: "analyze", blockProgress: null });
-          }
-        },
-      });
-      if (seq !== runSeq) return;
-      activeController = null;
-      lastDetailRun = { body, succeeded: outcome.succeeded };
-      eventsSeq += 1;
-      set({
-        ...resultPatch({
-          key: outcome.result.key,
-          overlayUrl: outcome.result.overlayUrl,
-          aiEnabled: outcome.result.aiEnabled,
-          stats: outcome.result.stats,
-          events: outcome.result.events,
-          bbox,
-          detail: {
-            mode: outcome.result.detail.mode,
-            blocks: outcome.result.detail.blocks,
-            blocksTotal: outcome.result.detail.blocksTotal,
-            tiles: outcome.result.detail.tiles,
-            ...(outcome.failed.length > 0 ? { failedBlocks: outcome.failed } : {}),
-          },
-        }),
-        detailFailed:
-          outcome.failed.length > 0
-            ? { failed: outcome.failed, total: outcome.failed.length + outcome.succeeded.length }
-            : null,
-      });
-      if (get().confidenceFilter) void get().probeEventsTotal();
-      if (outcome.failed.length > 0) {
-        const merged = outcome.succeeded.length;
-        toast(
-          "error",
-          detailErrorMessage(
-            "BLOCK_FAILED",
-            `${outcome.failed.length} of ${merged + outcome.failed.length} blocks failed — the other ${merged} merged.`,
-          ),
-        );
-      }
-      useAppStore.getState().setSidebarCollapsed(true);
-    } catch (error) {
-      if (controller.signal.aborted || seq !== runSeq) {
-        if (seq === runSeq) set({ running: false, stage: null, blockProgress: null });
-        return;
-      }
-      activeController = null;
-      const err = error as { code?: string; message?: string };
-      const code = typeof err.code === "string" ? err.code : "ANALYZE_FAILED";
-      const message =
-        typeof err.message === "string" && err.message
-          ? err.message
-          : detailErrorMessage(code, "The detail run failed.");
-      set({ running: false, stage: null, blockProgress: null, error: { code, message } });
-      toast("error", message);
-    }
-  },
-
-  retryFailedBlocks: async () => {
-    if (get().running) return;
-    if (!lastDetailRun || !get().detailFailed) return;
-    await get().startDetailRun(true);
-  },
-
-  refreshDetailEstimate: async () => {
-    const state = get();
-    const selection = selectActiveSelection(useAppStore.getState());
-    if (!selection || !state.dateA || !state.dateB || state.detail === "quick") return;
-    const detail = state.detail;
-    const pair = normalizeComparePair(state.dateA, state.dateB);
-    if (!pair.dateA || !pair.dateB) return;
-    // Cancelling the card aborts the estimate fetch (cheap, but still).
-    estimateController?.abort();
-    const controller = new AbortController();
-    estimateController = controller;
-    try {
-      const estimate = await fetchDetailEstimate(
-        {
-          areaId: selection.id,
-          level: selection.level,
-          dateA: pair.dateA,
-          dateB: pair.dateB,
-          sensitivity: state.sensitivity,
-          minPatchHa: state.minPatchHa,
-          speckle: state.speckle,
-          inputMode: state.inputMode,
-          ...(state.thresholds ? { thresholds: state.thresholds } : {}),
-          detail,
-        },
-        { signal: controller.signal },
-      );
-      // Ignore stale cards (the picker changed while the estimate ran).
-      if (get().detail !== detail) return;
-      set({ detailEstimate: estimate, detailEstimating: false });
-    } catch (error) {
-      if (controller.signal.aborted) return; // the card was cancelled — quiet
-      if (get().detail !== detail) return;
-      const err = error as { code?: string; message?: string };
-      set({ detailEstimating: false, detailConfirmOpen: false, detailEstimate: null });
-      toast(
-        "error",
-        detailErrorMessage(
-          err.code ?? "ESTIMATE_FAILED",
-          typeof err.message === "string" && err.message
-            ? err.message
-            : "Could not compute the cost estimate.",
-        ),
-      );
-    } finally {
-      if (estimateController === controller) estimateController = null;
-    }
-  },
-
-  confirmDetailRun: () => {
-    estimateController?.abort();
-    estimateController = null;
-    set({ detailConfirmOpen: false, detailEstimating: false, detailEstimate: null });
-    void get().startDetailRun(false);
-  },
-
-  cancelDetailRun: () => {
-    estimateController?.abort();
-    estimateController = null;
-    set({ detailConfirmOpen: false, detailEstimating: false, detailEstimate: null });
-  },
-
-  setDetail: (value) => set({ detail: value, detailTouched: true }),
-  applyDetailDefault: (value) => set({ detail: value }),
 
   setTab: (tab) => set({ tab }),
   setDrawerOpen: (value) => set({ drawerOpen: value }),

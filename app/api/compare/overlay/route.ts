@@ -52,7 +52,6 @@ const querySchema = z.object({
   sensitivity: z.enum(["low", "medium", "high", "veryhigh", "auto"]).optional(),
   minPatchHa: z.coerce.number().optional(),
   speckle: z.enum(["gentle", "legacy"]).optional(),
-  detail: z.enum(["quick", "detailed", "smart"]).optional(),
   // Phase-thresholds: JSON-encoded override map (paramsToQuery form) —
   // decoded here so the canonical schema validates + clamps the values.
   thresholds: z

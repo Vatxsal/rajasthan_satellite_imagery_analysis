@@ -22,9 +22,6 @@ export interface AnalysisParams {
   compositeWindowDays: number;
   /** Phase 2 despeckle mode (omitted by pre-Phase-2 callers → server default). */
   speckle?: CompareSpeckle;
-  /** Phase 3 detail mode (omitted for quick runs — keeps quick keys/query
-   *  byte-identical to pre-Phase-3 callers). */
-  detail?: "quick" | "detailed" | "smart";
   /** Phase-thresholds: Custom-run overrides (omitted for preset runs). */
   thresholds?: ThresholdOverrides;
 }
@@ -40,7 +37,6 @@ export function analysisParamsFromMetadata(metadata: CompareMetadata): AnalysisP
     inputMode: metadata.inputMode,
     compositeWindowDays: metadata.compositeWindowDays,
     ...(metadata.speckle ? { speckle: metadata.speckle } : {}),
-    ...(metadata.detail ? { detail: metadata.detail } : {}),
     ...(metadata.thresholdOverrides && Object.keys(metadata.thresholdOverrides).length > 0
       ? { thresholds: metadata.thresholdOverrides }
       : {}),
@@ -63,7 +59,6 @@ export function paramsToQuery(params: AnalysisParams): URLSearchParams {
   query.set("inputMode", params.inputMode);
   query.set("compositeWindowDays", String(params.compositeWindowDays));
   if (params.speckle) query.set("speckle", params.speckle);
-  if (params.detail && params.detail !== "quick") query.set("detail", params.detail);
   if (params.thresholds && Object.keys(params.thresholds).length > 0) {
     // One JSON-encoded param keeps the URL readable and the key stable; the
     // GET routes decode it before the canonical schema validates + clamps.

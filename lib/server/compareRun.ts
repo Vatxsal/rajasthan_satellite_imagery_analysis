@@ -98,11 +98,6 @@ export const compareParamsSchema = z
       .min(0)
       .max(COMPOSITE_WINDOW_DAYS_MAX)
       .default(COMPOSITE_WINDOW_DAYS_DEFAULT),
-    /** Phase 3: quick (default) = one whole-AOI grid; detailed = native 1024²
-     *  blocks + XYZ tiles; smart = screening pass then hot blocks only. */
-    detail: z.enum(["quick", "detailed", "smart"]).default("quick"),
-    /** Phase 3: client-side PU estimate acknowledgement (detail runs only). */
-    confirm: z.boolean().optional(),
     /** Phase-thresholds: SSO per-run overrides (clamped to THRESHOLD_BOUNDS). */
     thresholds: thresholdsSchema.optional(),
   })
@@ -138,10 +133,6 @@ export interface ResolvedCompareParams {
   /** SHARPEN_SWIR — regression SWIR sharpening on the v2 composite. */
   sharpen: boolean;
   maxPx: number;
-  /** Phase 3 detail mode (quick = default, no block work). */
-  detail: "quick" | "detailed" | "smart";
-  /** Phase 3: client acknowledged the PU estimate (required for detail). */
-  confirm: boolean;
   /** Phase-thresholds: clamped overrides; any present marks the run Custom. */
   thresholds: ThresholdOverrides | null;
   /** Phase-thresholds: the derived-raster cache key — everything EXCEPT the
@@ -251,7 +242,6 @@ export function resolveCompareParams(
     s1WindowDays: evidencePlan?.s1WindowDays ?? 0,
     worldCover: rules !== "legacy" && env.WORLDCOVER_ENABLED ? 1 : 0,
     sharpen: env.SHARPEN_SWIR ? 1 : 0,
-    detail: body.detail,
     ...(thresholds ? { thresholds: thresholds as Record<string, number> } : {}),
   });
   // The derived-raster cache key: identical inputs minus the threshold
@@ -271,7 +261,6 @@ export function resolveCompareParams(
     s1WindowDays: evidencePlan?.s1WindowDays ?? 0,
     worldCover: rules !== "legacy" && env.WORLDCOVER_ENABLED ? 1 : 0,
     sharpen: env.SHARPEN_SWIR ? 1 : 0,
-    detail: body.detail,
   });
 
   return {
@@ -289,8 +278,6 @@ export function resolveCompareParams(
     compositeWindowDays,
     sharpen: env.SHARPEN_SWIR,
     maxPx: env.COMPARE_MAX_PX,
-    detail: body.detail,
-    confirm: body.confirm === true,
     thresholds,
     rasterKey,
   };
@@ -311,7 +298,6 @@ export function compareParamsQueryString(resolved: ResolvedCompareParams): strin
     inputMode: resolved.inputMode,
     compositeWindowDays: resolved.compositeWindowDays,
     speckle: resolved.speckle,
-    detail: resolved.detail,
     ...(resolved.thresholds ? { thresholds: resolved.thresholds } : {}),
   }).toString();
 }
@@ -479,13 +465,6 @@ export async function entryForKey(
   if (hasParams) {
     const resolved = resolveCompareParams(rawParams, options);
     assertKeyMatches(requestedKey, resolved.key);
-    // Phase 3: detailed/smart keys resolve through the block orchestrator —
-    // lazy import keeps the module graph acyclic (detailRun imports this file).
-    if (resolved.detail !== "quick") {
-      const { ensureDetail } = await import("./detailRun");
-      const { entry } = await ensureDetail(resolved);
-      return entry;
-    }
     const { entry } = await ensureCompare(resolved);
     return entry;
   }

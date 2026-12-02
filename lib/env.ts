@@ -54,8 +54,6 @@ const baseSchema = z.object({
   DAILY_RENDER_BUDGET: z.coerce.number().int().min(0).default(3000),
   /** Long-side cap (px) of the change-detection analysis grid. */
   COMPARE_MAX_PX: z.coerce.number().int().min(256).max(4096).default(1500),
-  /** Phase 3: max native 1024² blocks in one detailed comparison run. */
-  COMPARE_MAX_BLOCKS: z.coerce.number().int().min(1).max(5_000).default(500),
   /**
    * PU cap per analysis (2 Process renders, CDSE formula — audit §5).
    * Estimates run through prepareCompare before any fetch; 0 disables.
@@ -78,10 +76,6 @@ const baseSchema = z.object({
   SHARPEN_SWIR: boolEnv().default(false),
   /** Per-IP budget for /api/compare/analyze (each run costs 2 Process renders). */
   COMPARE_RATE_LIMIT_PER_MIN: z.coerce.number().positive().default(6),
-  /** Phase-thresholds/detail: per-IP budget for ONE detail block request —
-   *  a legitimate Detailed run fires dozens in parallel; the general 6/min
-   *  compare bucket must never throttle it. */
-  COMPARE_BLOCK_RATE_LIMIT_PER_MIN: z.coerce.number().positive().default(180),
   /** Per-IP budget for /api/compare/summary (Gemini). */
   AI_SUMMARY_RATE_LIMIT_PER_MIN: z.coerce.number().positive().default(5),
   /** Optional Gemini key for the AI summary card; empty disables it (AI_DISABLED). */
@@ -234,8 +228,6 @@ export interface ServerEnv {
   TILE_CACHE_DIR?: string;
   DAILY_RENDER_BUDGET: number;
   COMPARE_MAX_PX: number;
-  /** Phase 3: max native 1024² blocks in one detailed comparison run. */
-  COMPARE_MAX_BLOCKS: number;
   PER_ANALYSIS_PU_LIMIT: number;
   CHANGE_ENGINE: "v1" | "v2";
   CHANGE_RULES: "legacy" | "fused" | "ml";
@@ -244,8 +236,6 @@ export interface ServerEnv {
   WORLDCOVER_ENABLED: boolean;
   SHARPEN_SWIR: boolean;
   COMPARE_RATE_LIMIT_PER_MIN: number;
-  /** Per-IP budget for one detail block request (COMPARE_BLOCK_RATE_LIMIT_PER_MIN). */
-  COMPARE_BLOCK_RATE_LIMIT_PER_MIN: number;
   AI_SUMMARY_RATE_LIMIT_PER_MIN: number;
   GEMINI_API_KEY?: string;
   GEMINI_MODEL: string;

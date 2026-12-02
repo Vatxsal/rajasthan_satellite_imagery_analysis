@@ -41,9 +41,7 @@ export function bboxAreaKm2(bbox: BBox): number {
  * long side capped at maxSize (1024 by default).
  *
  * NOTE: callers feeding a Sentinel Hub Process API request must cap maxSize
- * at PROCESS_MAX_OUTPUT_PX (see assertProcessOutputSize) — but NOT every
- * caller is a Process request (the detail-block lattice grid legitimately
- * runs to tens of thousands of pixels, rendered per-block).
+ * at PROCESS_MAX_OUTPUT_PX (see assertProcessOutputSize).
  */
 export function computeOutputSize(bbox: BBox, maxSize = 1024): { width: number; height: number } {
   const [west, south, east, north] = bbox;
@@ -79,7 +77,7 @@ export const PROCESS_MAX_OUTPUT_PX = 2500;
  * taller than PROCESS_MAX_OUTPUT_PX so the request is never sent (no
  * processing units burned, no raw upstream JSON in the UI). Sizes fed from
  * computeOutputSize(maxSize ≤ PROCESS_MAX_OUTPUT_PX) always pass; explicit
- * grids (detail blocks, probe windows) are cheap to check.
+ * grids (probe windows) are cheap to check.
  */
 export function assertProcessOutputSize(width: number, height: number): void {
   if (
