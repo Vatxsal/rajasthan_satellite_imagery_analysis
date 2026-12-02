@@ -9,6 +9,8 @@ import { districtsFc, tehsilsFc } from "@/lib/data/boundaries";
 import { assertEmailReady, emailDeliveryEnabled } from "@/lib/email";
 import { dataSource, getServerEnv } from "@/lib/env";
 import { errorResponse, rateLimitGuard } from "@/lib/server/api";
+import { createMonitorStore } from "@/lib/monitor/store";
+import { supabaseConfigured, supabaseConnection } from "@/lib/server/supabase";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -78,6 +80,35 @@ function emailHealth(): { status: string; message?: string; provider?: string } 
   }
 }
 
+async function monitoringHealth(env: ReturnType<typeof getServerEnv>): Promise<Record<string, unknown>> {
+  if (!supabaseConfigured(env)) {
+    return { status: "unconfigured", message: "Supabase is not configured." };
+  }
+  if (!env.MONITOR_ENABLED) {
+    return { status: "disabled", message: "MONITOR_ENABLED is false." };
+  }
+  try {
+    const store = createMonitorStore(supabaseConnection(env));
+    const [settings, areas] = await Promise.all([store.getSettings(), store.listAreas()]);
+    const dueAreas = areas.filter(
+      (area) => area.enabled && Date.parse(area.next_run_at) <= Date.now(),
+    ).length;
+    const failedAreas = areas.filter((area) => area.consecutive_failures > 0).length;
+    const lastCronMs = settings.last_cron_at ? Date.parse(settings.last_cron_at) : null;
+    const stale = lastCronMs === null || Date.now() - lastCronMs > 3 * 86_400_000;
+    return {
+      status: stale ? "warning" : "ok",
+      lastCronAt: settings.last_cron_at,
+      lastCronStatus: settings.last_cron_status,
+      dueAreas,
+      failedAreas,
+      ...(stale ? { message: "No monitoring cron call in over 3 days." } : {}),
+    };
+  } catch {
+    return { status: "error", message: "Monitoring tables are unavailable." };
+  }
+}
+
 function callerUsage(role: Role, ip: string): Record<QuotaKind, { used: number; limit: number; remaining: number }> {
   const limits = limitsFor(role);
   const subject = { sub: `status:${role}`, ip };
@@ -107,7 +138,11 @@ export async function GET(request: Request): Promise<Response> {
 
   try {
     const env = getServerEnv();
-    const [cdse, today] = await Promise.all([cdseTokenHealth(), Promise.resolve(readGlobalCounters())]);
+    const [cdse, today, monitoring] = await Promise.all([
+      cdseTokenHealth(),
+      Promise.resolve(readGlobalCounters()),
+      monitoringHealth(env),
+    ]);
 
     return NextResponse.json(
       {
@@ -119,6 +154,7 @@ export async function GET(request: Request): Promise<Response> {
           cdse,
           gemini: geminiHealth(),
           email: emailHealth(),
+          monitoring,
         },
         today,
         roleUsage: callerUsage(auth.role, auth.ip),

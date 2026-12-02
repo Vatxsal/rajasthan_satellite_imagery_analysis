@@ -43,6 +43,8 @@ function isStaticAsset(pathname: string): boolean {
 }
 
 function isPublicApi(pathname: string): boolean {
+  // Cron routes carry their own Bearer secret (CRON_SECRET), never a session.
+  if (pathname.startsWith("/api/cron/")) return true;
   if (pathname.startsWith("/api/auth/")) return true;
   if (pathname === "/api/access-request") return true;
   if (pathname.startsWith("/api/health/")) return true;
@@ -99,7 +101,11 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
   if (state === "misconfigured") {
     // Fail closed: never serve the dashboard. Health probes and static files
     // stay available so monitoring and error pages keep working.
-    if (pathname.startsWith("/api/health/") || isStaticAsset(pathname)) {
+    if (
+      pathname.startsWith("/api/health/") ||
+      pathname.startsWith("/api/cron/") ||
+      isStaticAsset(pathname)
+    ) {
       return NextResponse.next();
     }
     if (pathname.startsWith("/api/")) return notConfiguredApi();

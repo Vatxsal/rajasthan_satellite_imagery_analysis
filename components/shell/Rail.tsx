@@ -1,6 +1,8 @@
 "use client";
 
-import { Activity, Bookmark, Layers, PenTool, Ruler, SlidersHorizontal, Sprout } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Activity, Bookmark, Layers, PenTool, Radar, Ruler, SlidersHorizontal, Sprout } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useCan } from "@/store/useSession";
 import { useAppStore, type SidebarTabId } from "@/store/useAppStore";
@@ -21,6 +23,8 @@ export default function Rail() {
   const activeTab = useAppStore((s) => s.sidebarTab);
   const setSidebarTab = useAppStore((s) => s.setSidebarTab);
   const canStatus = useCan("system.status");
+  const canMonitor = useCan("monitor.view");
+  const pathname = usePathname();
 
   const items = ITEMS.filter((item) => !item.ssoOnly || canStatus);
 
@@ -54,6 +58,25 @@ export default function Rail() {
           </Tooltip>
         );
       })}
+      {canMonitor && (
+        <div className="mt-auto pt-1">
+          <Tooltip content="Urban monitoring">
+            <Link
+              href="/monitoring"
+              aria-label="Urban monitoring"
+              aria-current={pathname === "/monitoring" ? "page" : undefined}
+              className={cn(
+                "relative grid h-9 w-9 place-items-center rounded transition-colors duration-150",
+                pathname === "/monitoring"
+                  ? "bg-accent-soft text-accent"
+                  : "text-muted hover:bg-surface-2 hover:text-text",
+              )}
+            >
+              <Radar size={17} strokeWidth={1.8} />
+            </Link>
+          </Tooltip>
+        </div>
+      )}
     </nav>
   );
 }

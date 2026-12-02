@@ -1,0 +1,528 @@
+/**
+ * Server-only persistence for monitoring (PostgREST + Storage REST with the
+ * service-role key; RLS is enabled and only that key may touch these tables).
+ * Columns match monitoring_schema.sql exactly.
+ */
+
+import { getServerEnv, type ServerEnv } from "@/lib/env";
+import { supabaseConnection, supabaseConfigured } from "@/lib/server/supabase";
+import type { SupabaseConnection } from "@/lib/queries/repository";
+import type {
+  AlertLogRow,
+  AlertRecipient,
+  ChangeEventRow,
+  EventObservation,
+  MonitorRun,
+  MonitorSettings,
+  WatchArea,
+} from "./types";
+
+export class MonitorStoreError extends Error {
+  readonly status: number;
+  readonly code: string;
+
+  constructor(code: string, message: string, status = 502) {
+    super(message);
+    Object.setPrototypeOf(this, MonitorStoreError.prototype);
+    this.name = "MonitorStoreError";
+    this.code = code;
+    this.status = status;
+  }
+}
+
+type Query = Record<string, string | number | boolean | undefined>;
+
+export interface EventFilters {
+  areaId?: string;
+  status?: string;
+  classKey?: string;
+  tier?: string;
+  from?: string;
+  to?: string;
+}
+
+export interface MonitorStore {
+  getSettings(): Promise<MonitorSettings>;
+  updateSettings(patch: Partial<MonitorSettings>): Promise<MonitorSettings>;
+  recordCron(status: "ok" | "partial" | "error", at: string): Promise<void>;
+
+  claimAreas(limit: number, leaseMinutes: number): Promise<WatchArea[]>;
+  releaseArea(id: string): Promise<void>;
+  leaseArea(id: string): Promise<boolean>;
+  getArea(id: string): Promise<WatchArea | null>;
+  listAreas(): Promise<WatchArea[]>;
+  createArea(input: Partial<WatchArea>): Promise<WatchArea>;
+  updateArea(id: string, patch: Partial<WatchArea>): Promise<WatchArea | null>;
+  deleteArea(id: string): Promise<void>;
+  countDueAreas(nowIso: string): Promise<number>;
+
+  createRun(areaId: string, trigger: "cron" | "manual", stage: string): Promise<MonitorRun>;
+  updateRun(id: string, patch: Partial<MonitorRun>): Promise<void>;
+  listRuns(areaId: string | null, limit: number): Promise<MonitorRun[]>;
+  rendersToday(dayStartIso: string): Promise<number>;
+
+  listAreaEvents(areaId: string): Promise<ChangeEventRow[]>;
+  insertEvent(
+    input: Omit<ChangeEventRow, "id" | "created_at" | "updated_at" | "first_detected_at"> & {
+      first_detected_at?: string;
+    },
+  ): Promise<ChangeEventRow>;
+  updateEvent(id: string, patch: Partial<ChangeEventRow>): Promise<void>;
+  getEvent(id: string): Promise<ChangeEventRow | null>;
+  queryEvents(
+    filters: EventFilters,
+    limit: number,
+    offset: number,
+  ): Promise<{ rows: ChangeEventRow[]; total: number }>;
+  addObservation(
+    input: Omit<EventObservation, "id" | "created_at"> & { created_at?: string },
+  ): Promise<void>;
+  listObservations(eventId: string): Promise<EventObservation[]>;
+
+  listRecipients(role?: string, activeOnly?: boolean): Promise<AlertRecipient[]>;
+  addRecipient(input: Partial<AlertRecipient> & Pick<AlertRecipient, "email" | "role">): Promise<AlertRecipient>;
+  updateRecipient(id: string, patch: Partial<AlertRecipient>): Promise<void>;
+  deleteRecipient(id: string): Promise<void>;
+  logAlert(input: Omit<AlertLogRow, "id" | "created_at">): Promise<void>;
+  alertsToday(kind: string, dayStartIso: string): Promise<number>;
+  failureNoticeSent(areaId: string): Promise<boolean>;
+
+  ensureBucket(bucket: string): Promise<void>;
+  uploadObject(bucket: string, path: string, body: Buffer, contentType: string): Promise<void>;
+  downloadObject(bucket: string, path: string): Promise<Buffer>;
+}
+
+function buildQuery(query: Query): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value === undefined) continue;
+    params.set(key, String(value));
+  }
+  const text = params.toString();
+  return text ? `?${text}` : "";
+}
+
+export function createMonitorStore(
+  connection: SupabaseConnection,
+  fetchImpl: typeof fetch = fetch,
+): MonitorStore {
+  const root = connection.url.replace(/\/+$/, "");
+  const restBase = `${root}/rest/v1`;
+  const storageBase = `${root}/storage/v1`;
+  const headers: Record<string, string> = {
+    apikey: connection.serviceRoleKey,
+    Authorization: `Bearer ${connection.serviceRoleKey}`,
+    "Content-Type": "application/json",
+    Prefer: "return=representation",
+  };
+
+  async function request(
+    url: string,
+    init: RequestInit = {},
+  ): Promise<{ response: Response; body: unknown }> {
+    let response: Response;
+    try {
+      response = await fetchImpl(url, {
+        ...init,
+        headers: { ...headers, ...(init.headers ?? {}) },
+        cache: "no-store",
+      });
+    } catch {
+      throw new MonitorStoreError(
+        "MONITOR_STORAGE_UNREACHABLE",
+        "Monitoring storage is unreachable.",
+      );
+    }
+    const text = await response.text();
+    let body: unknown = null;
+    if (text) {
+      try {
+        body = JSON.parse(text);
+      } catch {
+        body = text;
+      }
+    }
+    return { response, body };
+  }
+
+  async function rest(path: string, init: RequestInit = {}): Promise<unknown> {
+    const { response, body } = await request(`${restBase}${path}`, init);
+    if (!response.ok) {
+      if (response.status === 401 || response.status === 403) {
+        throw new MonitorStoreError(
+          "MONITOR_STORAGE_FORBIDDEN",
+          "Monitoring storage rejected the server credentials.",
+          503,
+        );
+      }
+      throw new MonitorStoreError(
+        "MONITOR_STORAGE_ERROR",
+        "Monitoring storage request failed.",
+        502,
+      );
+    }
+    return body;
+  }
+
+  async function one<T>(path: string): Promise<T> {
+    const body = (await rest(path)) as T[] | null;
+    if (!Array.isArray(body) || body.length === 0) {
+      throw new MonitorStoreError("MONITOR_NOT_FOUND", "Row not found.", 404);
+    }
+    return body[0];
+  }
+
+  async function maybeOne<T>(path: string): Promise<T | null> {
+    const body = (await rest(path)) as T[] | null;
+    return Array.isArray(body) && body.length > 0 ? body[0] : null;
+  }
+
+  async function count(path: string, query: Query): Promise<number> {
+    const { response } = await request(
+      `${restBase}/${path}${buildQuery({ ...query, select: "id" })}`,
+      { method: "HEAD", headers: { Prefer: "count=exact" } },
+    );
+    if (!response.ok) return 0;
+    const range = response.headers.get("content-range");
+    const total = range?.split("/")[1];
+    return total ? Number(total) : 0;
+  }
+
+  return {
+    async getSettings() {
+      const row = await maybeOne<MonitorSettings>(
+        "/monitor_settings?id=eq.1&select=*&limit=1",
+      );
+      if (!row) {
+        throw new MonitorStoreError(
+          "MONITOR_NOT_CONFIGURED",
+          "monitor_settings is missing. Run supabase/migrations/monitoring_schema.sql.",
+          503,
+        );
+      }
+      return row;
+    },
+
+    async updateSettings(patch) {
+      await rest("/monitor_settings?id=eq.1", {
+        method: "PATCH",
+        body: JSON.stringify({ ...patch, updated_at: new Date().toISOString() }),
+      });
+      return one<MonitorSettings>("/monitor_settings?id=eq.1&select=*");
+    },
+
+    async recordCron(status, at) {
+      await rest("/monitor_settings?id=eq.1", {
+        method: "PATCH",
+        body: JSON.stringify({ last_cron_at: at, last_cron_status: status }),
+      });
+    },
+
+    async claimAreas(limit, leaseMinutes) {
+      const body = await rest("/rpc/claim_due_watch_areas", {
+        method: "POST",
+        body: JSON.stringify({ p_limit: limit, p_lease_minutes: leaseMinutes }),
+      });
+      return Array.isArray(body) ? (body as WatchArea[]) : [];
+    },
+
+    async releaseArea(id) {
+      await rest(`/watch_areas?id=eq.${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ running_since: null }),
+      });
+    },
+
+    async leaseArea(id) {
+      const body = (await rest(
+        `/watch_areas?id=eq.${encodeURIComponent(id)}&running_since=is.null&select=id`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ running_since: new Date().toISOString() }),
+        },
+      )) as Array<{ id: string }> | null;
+      return Array.isArray(body) && body.length > 0;
+    },
+
+    async getArea(id) {
+      return maybeOne<WatchArea>(
+        `/watch_areas?id=eq.${encodeURIComponent(id)}&select=*&limit=1`,
+      );
+    },
+
+    async listAreas() {
+      const body = (await rest("/watch_areas?select=*&order=name.asc")) as WatchArea[] | null;
+      return body ?? [];
+    },
+
+    async createArea(input) {
+      const body = (await rest("/watch_areas", {
+        method: "POST",
+        body: JSON.stringify(input),
+      })) as WatchArea[] | null;
+      if (!Array.isArray(body) || body.length === 0) {
+        throw new MonitorStoreError("MONITOR_WRITE_FAILED", "Could not create the watch area.");
+      }
+      return body[0];
+    },
+
+    async updateArea(id, patch) {
+      const body = (await rest(`/watch_areas?id=eq.${encodeURIComponent(id)}&select=*`, {
+        method: "PATCH",
+        body: JSON.stringify({ ...patch, updated_at: new Date().toISOString() }),
+      })) as WatchArea[] | null;
+      return Array.isArray(body) && body.length > 0 ? body[0] : null;
+    },
+
+    async deleteArea(id) {
+      await rest(`/watch_areas?id=eq.${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        headers: { Prefer: "return=minimal" },
+      });
+    },
+
+    async countDueAreas(nowIso) {
+      return count("watch_areas", { enabled: "eq.true", next_run_at: `lte.${nowIso}` });
+    },
+
+    async createRun(areaId, trigger, stage) {
+      const body = (await rest("/monitor_runs", {
+        method: "POST",
+        body: JSON.stringify({
+          area_id: areaId,
+          trigger,
+          stage,
+          status: "running",
+          started_at: new Date().toISOString(),
+          stats: {},
+        }),
+      })) as MonitorRun[] | null;
+      if (!Array.isArray(body) || body.length === 0) {
+        throw new MonitorStoreError("MONITOR_WRITE_FAILED", "Could not create the run.");
+      }
+      return body[0];
+    },
+
+    async updateRun(id, patch) {
+      await rest(`/monitor_runs?id=eq.${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+        headers: { Prefer: "return=minimal" },
+      });
+    },
+
+    async listRuns(areaId, limit) {
+      const query: Query = { select: "*", order: "started_at.desc", limit };
+      if (areaId) query.area_id = `eq.${areaId}`;
+      const body = (await rest(`/monitor_runs${buildQuery(query)}`)) as MonitorRun[] | null;
+      return body ?? [];
+    },
+
+    async rendersToday(dayStartIso) {
+      const body = (await rest(
+        `/monitor_runs?select=stats&started_at=gte.${encodeURIComponent(dayStartIso)}&limit=1000`,
+      )) as Array<{ stats: { renders_used?: number } | null }> | null;
+      return (body ?? []).reduce(
+        (sum, row) => sum + (Number(row.stats?.renders_used) || 0),
+        0,
+      );
+    },
+
+    async listAreaEvents(areaId) {
+      const body = (await rest(
+        `/change_events?area_id=eq.${encodeURIComponent(areaId)}&select=*&limit=2000`,
+      )) as ChangeEventRow[] | null;
+      return body ?? [];
+    },
+
+    async insertEvent(input) {
+      const body = (await rest("/change_events", {
+        method: "POST",
+        body: JSON.stringify({
+          first_detected_at: new Date().toISOString(),
+          ...input,
+        }),
+      })) as ChangeEventRow[] | null;
+      if (!Array.isArray(body) || body.length === 0) {
+        throw new MonitorStoreError("MONITOR_WRITE_FAILED", "Could not insert the event.");
+      }
+      return body[0];
+    },
+
+    async updateEvent(id, patch) {
+      await rest(`/change_events?id=eq.${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ ...patch, updated_at: new Date().toISOString() }),
+        headers: { Prefer: "return=minimal" },
+      });
+    },
+
+    async getEvent(id) {
+      return maybeOne<ChangeEventRow>(
+        `/change_events?id=eq.${encodeURIComponent(id)}&select=*&limit=1`,
+      );
+    },
+
+    async queryEvents(filters, limit, offset) {
+      const query: Query = {
+        select: "*",
+        order: "last_seen_at.desc.nullslast",
+        limit,
+        offset,
+      };
+      if (filters.areaId) query.area_id = `eq.${filters.areaId}`;
+      if (filters.status) query.status = `eq.${filters.status}`;
+      if (filters.classKey) query.class = `eq.${filters.classKey}`;
+      if (filters.tier) query.tier = `eq.${filters.tier}`;
+      if (filters.from) query.last_seen_at = `gte.${filters.from}`;
+      if (filters.to) query.first_detected_at = `lte.${filters.to}`;
+      const { response, body } = await request(
+        `${restBase}/change_events${buildQuery(query)}`,
+        { headers: { Prefer: "count=exact" } },
+      );
+      if (!response.ok) {
+        throw new MonitorStoreError("MONITOR_STORAGE_ERROR", "Could not list events.");
+      }
+      const total = Number(response.headers.get("content-range")?.split("/")[1] ?? 0);
+      return { rows: Array.isArray(body) ? (body as ChangeEventRow[]) : [], total };
+    },
+
+    async addObservation(input) {
+      await rest("/event_observations", {
+        method: "POST",
+        body: JSON.stringify({ created_at: new Date().toISOString(), ...input }),
+        headers: { Prefer: "return=minimal" },
+      });
+    },
+
+    async listObservations(eventId) {
+      const body = (await rest(
+        `/event_observations?event_id=eq.${encodeURIComponent(eventId)}&select=*&order=scene_date.asc&limit=500`,
+      )) as EventObservation[] | null;
+      return body ?? [];
+    },
+
+    async listRecipients(role, activeOnly) {
+      const query: Query = { select: "*", order: "created_at.asc" };
+      if (role) query.role = `eq.${role}`;
+      if (activeOnly) query.active = "eq.true";
+      const body = (await rest(`/alert_recipients${buildQuery(query)}`)) as
+        | AlertRecipient[]
+        | null;
+      return body ?? [];
+    },
+
+    async addRecipient(input) {
+      const body = (await rest("/alert_recipients", {
+        method: "POST",
+        body: JSON.stringify(input),
+      })) as AlertRecipient[] | null;
+      if (!Array.isArray(body) || body.length === 0) {
+        throw new MonitorStoreError("MONITOR_WRITE_FAILED", "Could not add the recipient.");
+      }
+      return body[0];
+    },
+
+    async updateRecipient(id, patch) {
+      await rest(`/alert_recipients?id=eq.${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+        headers: { Prefer: "return=minimal" },
+      });
+    },
+
+    async deleteRecipient(id) {
+      await rest(`/alert_recipients?id=eq.${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        headers: { Prefer: "return=minimal" },
+      });
+    },
+
+    async logAlert(input) {
+      await rest("/alert_log", {
+        method: "POST",
+        body: JSON.stringify(input),
+        headers: { Prefer: "return=minimal" },
+      });
+    },
+
+    async alertsToday(kind, dayStartIso) {
+      return count("alert_log", {
+        kind: `eq.${kind}`,
+        status: "eq.sent",
+        created_at: `gte.${dayStartIso}`,
+      });
+    },
+
+    async failureNoticeSent(areaId) {
+      const total = await count("alert_log", {
+        kind: "eq.failure",
+        status: "eq.sent",
+        area_id: `eq.${areaId}`,
+      });
+      return total > 0;
+    },
+
+    async ensureBucket(bucket) {
+      const { response } = await request(`${storageBase}/bucket`, {
+        method: "POST",
+        body: JSON.stringify({
+          id: bucket,
+          name: bucket,
+          public: false,
+          file_size_limit: 2_000_000,
+          allowed_mime_types: ["image/jpeg"],
+        }),
+      });
+      if (response.status === 401 || response.status === 403) {
+        throw new MonitorStoreError(
+          "MONITOR_STORAGE_FORBIDDEN",
+          "Monitoring storage rejected the server credentials.",
+          503,
+        );
+      }
+    },
+
+    async uploadObject(bucket, path, body, contentType) {
+      const { response } = await request(
+        `${storageBase}/object/${bucket}/${path
+          .split("/")
+          .map(encodeURIComponent)
+          .join("/")}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": contentType, "x-upsert": "true" },
+          body: new Uint8Array(body),
+        },
+      );
+      if (!response.ok) {
+        throw new MonitorStoreError("MONITOR_STORAGE_ERROR", "Could not store evidence.");
+      }
+    },
+
+    async downloadObject(bucket, path) {
+      const { response } = await request(
+        `${storageBase}/object/${bucket}/${path
+          .split("/")
+          .map(encodeURIComponent)
+          .join("/")}`,
+        { method: "GET", headers: { Accept: "image/jpeg" } },
+      );
+      if (!response.ok) {
+        throw new MonitorStoreError("MONITOR_EVIDENCE_MISSING", "Evidence image not found.", 404);
+      }
+      return Buffer.from(await response.arrayBuffer());
+    },
+  };
+}
+
+export function monitorStoreFromEnv(env: ServerEnv = getServerEnv()): MonitorStore {
+  if (!supabaseConfigured(env)) {
+    throw new MonitorStoreError(
+      "MONITOR_NOT_CONFIGURED",
+      "Monitoring needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.",
+      503,
+    );
+  }
+  return createMonitorStore(supabaseConnection(env));
+}

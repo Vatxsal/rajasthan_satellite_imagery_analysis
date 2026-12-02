@@ -150,6 +150,12 @@ All Copernicus, Gemini and email calls are **server-side**; the browser never se
 | `SAVED_QUERIES_STORE` | server | `auto` | Saved-query storage: `auto` (Supabase when configured, else browser), `local`, or `supabase` (503 `SUPABASE_NOT_CONFIGURED` when unset) |
 | `SUPABASE_URL` | server | unset | Supabase project URL for saved queries (server-only, never `NEXT_PUBLIC_*`) |
 | `SUPABASE_SERVICE_ROLE_KEY` | 🔒 | unset | Service-role key that writes the `saved_queries` table; RLS has no public policies |
+| `CRON_SECRET` | Sensitive | n/a | Shared secret the Vercel cron sends as `Authorization: Bearer <CRON_SECRET>`; **required in production** for monitoring |
+| `MONITOR_ENABLED` | server | `true` | Global kill switch for the monitoring cron |
+| `MONITOR_TIME_BUDGET_SECONDS` | server | `240` | Wall-clock budget per cron invocation (stops before the next area) |
+| `MONITOR_MAX_AREAS_PER_INVOCATION` | server | `2` | Watch areas claimed and analysed per invocation |
+| `MONITOR_EMAIL_DAILY_CAP` | server | `3` | Monitoring digest emails per UTC day (events stay unmarked when reached) |
+| `MONITOR_MAX_RENDERS_PER_DAY` | server | `40` | Renders monitoring may spend per UTC day, kept far below the user budget |
 
 🔒 = secret. On Vercel mark secrets **Sensitive**, keep `NEXT_PUBLIC_*` as **Config** (Vercel refuses to hide public values), paste values **without quotes**, and redeploy after every change.
 
@@ -328,6 +334,75 @@ The inspector only reads what is already on the map — it never changes a selec
 
 ---
 
+## Urban change monitoring
+
+Automatic, cron-driven watch areas for built-up growth and other land-cover change. The daily
+Vercel cron runs `/api/cron/monitor`; it claims due areas through the database lease function
+(`claim_due_watch_areas`), analyses each at native 10 m with the existing engine, de-duplicates
+patches by geometry, stores before/after evidence, and emails one digest per run.
+
+**How a run works**
+
+1. **Search** the Sentinel-2 L2A catalogue for the area over the last `cadence_days + 10` days
+   and pick the newest scene with <= 20% cloud. No newer scene than `last_scene_date` means the
+   run is `skipped` (no renders) and re-checked in 2 days.
+2. **Baseline**: the clearest scene closest to `scene B - baseline_days`, within +/-10 days.
+3. **Analyse** the area polygon directly through the engine (no HTTP), at its preset, minimum
+   patch and allowed classes. Valid data under 70% or no render budget skips the run
+   (`LOW_COVERAGE` / `BUDGET`).
+4. **Events**: each surviving patch gets confidence + tier; matches by geometry overlap
+   (IoU >= 0.4, or centroid within 30 m) update observation counts, `persisted` (true after the
+   second sighting), last date and peak area. New patches become `new` events. False positives
+   stay suppressed.
+5. **Evidence**: new events (max 10/run) get 640 px true-colour before/after JPEGs in the private
+   `monitor-evidence` Storage bucket (created automatically). Evidence is served only through the
+   authenticated `/api/monitor/evidence/...` route, never a public URL.
+6. **Notify** (see below), then finish: `succeeded` with dates, analysed %, counts; the area's
+   `next_run_at` becomes now + cadence plus up to 12 h of jitter.
+
+**Failures** are recorded with a sanitised message; the next retry is `min(2^failures h, 48 h)`.
+After 5 consecutive failures the area is disabled and **one** admin notice is sent.
+
+**Digests.** With `admin_digest_enabled`, one email per run goes to `EMAIL_FIXED_RECIPIENT`
+(capped by `MONITOR_EMAIL_DAILY_CAP`; when the cap is reached nothing is marked, so events go out
+tomorrow). Events qualify when unnotified, `new`, at/above `digest_min_confidence`, and they are
+either persisted or at/above `digest_immediate_confidence` (or persistence is off). The digest
+carries the auto-generated notice, scene dates, analysed %, a ranked table with maps link, up to
+3 inline thumbnails, and the disclaimer. Authority digests reuse the template, target active
+`alert_recipients` with consent, and only include events an SSO user **confirmed and approved**
+while `authority_alerts_enabled` is on (off by default).
+
+**One-time setup**
+
+1. Run `supabase/migrations/monitoring_schema.sql` (tables, RLS, `claim_due_watch_areas`,
+   default settings row; the private `monitor-evidence` bucket is created on first use).
+2. Set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (Sensitive) and `CRON_SECRET` (Sensitive,
+   e.g. `openssl rand -hex 32`), then redeploy.
+3. Vercel runs the cron daily at **03:17 UTC** (`vercel.json`). Hobby projects may invoke crons
+   once per day only; Pro allows more frequent schedules. The route refuses every request whose
+   `Authorization` header is not `Bearer <CRON_SECRET>` (constant-time comparison).
+4. Open **Monitoring** in the rail (SSO only): add watch areas from drawn or saved shapes,
+   review events, confirm/flag them, and manage recipients/settings.
+
+**Quota use.** A run uses two optical renders (plus optional evidence/SAR/DEM renders) and is
+bounded by `MONITOR_MAX_RENDERS_PER_DAY` (40 by default) **and** the existing
+`DAILY_RENDER_BUDGET`; at most `MONITOR_MAX_AREAS_PER_INVOCATION` areas per invocation and
+`MONITOR_TIME_BUDGET_SECONDS` keep each cron tick short. Areas are limited to 100 km² and 25 km
+per bounding-box side, which keeps 10 m grids under the 2500 px Process limit.
+
+**What 10 m can and cannot see.** Sentinel-2 can flag new built-up footprints, clearing,
+vegetation loss/gain, and water change; it cannot resolve individual small plots (< ~0.5 ha),
+see through cloud, or identify ownership/authority. Results are **candidates**: they require field
+verification and are not a legal determination. False positives come from seasonal cropping,
+harvest timing, temporary soil works and thin cloud.
+
+**Troubleshooting.** `401 UNAUTHORIZED` = wrong/missing `CRON_SECRET` (or it is unset in
+production). `503 MONITOR_NOT_CONFIGURED` = Supabase env missing or the migration has not run.
+No emails: check `EMAIL_PROVIDER`, `EMAIL_FIXED_RECIPIENT`, the daily cap and `alert_log`.
+Areas stuck "running" clear automatically after the 15-minute lease. Check the System status rail
+panel for "no cron call in over 3 days".
+
+
 ## 📧 Email Report
 
 A button in the results panel header (**Send report to mail** in fixed mode, **Email report** in typed mode) sends one auto-generated email containing: the top events, statistics, optional AI summary, an inline change-map image, an `events.csv` attachment, and a **link that reopens the same analysis** (`?a=…&l=…&A=…&B=…&tab=events`). The email states that it is automatically generated by the Rajasthan Imagery Explorer website and must not be replied to.
@@ -395,6 +470,8 @@ Exactly two roles exist — **guest** and **sso**. There is no admin/member tier
 | Shapefile download | 🔒 | ✅ |
 | System status panel | 🔒 | ✅ |
 | High-resolution imagery | 🔒 | ✅ |
+| Urban monitoring dashboard | 🔒 | ✅ |
+| Manage monitoring | 🔒 | ✅ |
 
 **Guest limits:** 90-day window · tiles z≤12 · 30/day searches · 3/day analyses · 0/day AI · PNG ≤1024 px · 5 saved queries.
 

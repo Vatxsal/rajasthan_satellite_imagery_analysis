@@ -93,6 +93,12 @@ function envFixture(overrides: Partial<ServerEnv> = {}): ServerEnv {
     SAVED_QUERIES_STORE: "auto",
     SUPABASE_URL: undefined,
     SUPABASE_SERVICE_ROLE_KEY: undefined,
+    CRON_SECRET: undefined,
+    MONITOR_ENABLED: true,
+    MONITOR_TIME_BUDGET_SECONDS: 240,
+    MONITOR_MAX_AREAS_PER_INVOCATION: 2,
+    MONITOR_EMAIL_DAILY_CAP: 3,
+    MONITOR_MAX_RENDERS_PER_DAY: 40,
     ...overrides,
   };
 }
