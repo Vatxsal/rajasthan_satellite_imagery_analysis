@@ -11,7 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/Dialog";
 import { cn } from "@/components/ui/cn";
-import { useCan } from "@/store/useSession";
+import { useCan, useSession } from "@/store/useSession";
 import { useDrawStore } from "@/store/useDrawStore";
 import MonitorMap from "./MonitorMap";
 import EventDrawer from "./EventDrawer";
@@ -27,6 +27,8 @@ import {
   PRESET_UI_VALUES,
   toUiPreset,
 } from "@/lib/monitor/constants";
+import type { EventCluster } from "@/lib/monitor/clusters";
+import type { ColorMode } from "@/lib/monitor/style";
 import type {
   AlertRecipient,
   ChangeEventRow,
@@ -98,6 +100,12 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 export default function MonitoringDashboard() {
   const canView = useCan("monitor.view");
   const canManage = useCan("monitor.manage");
+  const sessionStatus = useSession((state) => state.status);
+  const fetchSession = useSession((state) => state.fetchSession);
+
+  useEffect(() => {
+    if (sessionStatus === "unknown") void fetchSession();
+  }, [sessionStatus, fetchSession]);
   const shapes = useDrawStore((state) => state.shapes);
   const savedShapes = useDrawStore((state) => state.savedShapes);
 
@@ -113,10 +121,17 @@ export default function MonitoringDashboard() {
     areaId: "",
     status: "",
     classKey: "",
-    tier: "",
+    minConfidence: "55",
+    minArea: "0",
     from: "",
     to: "",
   });
+  const [colorMode, setColorMode] = useState<ColorMode>("class");
+  const [grouping, setGrouping] = useState(true);
+  const [clusters, setClusters] = useState<EventCluster[]>([]);
+  const [clusterEvents, setClusterEvents] = useState<ChangeEventRow[]>([]);
+  const [expandedCluster, setExpandedCluster] = useState<string | null>(null);
+  const [selectedAreaId, setSelectedAreaId] = useState<string | null>(null);
   const [page, setPage] = useState(0);
   const [eventRows, setEventRows] = useState<ChangeEventRow[]>([]);
   const [eventTotal, setEventTotal] = useState(0);
@@ -155,7 +170,8 @@ export default function MonitoringDashboard() {
       if (filters.areaId) params.set("areaId", filters.areaId);
       if (filters.status) params.set("status", filters.status);
       if (filters.classKey) params.set("classKey", filters.classKey);
-      if (filters.tier) params.set("tier", filters.tier);
+      if (filters.minConfidence) params.set("minConfidence", filters.minConfidence);
+      if (filters.minArea && filters.minArea !== "0") params.set("minArea", filters.minArea);
       if (filters.from) params.set("from", filters.from);
       if (filters.to) params.set("to", filters.to);
       const body = await api<{ items: ChangeEventRow[]; total: number }>(
@@ -187,6 +203,59 @@ export default function MonitoringDashboard() {
     () => new Map((summary?.latestRuns ?? []).map((run) => [run.area_id, run])),
     [summary],
   );
+
+  const selectedArea = useMemo(() => {
+    const areas = summary?.areas ?? [];
+    return areas.find((area) => area.id === selectedAreaId) ?? null;
+  }, [summary, selectedAreaId]);
+
+  const latestAreaRun = useMemo(() => {
+    if (!selectedArea) return null;
+    return (
+      (summary?.latestRuns ?? []).find(
+        (run) => run.area_id === selectedArea.id && run.status === "succeeded",
+      ) ?? null
+    );
+  }, [summary, selectedArea]);
+
+  const imageryDate = latestAreaRun?.date_b ?? selectedArea?.last_scene_date ?? null;
+
+  useEffect(() => {
+    if (!canView || !grouping || !summary) {
+      setClusters([]);
+      setClusterEvents([]);
+      return;
+    }
+    const targets = filters.areaId
+      ? [filters.areaId]
+      : summary.areas.map((area) => area.id);
+    let cancelled = false;
+    void Promise.all(
+      targets.map(async (areaId) => {
+        const params = new URLSearchParams({ areaId });
+        if (filters.minConfidence) params.set("minConfidence", filters.minConfidence);
+        if (filters.minArea && filters.minArea !== "0") params.set("minArea", filters.minArea);
+        return api<{ clusters: EventCluster[]; events: ChangeEventRow[] }>(
+          `/api/monitor/clusters?${params.toString()}`,
+        );
+      }),
+    )
+      .then((results) => {
+        if (!cancelled) {
+          setClusters(results.flatMap((result) => result.clusters));
+          setClusterEvents(results.flatMap((result) => result.events));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setClusters([]);
+          setClusterEvents([]);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [canView, grouping, summary, filters.areaId, filters.minConfidence, filters.minArea]);
 
   useEffect(() => {
     if (!summary) return;
@@ -331,10 +400,70 @@ export default function MonitoringDashboard() {
 
             <section className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
               <div className="h-[340px]">
-                <MonitorMap areas={summary.areas} events={summary.events} onSelectEvent={setSelected} />
+                <MonitorMap
+                  areas={summary.areas}
+                  events={summary.events.filter(
+                    (event) =>
+                      (!filters.areaId || event.area_id === filters.areaId) &&
+                      (event.confidence ?? 0) >= Number(filters.minConfidence || 0) &&
+                      (event.area_ha ?? 0) >= Number(filters.minArea || 0),
+                  )}
+                  clusters={clusters}
+                  grouping={grouping}
+                  colorMode={colorMode}
+                  areaFilter={filters.areaId}
+                  selectedEventId={selected}
+                  selectedArea={selectedArea}
+                  imageryDate={imageryDate}
+                  onSelectEvent={setSelected}
+                  onSelectArea={setSelectedAreaId}
+                />
               </div>
 
               <div className="min-w-0 rounded border border-border bg-surface">
+                {grouping && clusters.length > 0 && (
+                  <div className="border-b border-border px-2 py-1.5 text-[11px]">
+                    <p className="section-label mb-1">Change clusters</p>
+                    <ul className="flex max-h-32 flex-col gap-0.5 overflow-y-auto">
+                      {clusters.map((cluster) => (
+                        <li key={cluster.id} className="rounded border border-border px-1.5 py-1">
+                          <button
+                            type="button"
+                            className="flex w-full flex-wrap items-center gap-2 text-left"
+                            onClick={() =>
+                              setExpandedCluster((current) => (current === cluster.id ? null : cluster.id))
+                            }
+                          >
+                            <span className="font-medium text-text">{cluster.count} changes</span>
+                            <span className="mono-nums text-muted">{cluster.totalHa.toFixed(1)} ha</span>
+                            <span className="text-muted">{CLASS_LABEL[cluster.dominantClass] ?? cluster.dominantClass}</span>
+                            <span className="text-muted">max {cluster.maxConfidence}%</span>
+                            <span className="ml-auto text-muted">{expandedCluster === cluster.id ? "Hide" : "Show"}</span>
+                          </button>
+                          {expandedCluster === cluster.id && (
+                            <ul className="mt-1 flex flex-col gap-0.5 border-t border-border pt-1">
+                              {cluster.eventIds.map((eventId) => {
+                                const event = clusterEvents.find((row) => row.id === eventId);
+                                if (!event) return null;
+                                return (
+                                  <li key={eventId}>
+                                    <button
+                                      type="button"
+                                      className="text-left text-accent underline"
+                                      onClick={() => setSelected(eventId)}
+                                    >
+                                      {plainClassKey(event.class)} · {event.area_ha?.toFixed(2) ?? "—"} ha
+                                    </button>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 <div className="flex flex-wrap items-end gap-1.5 border-b border-border px-2 py-1.5">
                   <label className="flex flex-col gap-0.5 text-[10px] text-muted">
                     Area
@@ -391,19 +520,35 @@ export default function MonitoringDashboard() {
                     </select>
                   </label>
                   <label className="flex flex-col gap-0.5 text-[10px] text-muted">
-                    Confidence
+                    Min confidence
                     <select
-                      value={filters.tier}
+                      value={filters.minConfidence}
                       onChange={(e) => {
-                        setFilters((f) => ({ ...f, tier: e.target.value }));
+                        setFilters((f) => ({ ...f, minConfidence: e.target.value }));
                         setPage(0);
                       }}
                       className="h-6 rounded border border-border bg-surface px-1 text-[11px] text-text"
                     >
-                      <option value="">All</option>
-                      <option value="high">High</option>
-                      <option value="medium">Medium</option>
-                      <option value="low">Low</option>
+                      <option value="0">Any</option>
+                      <option value="55">Medium+</option>
+                      <option value="75">High</option>
+                    </select>
+                  </label>
+                  <label className="flex flex-col gap-0.5 text-[10px] text-muted">
+                    Min size
+                    <select
+                      value={filters.minArea}
+                      onChange={(e) => {
+                        setFilters((f) => ({ ...f, minArea: e.target.value }));
+                        setPage(0);
+                      }}
+                      className="h-6 rounded border border-border bg-surface px-1 text-[11px] text-text"
+                    >
+                      <option value="0">Any</option>
+                      <option value="0.25">0.25 ha</option>
+                      <option value="0.5">0.5 ha</option>
+                      <option value="1">1 ha</option>
+                      <option value="2">2 ha</option>
                     </select>
                   </label>
                   <label className="flex flex-col gap-0.5 text-[10px] text-muted">
@@ -429,6 +574,22 @@ export default function MonitoringDashboard() {
                       }}
                       className="h-6 rounded border border-border bg-surface px-1 text-[11px] text-text"
                     />
+                  </label>
+                  <label className="flex flex-col gap-0.5 text-[10px] text-muted">
+                    Colour by
+                    <select
+                      value={colorMode}
+                      onChange={(e) => setColorMode(e.target.value as ColorMode)}
+                      className="h-6 rounded border border-border bg-surface px-1 text-[11px] text-text"
+                    >
+                      <option value="class">class</option>
+                      <option value="status">status</option>
+                      <option value="confidence">confidence</option>
+                    </select>
+                  </label>
+                  <label className="flex items-center gap-1 pb-1 text-[10px] text-text">
+                    <input type="checkbox" checked={grouping} onChange={(e) => setGrouping(e.target.checked)} />
+                    Group nearby changes
                   </label>
                   <span className="ml-auto text-[10px] text-muted">
                     {eventsLoading ? "Loading…" : `${eventTotal} events`}
@@ -494,6 +655,14 @@ export default function MonitoringDashboard() {
                 </div>
               </div>
             </section>
+
+            {selectedArea && latestAreaRun?.date_a && latestAreaRun?.date_b && (
+              <AreaBeforeAfter
+                area={selectedArea}
+                dateA={latestAreaRun.date_a}
+                dateB={latestAreaRun.date_b}
+              />
+            )}
           </>
         )}
 
@@ -544,6 +713,53 @@ export default function MonitoringDashboard() {
 }
 
 /* ------------------------------------------------------------------ areas */
+
+function AreaBeforeAfter({
+  area,
+  dateA,
+  dateB,
+}: {
+  area: WatchArea;
+  dateA: string;
+  dateB: string;
+}) {
+  const [split, setSplit] = useState(50);
+  const geometry = encodeURIComponent(JSON.stringify(area.geometry));
+  const url = (date: string) =>
+    `/api/imagery?geometry=${geometry}&date=${date}&composite=true-color&size=768&format=png`;
+  return (
+    <section className="rounded border border-border bg-surface p-2">
+      <div className="flex items-center justify-between gap-2">
+        <p className="section-label">{area.name} · last successful run</p>
+        <span className="text-[10px] text-muted">{dateA} → {dateB}</span>
+      </div>
+      <div className="relative mt-1 overflow-hidden rounded border border-border">
+        <img src={url(dateB)} alt={`After ${dateB}`} className="h-40 w-full object-cover" />
+        <img
+          src={url(dateA)}
+          alt={`Before ${dateA}`}
+          className="absolute inset-0 h-40 w-full object-cover"
+          style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}
+        />
+        <span className="absolute left-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white">
+          Before · {dateA}
+        </span>
+        <span className="absolute right-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white">
+          After · {dateB}
+        </span>
+        <input
+          type="range"
+          min={0}
+          max={100}
+          value={split}
+          onChange={(e) => setSplit(Number(e.target.value))}
+          aria-label="Whole-area before/after swipe"
+          className="absolute bottom-0 left-0 w-full accent-accent"
+        />
+      </div>
+    </section>
+  );
+}
 
 function skipText(reason: string | null): string {
   switch (reason) {

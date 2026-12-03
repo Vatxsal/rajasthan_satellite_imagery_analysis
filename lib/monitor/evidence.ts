@@ -3,39 +3,15 @@
 import jpeg from "jpeg-js";
 import { PNG } from "pngjs";
 import { renderSceneImage } from "@/lib/cdse/process";
+import { bboxPolygon, paddedEventBbox } from "./evidenceGeometry";
 import type { WatchArea } from "./types";
 import type { MonitorStore } from "./store";
+
+export { paddedEventBbox, bboxPolygon } from "./evidenceGeometry";
 
 export const MONITOR_EVIDENCE_BUCKET = "monitor-evidence";
 /** Long-side cap of an evidence image (well under the Process API limit). */
 export const MONITOR_EVIDENCE_PX = 640;
-
-/** Bounding box grown by ~12% (at least 30 m) for context around a patch. */
-export function paddedEventBbox(
-  bbox: [number, number, number, number],
-): [number, number, number, number] {
-  const [west, south, east, north] = bbox;
-  const midLat = ((south + north) / 2) * (Math.PI / 180);
-  const padLon = Math.max((east - west) * 0.12, 30 / (111_320 * Math.cos(midLat)));
-  const padLat = Math.max((north - south) * 0.12, 30 / 110_574);
-  return [west - padLon, south - padLat, east + padLon, north + padLat];
-}
-
-export function bboxPolygon(bbox: [number, number, number, number]): GeoJSON.Polygon {
-  const [west, south, east, north] = bbox;
-  return {
-    type: "Polygon",
-    coordinates: [
-      [
-        [west, south],
-        [east, south],
-        [east, north],
-        [west, north],
-        [west, south],
-      ],
-    ],
-  };
-}
 
 /** PNG -> JPEG (quality 82) with pngjs/jpeg-js (no native deps). */
 export function pngToJpeg(pngBytes: Buffer, quality = 82): Buffer {
