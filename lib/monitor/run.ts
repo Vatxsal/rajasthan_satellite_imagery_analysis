@@ -10,6 +10,8 @@
 import { searchCatalog, type CatalogHit } from "@/lib/cdse/catalog";
 import { sanitizeUpstreamMessage } from "@/lib/cdse/errors";
 import { ensureAdminRecipient } from "./recipients";
+import { MonitorTimeoutError } from "./timeout";
+export { MonitorTimeoutError };
 import { bboxFromGeometry } from "@/lib/cdse/geometry";
 import type { ServerEnv } from "@/lib/env";
 import type { MonitorStore } from "./store";
@@ -19,7 +21,6 @@ import {
   MONITOR_MAX_FAILURES,
   MONITOR_MAX_NEW_EVIDENCE,
   addDays,
-  findDuplicate,
   isoDate,
   latestScene,
   nextRetryAt,
@@ -33,6 +34,7 @@ import {
   timeBudgetExhausted,
 } from "./plan";
 import { candidatesFromArtifact, runMonitorAnalysis } from "./engine";
+import { writeAreaEvents } from "./eventsBatch";
 import { captureEvidence, type EvidencePaths } from "./evidence";
 import {
   dayStartIso,
@@ -51,16 +53,6 @@ import type {
 
 /** Hard ceiling for a single upstream call (catalogue/process/evidence). */
 export const MONITOR_UPSTREAM_TIMEOUT_MS = 60_000;
-
-export class MonitorTimeoutError extends Error {
-  readonly code = "MONITOR_TIMEOUT";
-
-  constructor(stage: string) {
-    super(`Timed out at stage ${stage}`);
-    Object.setPrototypeOf(this, MonitorTimeoutError.prototype);
-    this.name = "MonitorTimeoutError";
-  }
-}
 
 export function assertDeadline(deadlineAt: number | undefined, stage: string, nowMs = Date.now()): void {
   if (deadlineAt !== undefined && nowMs >= deadlineAt) {
@@ -460,98 +452,19 @@ export async function runMonitorArea(
     }
 
     const candidates = candidatesFromArtifact(analysis.artifact, area.classes);
-    const existing = await store.listAreaEvents(area.id);
-    const matches = existing.map((row) => ({
-      geometry: row.geometry,
-      centroid: [row.centroid_lng, row.centroid_lat] as [number, number],
-    }));
-    const observedAt = deps.now().toISOString();
-    const newRows: Array<{ row: ChangeEventRow; bbox: [number, number, number, number] }> = [];
-    let newCount = 0;
-    let seenCount = 0;
-
-    for (const candidate of candidates) {
-      assertDeadline(deadlineAt, "events", deps.now().getTime());
-      const match = findDuplicate(candidate, matches);
-      if (match !== null) {
-        const row = existing[match];
-        const observations = row.observations + 1;
-        const persisted = observations >= 2;
-        const peak = Math.max(row.peak_area_ha ?? 0, candidate.areaHa);
-        await store.updateEvent(row.id, {
-          last_run_id: run.id,
-          last_date: sceneB.date,
-          last_seen_at: observedAt,
-          observations,
-          persisted,
-          area_ha: candidate.areaHa,
-          peak_area_ha: peak,
-          confidence: candidate.confidence,
-          tier: candidate.tier,
-        });
-        await store.addObservation({
-          event_id: row.id,
-          run_id: run.id,
-          scene_date: sceneB.date,
-          area_ha: candidate.areaHa,
-          confidence: candidate.confidence,
-        });
-        existing[match] = {
-          ...row,
-          observations,
-          persisted,
-          area_ha: candidate.areaHa,
-          peak_area_ha: peak,
-          last_date: sceneB.date,
-          last_seen_at: observedAt,
-          confidence: candidate.confidence,
-          tier: candidate.tier,
-        };
-        matches[match] = { geometry: row.geometry, centroid: candidate.centroid };
-        seenCount += 1;
-      } else {
-        const inserted = await store.insertEvent({
-          area_id: area.id,
-          first_run_id: run.id,
-          last_run_id: run.id,
-          class: candidate.classKey,
-          sub_label: null,
-          geometry: candidate.geometry,
-          centroid_lng: candidate.centroid[0],
-          centroid_lat: candidate.centroid[1],
-          area_ha: candidate.areaHa,
-          peak_area_ha: candidate.areaHa,
-          confidence: candidate.confidence,
-          tier: candidate.tier,
-          evidence: {},
-          observations: 1,
-          persisted: false,
-          status: "new",
-          notes: null,
-          reviewed_by: null,
-          reviewed_at: null,
-          first_date: sceneB.date,
-          last_date: sceneB.date,
-          first_detected_at: observedAt,
-          last_seen_at: observedAt,
-          admin_notified_at: null,
-          authority_notified_at: null,
-          before_path: null,
-          after_path: null,
-        });
-        await store.addObservation({
-          event_id: inserted.id,
-          run_id: run.id,
-          scene_date: sceneB.date,
-          area_ha: candidate.areaHa,
-          confidence: candidate.confidence,
-        });
-        existing.push(inserted);
-        matches.push({ geometry: inserted.geometry, centroid: candidate.centroid });
-        newRows.push({ row: inserted, bbox: candidate.bbox });
-        newCount += 1;
-      }
-    }
+    const batch = await writeAreaEvents({
+      store,
+      run,
+      areaId: area.id,
+      dateB: sceneB.date,
+      candidates,
+      maxEvents: env.MONITOR_MAX_EVENTS_PER_RUN,
+      deadlineAt,
+      clock: () => deps.now().getTime(),
+      baseStats: { renders_used: ctx.rendersUsed },
+    });
+    const newCount = batch.newCount;
+    const seenCount = batch.seenCount;
 
     // FINISH EARLY: finalize the run + schedule + lease before evidence/email.
     const allRows = await store.listAreaEvents(area.id);
@@ -571,6 +484,13 @@ export async function runMonitorArea(
         notified: 0,
         evidence_pending: evidencePending,
         notify_pending: notifyPending,
+        events_written: batch.written,
+        patch_count: batch.total,
+        events_below_cap: batch.belowCap,
+        unique_errors: batch.uniqueErrors,
+        partial: batch.partial,
+        remaining: batch.partial ? batch.total - batch.written : 0,
+        timing: batch.timing,
       },
       finished_at: finished,
     });

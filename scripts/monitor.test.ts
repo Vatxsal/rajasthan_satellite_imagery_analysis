@@ -14,6 +14,7 @@ import {
   timeBudgetExhausted,
 } from "../lib/monitor/plan";
 import { candidatesFromArtifact } from "../lib/monitor/engine";
+import { writeAreaEvents } from "../lib/monitor/eventsBatch";
 import { isLeaseActive, leaseRemainingMinutes } from "../lib/monitor/constants";
 import {
   adminRepairPlan,
@@ -71,6 +72,10 @@ class MemoryStore implements MonitorStore {
   alertsTodayValue = 0;
   claimBefore = "2026-06-01T00:00:00Z";
   failureNotices = new Set<string>();
+  bulkDelayMs = 0;
+  bulkCalls: string[] = [];
+  failObservationUpsert = false;
+  afterBulk?: () => void;
   cron: Array<{ status: string; at: string }> = [];
   private seq = 1;
 
@@ -205,6 +210,78 @@ class MemoryStore implements MonitorStore {
   }
   async listAreaEvents(areaId: string) {
     return this.events.filter((e) => e.area_id === areaId).map((e) => ({ ...e }));
+  }
+  async listMatchableEvents(areaId: string) {
+    return this.events.filter((e) => e.area_id === areaId).map((e) => ({ ...e }));
+  }
+  async listObservationsForEvents(eventIds: string[]) {
+    const ids = new Set(eventIds);
+    return this.observations.filter((o) => ids.has(o.event_id)).map((o) => ({ ...o }));
+  }
+  async bulkInsertEvents(rows: Array<Omit<ChangeEventRow, "id" | "created_at" | "updated_at" | "first_detected_at"> & { first_detected_at?: string }>) {
+    this.bulkCalls.push("insertEvents");
+    if (this.bulkDelayMs) await new Promise((r) => setTimeout(r, this.bulkDelayMs));
+    this.afterBulk?.();
+    const inserted = rows.map((input) => {
+      const now = new Date().toISOString();
+      const row: ChangeEventRow = {
+        id: this.id("ev"),
+        first_detected_at: input.first_detected_at ?? now,
+        created_at: now,
+        updated_at: now,
+        ...input,
+      };
+      this.events.push(row);
+      return { ...row };
+    });
+    return inserted;
+  }
+  async bulkUpdateEvents(updates: Array<{ id: string; patch: Partial<ChangeEventRow> }>) {
+    this.bulkCalls.push("updateEvents");
+    if (this.bulkDelayMs) await new Promise((r) => setTimeout(r, this.bulkDelayMs));
+    this.afterBulk?.();
+    for (const update of updates) {
+      const row = this.events.find((e) => e.id === update.id);
+      if (row) Object.assign(row, update.patch);
+    }
+  }
+  async bulkUpsertObservations(rows: Array<Omit<EventObservation, "id" | "created_at"> & { created_at?: string }>) {
+    this.bulkCalls.push("upsertObservations");
+    if (this.bulkDelayMs) await new Promise((r) => setTimeout(r, this.bulkDelayMs));
+    this.afterBulk?.();
+    if (this.failObservationUpsert) {
+      throw Object.assign(new Error("duplicate key value violates unique constraint"), {
+        code: "23505",
+      });
+    }
+    for (const input of rows) {
+      const existing = this.observations.find(
+        (o) => o.event_id === input.event_id && o.run_id === input.run_id,
+      );
+      if (existing) {
+        Object.assign(existing, input);
+      } else {
+        this.observations.push({
+          id: this.id("obs"),
+          created_at: input.created_at ?? new Date().toISOString(),
+          ...input,
+        });
+      }
+    }
+  }
+  async resetAreaResults(areaId: string) {
+    const eventIds = new Set(this.events.filter((e) => e.area_id === areaId).map((e) => e.id));
+    const events = eventIds.size;
+    const runs = this.runs.filter((r) => r.area_id === areaId).length;
+    this.events = this.events.filter((e) => e.area_id !== areaId);
+    this.observations = this.observations.filter((o) => !eventIds.has(o.event_id));
+    this.runs = this.runs.filter((r) => r.area_id !== areaId);
+    const area = this.areas.find((a) => a.id === areaId);
+    if (area) {
+      area.last_scene_date = null;
+      area.last_run_at = null;
+    }
+    return { events, runs };
   }
   async insertEvent(input: Partial<ChangeEventRow> & Pick<ChangeEventRow, "area_id" | "class" | "geometry" | "centroid_lng" | "centroid_lat" | "status">) {
     const now = new Date().toISOString();
@@ -376,6 +453,7 @@ const ENV: ServerEnv = {
   MONITOR_MAX_AREAS_PER_INVOCATION: 2,
   MONITOR_EMAIL_DAILY_CAP: 3,
   MONITOR_MAX_RENDERS_PER_DAY: 40,
+  MONITOR_MAX_EVENTS_PER_RUN: 150,
 };
 
 function square(lng: number, lat: number, size = 0.001): GeoJSON.Polygon {
@@ -685,6 +763,13 @@ test("events: overlapping patch updates counters/persistence, new patch inserts"
       notes: null,
     })),
   };
+  await store.addObservation({
+    event_id: existing.id,
+    run_id: null,
+    scene_date: "2026-05-01",
+    area_ha: 2,
+    confidence: 70,
+  });
   const result = await runMonitorArea(
     area,
     "cron",
@@ -704,7 +789,7 @@ test("events: overlapping patch updates counters/persistence, new patch inserts"
   assert.equal(updated.observations, 2);
   assert.equal(updated.persisted, true);
   assert.equal(updated.last_date, "2026-05-20");
-  assert.equal(store.observations.filter((o) => o.event_id === existing.id).length, 1);
+  assert.equal(store.observations.filter((o) => o.event_id === existing.id).length, 2);
 });
 
 test("false positives stay suppressed: matches update counters but never re-enter the digest", async () => {
@@ -736,6 +821,13 @@ test("false positives stay suppressed: matches update counters but never re-ente
     reviewed_by: "tester",
     reviewed_at: new Date().toISOString(),
     notes: null,
+  });
+  await store.addObservation({
+    event_id: suppressed.id,
+    run_id: null,
+    scene_date: "2026-05-01",
+    area_ha: 2,
+    confidence: 90,
   });
   let digestIds: string[] = [];
   const result = await runMonitorArea(
@@ -1045,6 +1137,222 @@ test("release lock clears the lease and marks its run failed", async () => {
   const updated = store.runs.find((row) => row.id === run.id)!;
   assert.equal(updated.status, "failed");
   assert.equal(updated.error, "Released manually");
+});
+
+// ------------------------------------------------------- batched events stage
+
+function patches(count: number) {
+  const out: ReturnType<typeof patchFeature>[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const lng = 73.7 + (i % 25) * 0.004;
+    const lat = 26.8 + Math.floor(i / 25) * 0.004;
+    out.push(patchFeature(lng, lat));
+  }
+  return out;
+}
+
+test("500 patches under 150 ms latency: chunked writes stay well under 20 s", async () => {
+  const store = new MemoryStore();
+  const area = areaFixture();
+  store.areas.push(area);
+  store.bulkDelayMs = 150;
+  const features = patches(500);
+  const started = Date.now();
+  const result = await runMonitorArea(
+    area,
+    "cron",
+    depsFor(store, {
+      env: { ...ENV, MONITOR_MAX_EVENTS_PER_RUN: 600 },
+      analyzeImpl: async () => artifactWith(features),
+    }),
+    store.settings,
+  );
+  const elapsed = Date.now() - started;
+  assert.equal(result.status, "succeeded");
+  assert.equal(result.newEvents, 500);
+  assert.ok(elapsed < 20_000, `expected <20 s, took ${elapsed} ms`);
+  assert.ok(store.bulkCalls.length <= 20, `too many bulk calls: ${store.bulkCalls.length}`);
+  assert.ok(store.bulkCalls.filter((call) => call === "insertEvents").length <= 5);
+  const timing = store.runs[0].stats?.timing as Record<string, number> | undefined;
+  assert.ok(timing && timing.total_events_ms !== undefined);
+});
+
+test("many-to-one: several patches matching one event keep the largest and write one observation", async () => {
+  const store = new MemoryStore();
+  const area = areaFixture();
+  store.areas.push(area);
+  const event = await store.insertEvent({
+    area_id: area.id,
+    class: "builtup_increase",
+    geometry: square(73.798, 26.898, 0.004),
+    centroid_lng: 73.8,
+    centroid_lat: 26.9,
+    status: "new",
+    confidence: 70,
+    tier: "medium",
+    area_ha: 2,
+    peak_area_ha: 2,
+    first_date: "2026-03-20",
+    last_date: "2026-03-20",
+    observations: 1,
+  });
+  await store.addObservation({
+    event_id: event.id,
+    run_id: null,
+    scene_date: "2026-03-20",
+    area_ha: 3,
+    confidence: 70,
+  });
+  const candidates: GeoJSON.Feature[] = [];
+  for (let i = 0; i < 200; i += 1) {
+    candidates.push(patchFeature(73.8 + i * 0.000001, 26.9 + i * 0.000001, { areaHa: 1 + i * 0.01 }));
+  }
+  const result = await runMonitorArea(
+    area,
+    "cron",
+    depsFor(store, {
+      env: { ...ENV, MONITOR_MAX_EVENTS_PER_RUN: 600 },
+      analyzeImpl: async () => artifactWith(candidates),
+    }),
+    store.settings,
+  );
+  assert.equal(result.newEvents, 0);
+  assert.equal(result.seenEvents, 1);
+  assert.equal(store.events.length, 1);
+  assert.equal(store.observations.filter((o) => o.event_id === event.id).length, 2);
+  assert.ok((store.events[0].area_ha ?? 0) > 2);
+});
+
+test("same-date idempotency: repeats update, create no events and never inflate observations", async () => {
+  const store = new MemoryStore();
+  const area = areaFixture();
+  store.areas.push(area);
+  const run = await store.createRun(area.id, "cron", "events");
+  const candidates = candidatesFromArtifact(
+    { patchVectors: { type: "FeatureCollection", features: patches(5) } } as never,
+    area.classes,
+  );
+  const first = await writeAreaEvents({
+    store,
+    run,
+    areaId: area.id,
+    dateB: "2026-05-20",
+    candidates,
+    maxEvents: 150,
+    deadlineAt: Date.now() + 60_000,
+    clock: () => Date.now(),
+    baseStats: { renders_used: 2 },
+  });
+  const second = await writeAreaEvents({
+    store,
+    run: { ...run, id: "run-second" },
+    areaId: area.id,
+    dateB: "2026-05-20",
+    candidates,
+    maxEvents: 150,
+    deadlineAt: Date.now() + 60_000,
+    clock: () => Date.now(),
+    baseStats: { renders_used: 2 },
+  });
+  assert.equal(first.newCount, 5);
+  assert.equal(second.newCount, 0);
+  assert.equal(second.seenCount, 5);
+  assert.equal(store.events.length, 5);
+  assert.equal(store.observations.length, 5);
+  for (const event of store.events) {
+    assert.equal(event.observations, 1);
+    assert.equal(event.persisted, false);
+  }
+});
+
+test("unique violation never fails a run; the error is logged and counted", async () => {
+  const store = new MemoryStore();
+  const area = areaFixture();
+  store.areas.push(area);
+  store.failObservationUpsert = true;
+  const result = await runMonitorArea(
+    area,
+    "cron",
+    depsFor(store, { analyzeImpl: async () => artifactWith(patches(3)) }),
+    store.settings,
+  );
+  assert.equal(result.status, "succeeded");
+  assert.equal(result.newEvents, 3);
+  assert.ok((store.runs[0].stats?.unique_errors as number) >= 1);
+});
+
+test("cap: stores MONITOR_MAX_EVENTS_PER_RUN and records the remainder", async () => {
+  const store = new MemoryStore();
+  const area = areaFixture();
+  store.areas.push(area);
+  const result = await runMonitorArea(
+    area,
+    "cron",
+    depsFor(store, {
+      env: { ...ENV, MONITOR_MAX_EVENTS_PER_RUN: 150 },
+      analyzeImpl: async () => artifactWith(patches(300)),
+    }),
+    store.settings,
+  );
+  assert.equal(result.newEvents, 150);
+  assert.equal(store.runs[0].stats?.events_below_cap, 150);
+  assert.equal((store.runs[0].stats?.timing as { below_cap?: number }).below_cap, 150);
+});
+
+test("partial finish: budget after the first chunk leaves a succeeded partial run", async () => {
+  const store = new MemoryStore();
+  const area = areaFixture();
+  store.areas.push(area);
+  const base = Date.parse("2026-06-01T00:00:00Z");
+  let clock = base;
+  const deadlineAt = base + 60_000;
+  store.afterBulk = () => {
+    clock = deadlineAt + 1;
+  };
+  const result = await runMonitorArea(
+    area,
+    "cron",
+    depsFor(store, {
+      now: () => new Date(clock),
+      env: { ...ENV, MONITOR_MAX_EVENTS_PER_RUN: 600 },
+      analyzeImpl: async () => artifactWith(patches(250)),
+    }),
+    store.settings,
+    { deadlineAt },
+  );
+  assert.equal(result.status, "succeeded");
+  assert.equal(store.runs[0].stats?.partial, true);
+  assert.equal(store.runs[0].stats?.events_written, 100);
+  assert.equal(store.runs[0].stats?.remaining, 150);
+  assert.equal(result.newEvents, 100);
+});
+
+test("reset results: deletes events/observations/runs and clears the area scene date", async () => {
+  const store = new MemoryStore();
+  const area = areaFixture({ last_scene_date: "2026-05-20", last_run_at: "2026-05-20T00:00:00Z" });
+  store.areas.push(area);
+  const run = await store.createRun(area.id, "cron", "done");
+  const event = await store.insertEvent({
+    area_id: area.id,
+    class: "builtup_increase",
+    geometry: square(73.8, 26.9, 0.001),
+    centroid_lng: 73.8005,
+    centroid_lat: 26.9005,
+    status: "new",
+  });
+  await store.addObservation({
+    event_id: event.id,
+    run_id: run.id,
+    scene_date: "2026-05-20",
+    area_ha: 1,
+    confidence: 80,
+  });
+  const deleted = await store.resetAreaResults(area.id);
+  assert.deepEqual(deleted, { events: 1, runs: 1 });
+  assert.equal(store.events.length, 0);
+  assert.equal(store.observations.length, 0);
+  assert.equal(store.runs.length, 0);
+  assert.equal(area.last_scene_date, null);
 });
 
 // ---------------------------------------------------------------- recipients

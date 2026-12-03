@@ -117,11 +117,11 @@ export default function MonitoringDashboard() {
     from: "",
     to: "",
   });
-  const [sort, setSort] = useState<{ key: "last_seen_at" | "confidence" | "area_ha"; dir: "asc" | "desc" }>({
-    key: "last_seen_at",
-    dir: "desc",
-  });
   const [page, setPage] = useState(0);
+  const [eventRows, setEventRows] = useState<ChangeEventRow[]>([]);
+  const [eventTotal, setEventTotal] = useState(0);
+  const [eventsLoading, setEventsLoading] = useState(false);
+  const pageSize = 20;
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -145,29 +145,40 @@ export default function MonitoringDashboard() {
     if (canView) void load();
   }, [canView, load]);
 
-  const events = useMemo(() => {
-    const rows = summary?.events ?? [];
-    const filtered = rows.filter((event) => {
-      if (filters.areaId && event.area_id !== filters.areaId) return false;
-      if (filters.status && event.status !== filters.status) return false;
-      if (filters.classKey && event.class !== filters.classKey) return false;
-      if (filters.tier && event.tier !== filters.tier) return false;
-      if (filters.from && (event.last_date ?? event.first_date ?? "") < filters.from) return false;
-      if (filters.to && (event.last_date ?? event.first_date ?? "") > filters.to) return false;
-      return true;
-    });
-    const sorted = [...filtered].sort((a, b) => {
-      const direction = sort.dir === "asc" ? 1 : -1;
-      if (sort.key === "confidence") return ((a.confidence ?? 0) - (b.confidence ?? 0)) * direction;
-      if (sort.key === "area_ha") return ((a.area_ha ?? 0) - (b.area_ha ?? 0)) * direction;
-      return (Date.parse(a.last_seen_at ?? a.first_detected_at) - Date.parse(b.last_seen_at ?? b.first_detected_at)) * direction;
-    });
-    return sorted;
-  }, [summary, filters, sort]);
+  const loadEvents = useCallback(async () => {
+    setEventsLoading(true);
+    try {
+      const params = new URLSearchParams({
+        limit: String(pageSize),
+        offset: String(page * pageSize),
+      });
+      if (filters.areaId) params.set("areaId", filters.areaId);
+      if (filters.status) params.set("status", filters.status);
+      if (filters.classKey) params.set("classKey", filters.classKey);
+      if (filters.tier) params.set("tier", filters.tier);
+      if (filters.from) params.set("from", filters.from);
+      if (filters.to) params.set("to", filters.to);
+      const body = await api<{ items: ChangeEventRow[]; total: number }>(
+        `/api/monitor/events?${params.toString()}`,
+      );
+      setEventRows(body.items);
+      setEventTotal(body.total);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't load events.");
+      setEventRows([]);
+      setEventTotal(0);
+    } finally {
+      setEventsLoading(false);
+    }
+  }, [filters, page]);
 
-  const pageCount = Math.max(1, Math.ceil(events.length / 20));
+  useEffect(() => {
+    if (canView && tab === "overview") void loadEvents();
+  }, [canView, tab, loadEvents]);
+
+  const pageCount = Math.max(1, Math.ceil(eventTotal / pageSize));
   const currentPage = Math.min(page, pageCount - 1);
-  const pageRows = events.slice(currentPage * 20, currentPage * 20 + 20);
+  const pageRows = eventRows;
   const areaById = useMemo(
     () => new Map((summary?.areas ?? []).map((area) => [area.id, area])),
     [summary],
@@ -419,7 +430,9 @@ export default function MonitoringDashboard() {
                       className="h-6 rounded border border-border bg-surface px-1 text-[11px] text-text"
                     />
                   </label>
-                  <span className="ml-auto text-[10px] text-muted">{events.length} events</span>
+                  <span className="ml-auto text-[10px] text-muted">
+                    {eventsLoading ? "Loading…" : `${eventTotal} events`}
+                  </span>
                 </div>
 
                 <div className="overflow-x-auto">
@@ -428,25 +441,9 @@ export default function MonitoringDashboard() {
                       <tr className="text-left text-[10px] uppercase tracking-wide text-muted">
                         <th className="px-2 py-1">Change</th>
                         <th className="px-2 py-1">Area</th>
-                        <th className="px-2 py-1">
-                          <button
-                            type="button"
-                            className="uppercase tracking-wide"
-                            onClick={() => setSort((s) => ({ key: "area_ha", dir: s.key === "area_ha" && s.dir === "desc" ? "asc" : "desc" }))}
-                          >
-                            ha {sort.key === "area_ha" ? (sort.dir === "desc" ? "↓" : "↑") : ""}
-                          </button>
-                        </th>
+                        <th className="px-2 py-1">ha</th>
                         <th className="px-2 py-1">Confidence</th>
-                        <th className="px-2 py-1">
-                          <button
-                            type="button"
-                            className="uppercase tracking-wide"
-                            onClick={() => setSort((s) => ({ key: "last_seen_at", dir: s.key === "last_seen_at" && s.dir === "desc" ? "asc" : "desc" }))}
-                          >
-                            Last seen {sort.key === "last_seen_at" ? (sort.dir === "desc" ? "↓" : "↑") : ""}
-                          </button>
-                        </th>
+                        <th className="px-2 py-1">Last seen</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -508,7 +505,10 @@ export default function MonitoringDashboard() {
             shapes={shapes}
             savedShapes={savedShapes}
             onMutate={mutation}
-            onRefresh={() => void load()}
+            onRefresh={() => {
+              void load();
+              void loadEvents();
+            }}
             latestRuns={latestByArea}
           />
         )}
@@ -583,6 +583,36 @@ function AreasTab({
   const [editing, setEditing] = useState<WatchArea | null>(null);
   const [runningId, setRunningId] = useState<string | null>(null);
   const [results, setResults] = useState<Record<string, string>>({});
+
+  const resetResults = async (area: WatchArea) => {
+    setResults((current) => ({ ...current, [area.id]: "Loading counts…" }));
+    try {
+      const counts = await api<{ events: number; runs: number }>(`/api/monitor/areas/${area.id}/reset`);
+      if (
+        !window.confirm(
+          `Delete ${counts.events} events, their observations and ${counts.runs} runs for ${area.name}? This cannot be undone.`,
+        )
+      ) {
+        setResults((current) => ({ ...current, [area.id]: "" }));
+        return;
+      }
+      const deleted = await api<{ events: number; runs: number }>(
+        `/api/monitor/areas/${area.id}/reset`,
+        { method: "POST" },
+      );
+      setResults((current) => ({
+        ...current,
+        [area.id]: `Reset: deleted ${deleted.events} events and ${deleted.runs} runs.`,
+      }));
+    } catch (error) {
+      setResults((current) => ({
+        ...current,
+        [area.id]: error instanceof Error ? error.message : "Reset failed.",
+      }));
+    } finally {
+      onRefresh();
+    }
+  };
 
   const releaseLock = async (area: WatchArea) => {
     if (!window.confirm(`Release the lock on ${area.name}? Its running run is marked failed.`)) return;
@@ -763,6 +793,14 @@ function AreasTab({
                       </Button>
                       <Button
                         size="sm"
+                        className="h-6 px-1.5 text-[10px]"
+                        disabled={busy === `reset-${area.id}` || runningId === area.id}
+                        onClick={() => void resetResults(area)}
+                      >
+                        Reset results
+                      </Button>
+                      <Button
+                        size="sm"
                         className="h-6 px-1.5 text-[10px] text-danger"
                         disabled={busy === `delete-${area.id}`}
                         onClick={() => {
@@ -825,7 +863,7 @@ const AREA_DEFAULTS = {
   cadenceDays: 14,
   baselineDays: 45,
   preset: "medium" as (typeof PRESETS)[number],
-  minPatchHa: 0.1,
+  minPatchHa: 0.25,
   enabled: true,
 };
 

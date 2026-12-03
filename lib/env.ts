@@ -216,6 +216,8 @@ const baseSchema = z.object({
   MONITOR_EMAIL_DAILY_CAP: z.coerce.number().int().min(0).max(50).default(3),
   /** Renders monitoring may spend per UTC day, reserved on top of the user budget. */
   MONITOR_MAX_RENDERS_PER_DAY: z.coerce.number().int().min(0).default(40),
+  /** Stored events per area run; the rest are counted in stats.events_below_cap. */
+  MONITOR_MAX_EVENTS_PER_RUN: z.coerce.number().int().min(1).max(1000).default(150),
 });
 
 /** Strict shape used when NEXT_PUBLIC_DATA_SOURCE=cdse — credentials are mandatory. */
@@ -300,6 +302,7 @@ export interface ServerEnv {
   MONITOR_MAX_AREAS_PER_INVOCATION: number;
   MONITOR_EMAIL_DAILY_CAP: number;
   MONITOR_MAX_RENDERS_PER_DAY: number;
+  MONITOR_MAX_EVENTS_PER_RUN: number;
 }
 
 /**
