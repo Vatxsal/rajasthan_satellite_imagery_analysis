@@ -156,6 +156,7 @@ All Copernicus, Gemini and email calls are **server-side**; the browser never se
 | `MONITOR_MAX_AREAS_PER_INVOCATION` | server | `2` | Watch areas claimed and analysed per invocation |
 | `MONITOR_EMAIL_DAILY_CAP` | server | `3` | Monitoring digest emails per UTC day (events stay unmarked when reached) |
 | `MONITOR_MAX_RENDERS_PER_DAY` | server | `40` | Renders monitoring may spend per UTC day, kept far below the user budget |
+| `MONITOR_MAX_EVENTS_PER_RUN` | server | `150` | Stored events per area run (highest confidence × area first; the remainder is counted in `stats.events_below_cap`) |
 
 🔒 = secret. On Vercel mark secrets **Sensitive**, keep `NEXT_PUBLIC_*` as **Config** (Vercel refuses to hide public values), paste values **without quotes**, and redeploy after every change.
 
@@ -362,6 +363,20 @@ patches by geometry, stores before/after evidence, and emails one digest per run
 
 **Failures** are recorded with a sanitised message; the next retry is `min(2^failures h, 48 h)`.
 After 5 consecutive failures the area is disabled and **one** admin notice is sent.
+
+Event persistence is batched: all area events + observations are read once, patches are
+matched in memory with an rbush spatial index (many-to-one keeps the largest patch), and writes
+run in chunks of 100 with an `stats.events_written` checkpoint. A run that exhausts the budget after
+a chunk finishes `succeeded` with `stats.partial=true` and the remaining count; unique violations
+are upserted/logged, never fatal. Only `MONITOR_MAX_EVENTS_PER_RUN` events are stored per run
+(highest confidence × area) with the rest counted in `stats.events_below_cap`. Observations/
+`persisted` follow **distinct scene dates**, so re-running the same dates is idempotent. 
+
+**Reset results** in the Areas tab (SSO, confirmation shows counts) deletes an area's events,
+observations and runs and clears `last_scene_date`/`last_run_at` for a clean restart. The Overview
+table uses server-side pagination and the exact server total (not a 400-row client cap); "N area(s)
+failing" counts only areas whose last run failed. Defaults for new areas are 0.25 ha minimum patch,
+medium preset and built-up + vegetation-loss classes.
 
 **Digests.** With `admin_digest_enabled`, one email per run goes to `EMAIL_FIXED_RECIPIENT`
 (capped by `MONITOR_EMAIL_DAILY_CAP`; when the cap is reached nothing is marked, so events go out

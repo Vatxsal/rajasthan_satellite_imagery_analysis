@@ -43,7 +43,7 @@ const baseAreaSchema = z.object({
     .number()
     .min(MONITOR_LIMITS.minPatchMin)
     .max(MONITOR_LIMITS.minPatchMax)
-    .default(0.1),
+    .default(0.25),
   classes: z
     .array(z.enum(MONITOR_CLASS_KEYS))
     .min(1, "Choose at least one class")

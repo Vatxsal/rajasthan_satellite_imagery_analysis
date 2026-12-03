@@ -22,7 +22,7 @@ import {
   toDbPreset,
   toUiPreset,
 } from "../lib/monitor/constants";
-import { mapPostgrestError } from "../lib/monitor/store";
+import { createMonitorStore, mapPostgrestError } from "../lib/monitor/store";
 import { areaUpdateSchema } from "../lib/monitor/validate";
 
 const SQL = readFileSync(
@@ -300,4 +300,22 @@ test("dashboard shows the empty state and read-only admin mailbox copy", () => {
   assert.match(dashboard, /Read-only|read-only/);
   assert.match(dashboard, /Release lock/);
   assert.match(dashboard, /lock expires in/);
+});
+
+test("events pagination keeps limit/offset and the exact server total", async () => {
+  let url = "";
+  const store = createMonitorStore(
+    { url: "https://project.supabase.co", serviceRoleKey: "service-role" },
+    (async (input: RequestInfo | URL) => {
+      url = String(input);
+      return new Response(JSON.stringify([{ id: "e1" }]), {
+        status: 200,
+        headers: { "content-range": "40-59/476" },
+      });
+    }) as typeof fetch,
+  );
+  const page = await store.queryEvents({}, 20, 40);
+  assert.equal(page.total, 476);
+  assert.match(url, /limit=20/);
+  assert.match(url, /offset=40/);
 });

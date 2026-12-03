@@ -39,7 +39,7 @@ create table if not exists public.watch_areas (
   cadence_days integer not null default 14,
   baseline_days integer not null default 45,
   preset text not null default 'medium',
-  min_patch_ha numeric not null default 0.1,
+  min_patch_ha numeric not null default 0.25,
   next_run_at timestamptz not null default now(),
   last_run_at timestamptz,
   last_scene_date date,

@@ -173,6 +173,9 @@ function logPostgrestFailure(table: string, status: number, failure: PostgrestFa
 
 type Query = Record<string, string | number | boolean | undefined>;
 
+/** Bulk write chunk size (PostgREST payloads and per-row PATCH batches). */
+export const MONITOR_WRITE_CHUNK = 100;
+
 export interface EventFilters {
   areaId?: string;
   status?: string;
@@ -212,6 +215,8 @@ export interface MonitorStore {
   rendersToday(dayStartIso: string): Promise<number>;
 
   listAreaEvents(areaId: string): Promise<ChangeEventRow[]>;
+  /** All events that can receive a patch match (false positives excluded). */
+  listMatchableEvents(areaId: string): Promise<ChangeEventRow[]>;
   insertEvent(
     input: Omit<ChangeEventRow, "id" | "created_at" | "updated_at" | "first_detected_at"> & {
       first_detected_at?: string;
@@ -228,6 +233,16 @@ export interface MonitorStore {
     input: Omit<EventObservation, "id" | "created_at"> & { created_at?: string },
   ): Promise<void>;
   listObservations(eventId: string): Promise<EventObservation[]>;
+  /** Observations for many events in one (chunked) round trip. */
+  listObservationsForEvents(eventIds: string[]): Promise<EventObservation[]>;
+  bulkInsertEvents(
+    rows: Array<Omit<ChangeEventRow, "id" | "created_at" | "updated_at" | "first_detected_at"> & { first_detected_at?: string }>,
+  ): Promise<ChangeEventRow[]>;
+  bulkUpdateEvents(updates: Array<{ id: string; patch: Partial<ChangeEventRow> }>): Promise<void>;
+  bulkUpsertObservations(
+    rows: Array<Omit<EventObservation, "id" | "created_at"> & { created_at?: string }>,
+  ): Promise<void>;
+  resetAreaResults(areaId: string): Promise<{ events: number; runs: number }>;
 
   listRecipients(role?: string, activeOnly?: boolean): Promise<AlertRecipient[]>;
   addRecipient(input: Partial<AlertRecipient> & Pick<AlertRecipient, "email" | "role">): Promise<AlertRecipient>;
@@ -529,6 +544,15 @@ export function createMonitorStore(
       return body ?? [];
     },
 
+    async listMatchableEvents(areaId) {
+      const body = (await rest(
+        `/change_events?area_id=eq.${encodeURIComponent(
+          areaId,
+        )}&status=neq.false_positive&select=*&limit=5000`,
+      )) as ChangeEventRow[] | null;
+      return body ?? [];
+    },
+
     async insertEvent(input) {
       const body = (await rest("/change_events", {
         method: "POST",
@@ -594,6 +618,95 @@ export function createMonitorStore(
         `/event_observations?event_id=eq.${encodeURIComponent(eventId)}&select=*&order=scene_date.asc&limit=500`,
       )) as EventObservation[] | null;
       return body ?? [];
+    },
+
+    async listObservationsForEvents(eventIds) {
+      const unique = [...new Set(eventIds)];
+      const out: EventObservation[] = [];
+      for (let i = 0; i < unique.length; i += MONITOR_WRITE_CHUNK) {
+        const chunk = unique.slice(i, i + MONITOR_WRITE_CHUNK);
+        const body = (await rest(
+          `/event_observations?event_id=in.(${chunk.join(",")})&select=*&limit=20000`,
+        )) as EventObservation[] | null;
+        if (Array.isArray(body)) out.push(...body);
+      }
+      return out;
+    },
+
+    async bulkInsertEvents(rows) {
+      if (rows.length === 0) return [];
+      const body = (await rest("/change_events", {
+        method: "POST",
+        body: JSON.stringify(rows),
+      })) as ChangeEventRow[] | null;
+      return Array.isArray(body) ? body : [];
+    },
+
+    async bulkUpdateEvents(updates) {
+      for (let i = 0; i < updates.length; i += MONITOR_WRITE_CHUNK) {
+        const chunk = updates.slice(i, i + MONITOR_WRITE_CHUNK);
+        await Promise.all(
+          chunk.map((update) =>
+            rest(`/change_events?id=eq.${encodeURIComponent(update.id)}`, {
+              method: "PATCH",
+              body: JSON.stringify({
+                ...update.patch,
+                updated_at: new Date().toISOString(),
+              }),
+              headers: { Prefer: "return=minimal" },
+            }),
+          ),
+        );
+      }
+    },
+
+    async bulkUpsertObservations(rows) {
+      if (rows.length === 0) return;
+      for (let i = 0; i < rows.length; i += MONITOR_WRITE_CHUNK) {
+        const chunk = rows.slice(i, i + MONITOR_WRITE_CHUNK);
+        await rest("/event_observations?on_conflict=event_id,run_id", {
+          method: "POST",
+          body: JSON.stringify(
+            chunk.map((row) => ({ created_at: new Date().toISOString(), ...row })),
+          ),
+          headers: {
+            Prefer: "resolution=merge-duplicates,return=minimal",
+          },
+        });
+      }
+    },
+
+    async resetAreaResults(areaId) {
+      // Explicit observation delete keeps old databases without ON DELETE
+      // CASCADE clean too; events are removed afterwards.
+      const existing = (await rest(
+        `/change_events?area_id=eq.${encodeURIComponent(areaId)}&select=id&limit=5000`,
+      )) as Array<{ id: string }> | null;
+      const ids = (existing ?? []).map((row) => row.id);
+      for (let i = 0; i < ids.length; i += MONITOR_WRITE_CHUNK) {
+        const chunk = ids.slice(i, i + MONITOR_WRITE_CHUNK);
+        await rest(`/event_observations?event_id=in.(${chunk.join(",")})`, {
+          method: "DELETE",
+          headers: { Prefer: "return=minimal" },
+        });
+      }
+      const events = (await rest(
+        `/change_events?area_id=eq.${encodeURIComponent(areaId)}&select=id`,
+        { method: "DELETE" },
+      )) as Array<{ id: string }> | null;
+      const runs = (await rest(
+        `/monitor_runs?area_id=eq.${encodeURIComponent(areaId)}&select=id`,
+        { method: "DELETE" },
+      )) as Array<{ id: string }> | null;
+      await rest(`/watch_areas?id=eq.${encodeURIComponent(areaId)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ last_scene_date: null, last_run_at: null }),
+        headers: { Prefer: "return=minimal" },
+      });
+      return {
+        events: Array.isArray(events) ? events.length : 0,
+        runs: Array.isArray(runs) ? runs.length : 0,
+      };
     },
 
     async listRecipients(role, activeOnly) {

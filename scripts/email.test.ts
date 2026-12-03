@@ -99,6 +99,7 @@ function envFixture(overrides: Partial<ServerEnv> = {}): ServerEnv {
     MONITOR_MAX_AREAS_PER_INVOCATION: 2,
     MONITOR_EMAIL_DAILY_CAP: 3,
     MONITOR_MAX_RENDERS_PER_DAY: 40,
+    MONITOR_MAX_EVENTS_PER_RUN: 150,
     ...overrides,
   };
 }
