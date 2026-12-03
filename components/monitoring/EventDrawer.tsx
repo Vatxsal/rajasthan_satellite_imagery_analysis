@@ -1,11 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { X } from "lucide-react";
 import Button from "@/components/ui/Button";
 import { cn } from "@/components/ui/cn";
 import { plainClassKey } from "@/lib/monitor/plan";
+import { chartGeometry } from "@/lib/monitor/chart";
+import { bboxFromGeometry } from "@/lib/cdse/geometry";
+import { paddedEventBbox, ringToPercent } from "@/lib/monitor/evidenceGeometry";
 import { districtsFc, tehsilsFc } from "@/lib/data/boundaries";
 import type {
   EventObservation,
@@ -25,22 +28,52 @@ const STATUS_LABEL: Record<string, string> = {
 function ObservationChart({ observations }: { observations: EventObservation[] }) {
   const points = observations
     .filter((row) => typeof row.area_ha === "number")
-    .map((row) => ({ date: row.scene_date ?? row.created_at.slice(0, 10), value: row.area_ha ?? 0 }));
-  if (points.length < 2) {
-    return <p className="text-[11px] text-muted">Not enough observations for a trend yet.</p>;
+    .map((row) => ({ date: row.scene_date ?? row.created_at.slice(0, 10), value: row.area_ha ?? 0 }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const geo = chartGeometry(points, 320, 104);
+  if (points.length === 0) {
+    return <p className="text-[11px] text-muted">No observations yet.</p>;
   }
-  const width = 300;
-  const height = 70;
-  const max = Math.max(...points.map((p) => p.value), 0.01);
-  const step = width / Math.max(points.length - 1, 1);
-  const path = points
-    .map((point, index) => `${index === 0 ? "M" : "L"}${(index * step).toFixed(1)},${(height - (point.value / max) * (height - 8) - 4).toFixed(1)}`)
-    .join(" ");
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="h-[70px] w-full" role="img" aria-label="Area over time">
-      <path d={`${path} L${width},${height} L0,${height} Z`} fill="var(--accent-soft, #dbeafe)" opacity="0.6" />
-      <path d={path} fill="none" stroke="var(--accent, #1d4ed8)" strokeWidth="2" />
-    </svg>
+    <div>
+      <svg
+        viewBox={`0 0 ${geo.width} ${geo.height}`}
+        className="h-[104px] w-full"
+        role="img"
+        aria-label="Area over time"
+      >
+        {geo.yTicks.map((tick) => (
+          <g key={tick.value}>
+            <line x1={34} x2={geo.width - 10} y1={tick.y} y2={tick.y} stroke="#e2e8f0" strokeWidth={1} />
+            <text x={30} y={tick.y + 3} textAnchor="end" fontSize={8} fill="#64748b">
+              {tick.label}
+            </text>
+          </g>
+        ))}
+        {geo.areaPath && <path d={geo.areaPath} fill="#dbeafe" opacity={0.7} />}
+        {geo.linePath && (
+          <path d={geo.linePath} fill="none" stroke="#1d4ed8" strokeWidth={2} strokeLinejoin="round" />
+        )}
+        {geo.points.map((point) => (
+          <circle key={`${point.date}-${point.x}`} cx={point.x} cy={point.y} r={3} fill="#1d4ed8">
+            <title>{`${point.date}: ${point.value.toFixed(2)} ha`}</title>
+          </circle>
+        ))}
+        {geo.xLabels.map((label, index) => (
+          <text
+            key={`${label.date}-${index}`}
+            x={label.x}
+            y={geo.height - 6}
+            textAnchor={index === 0 ? "start" : index === geo.xLabels.length - 1 ? "end" : "middle"}
+            fontSize={8}
+            fill="#64748b"
+          >
+            {label.date}
+          </text>
+        ))}
+      </svg>
+      {points.length === 1 && <p className="text-[10px] text-muted">Seen once</p>}
+    </div>
   );
 }
 
@@ -67,6 +100,12 @@ export default function EventDrawer({
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [split, setSplit] = useState(50);
+  const [outline, setOutline] = useState(true);
+  const [evidence, setEvidence] = useState<{ beforeUrl: string; afterUrl: string } | null>(null);
+  const [evidenceLoading, setEvidenceLoading] = useState(false);
+  const [evidenceError, setEvidenceError] = useState<string | null>(null);
+  const [evidencePu, setEvidencePu] = useState<number | null>(null);
+  const autoEvidence = useRef(false);
 
   const load = useCallback(async () => {
     try {
@@ -87,6 +126,40 @@ export default function EventDrawer({
   useEffect(() => {
     void load();
   }, [load]);
+
+  const generateEvidence = useCallback(async () => {
+    setEvidenceLoading(true);
+    setEvidenceError(null);
+    try {
+      const response = await fetch(`/api/monitor/events/${eventId}/evidence`, {
+        method: "POST",
+        credentials: "same-origin",
+      });
+      const body = (await response.json().catch(() => null)) as {
+        beforeUrl?: string;
+        afterUrl?: string;
+        puEstimate?: number;
+        message?: string;
+      } | null;
+      if (!response.ok || !body?.beforeUrl || !body?.afterUrl) {
+        throw new Error(body?.message ?? "Could not generate evidence images.");
+      }
+      setEvidence({ beforeUrl: body.beforeUrl, afterUrl: body.afterUrl });
+      setEvidencePu(body.puEstimate ?? null);
+      onChanged();
+    } catch (err) {
+      setEvidenceError(err instanceof Error ? err.message : "Could not generate evidence images.");
+    } finally {
+      setEvidenceLoading(false);
+    }
+  }, [eventId, onChanged]);
+
+  useEffect(() => {
+    if (event && !event.before_path && !event.after_path && !autoEvidence.current) {
+      autoEvidence.current = true;
+      void generateEvidence();
+    }
+  }, [event, generateEvidence]);
 
   const area = useMemo(
     () => (event ? areas.find((row) => row.id === event.area_id) ?? null : null),
@@ -134,7 +207,6 @@ export default function EventDrawer({
     );
   }
 
-  const hasEvidence = Boolean(event.before_path || event.after_path);
   const canSendAuthority =
     settings?.authority_alerts_enabled === true && authorityConfigured;
   const linkedId = (() => {
@@ -177,28 +249,42 @@ export default function EventDrawer({
         <div className="flex flex-col gap-4 p-4">
           {error && <p className="rounded border border-danger/30 bg-danger/10 px-2 py-1 text-[11px] text-danger">{error}</p>}
 
-          {hasEvidence ? (
+          {(event.before_path || event.after_path || evidence) ? (
             <div className="relative overflow-hidden rounded border border-border">
-              {event.after_path && (
-                <img
-                  src={`/api/monitor/evidence/${event.id}/after`}
-                  alt={`After ${event.last_date ?? ""}`}
-                  className="h-44 w-full object-cover"
-                />
-              )}
-              {event.before_path && (
-                <img
-                  src={`/api/monitor/evidence/${event.id}/before`}
-                  alt={`Before ${event.first_date ?? ""}`}
-                  className="absolute inset-0 h-44 w-full object-cover"
-                  style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}
-                />
-              )}
-              <div className="absolute bottom-1 left-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white">
-                {event.before_path ? `before · ${event.first_date ?? ""}` : "after only"}
+              <img
+                src={evidence?.afterUrl ?? `/api/monitor/evidence/${event.id}/after`}
+                alt={`After ${event.last_date ?? ""}`}
+                className="h-48 w-full object-cover"
+              />
+              <img
+                src={evidence?.beforeUrl ?? `/api/monitor/evidence/${event.id}/before`}
+                alt={`Before ${event.first_date ?? ""}`}
+                className="absolute inset-0 h-48 w-full object-cover"
+                style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}
+              />
+              {outline && event.geometry.type === "Polygon" && (() => {
+                const bbox = bboxFromGeometry(event.geometry);
+                if (!bbox) return null;
+                const ring = ringToPercent(
+                  (event.geometry as GeoJSON.Polygon).coordinates[0] ?? [],
+                  paddedEventBbox(bbox),
+                );
+                return (
+                  <svg
+                    viewBox="0 0 100 100"
+                    preserveAspectRatio="none"
+                    className="pointer-events-none absolute inset-0 h-48 w-full"
+                    aria-hidden
+                  >
+                    <polygon points={ring} fill="none" stroke="#facc15" strokeWidth={0.8} />
+                  </svg>
+                );
+              })()}
+              <div className="absolute left-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white">
+                Before · {event.first_date ?? "—"}
               </div>
-              <div className="absolute bottom-1 right-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white">
-                after · {event.last_date ?? ""}
+              <div className="absolute right-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white">
+                After · {event.last_date ?? "—"}
               </div>
               <input
                 type="range"
@@ -209,11 +295,40 @@ export default function EventDrawer({
                 aria-label="Before/after swipe"
                 className="absolute bottom-0 left-0 w-full accent-accent"
               />
+              <label className="absolute bottom-5 left-1 flex items-center gap-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white">
+                <input type="checkbox" checked={outline} onChange={(e) => setOutline(e.target.checked)} />
+                Outline
+              </label>
+              {evidencePu !== null && (
+                <p className="absolute bottom-1 right-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white">
+                  About {evidencePu.toFixed(2)} PU
+                </p>
+              )}
             </div>
           ) : (
-            <p className="rounded border border-border bg-surface-2 px-2 py-1 text-[11px] text-muted">
-              No evidence images for this event yet (new detections get them on the next run).
-            </p>
+            <div className="rounded border border-border bg-surface-2 px-2 py-2 text-[11px] text-muted">
+              {evidenceLoading ? (
+                <p>Generating before/after images… (about 3 PU)</p>
+              ) : (
+                <>
+                  <p>
+                    {evidenceError ??
+                      "No evidence images yet. Generate them from the last successful run's dates."}
+                  </p>
+                  <div className="mt-1 flex items-center gap-2">
+                    <Button
+                      size="sm"
+                      className="h-6 px-2 text-[10px]"
+                      disabled={evidenceLoading}
+                      onClick={() => void generateEvidence()}
+                    >
+                      Generate evidence
+                    </Button>
+                    <span className="text-[10px]">About 3 PU · 30/hour</span>
+                  </div>
+                </>
+              )}
+            </div>
           )}
 
           <div className="grid grid-cols-2 gap-2 text-[11px]">

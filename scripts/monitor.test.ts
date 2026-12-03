@@ -15,6 +15,7 @@ import {
 } from "../lib/monitor/plan";
 import { candidatesFromArtifact } from "../lib/monitor/engine";
 import { writeAreaEvents } from "../lib/monitor/eventsBatch";
+import { generateEventEvidence } from "../lib/monitor/evidenceService";
 import { isLeaseActive, leaseRemainingMinutes } from "../lib/monitor/constants";
 import {
   adminRepairPlan,
@@ -1353,6 +1354,58 @@ test("reset results: deletes events/observations/runs and clears the area scene 
   assert.equal(store.observations.length, 0);
   assert.equal(store.runs.length, 0);
   assert.equal(area.last_scene_date, null);
+});
+
+test("evidence service: renders missing images once, then serves the cached paths", async () => {
+  const store = new MemoryStore();
+  const area = areaFixture();
+  store.areas.push(area);
+  const event = await store.insertEvent({
+    area_id: area.id,
+    class: "builtup_increase",
+    geometry: square(73.8, 26.9, 0.001),
+    centroid_lng: 73.8005,
+    centroid_lat: 26.9005,
+    status: "new",
+    first_date: "2026-03-20",
+    last_date: "2026-05-20",
+  });
+  const run = await store.createRun(area.id, "cron", "done");
+  await store.updateRun(run.id, { date_a: "2026-03-20", date_b: "2026-05-20" });
+  let calls = 0;
+  const capture = async (
+    _store: MonitorStore,
+    _area: WatchArea,
+    _id: string,
+    bbox: [number, number, number, number],
+    dateA: string,
+    dateB: string,
+  ) => {
+    calls += 1;
+    assert.equal(dateA, "2026-03-20");
+    assert.equal(dateB, "2026-05-20");
+    assert.ok(bbox[0] <= 73.8 && bbox[2] >= 73.801);
+    return { beforePath: "area/before.jpg", afterPath: "area/after.jpg" };
+  };
+  const first = await generateEventEvidence({
+    store,
+    area,
+    event,
+    run,
+    capture: capture as never,
+  });
+  assert.equal(first.cached, false);
+  assert.equal(calls, 1);
+  const second = await generateEventEvidence({
+    store,
+    area,
+    event: { ...event, before_path: "area/before.jpg", after_path: "area/after.jpg" },
+    run,
+    capture: capture as never,
+  });
+  assert.equal(second.cached, true);
+  assert.equal(calls, 1);
+  assert.equal(store.events[0].before_path, "area/before.jpg");
 });
 
 // ---------------------------------------------------------------- recipients
