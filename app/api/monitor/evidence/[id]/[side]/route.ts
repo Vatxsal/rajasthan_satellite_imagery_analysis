@@ -26,7 +26,7 @@ export async function GET(
     const buffer = await access.store.downloadObject(MONITOR_EVIDENCE_BUCKET, path);
     return binaryStreamResponse(buffer, {
       "Content-Type": "image/jpeg",
-      "Cache-Control": "private, max-age=300",
+      "Cache-Control": "private, max-age=86400",
       "Content-Disposition": `inline; filename="${params.side}.jpg"`,
       "X-Content-Type-Options": "nosniff",
     });

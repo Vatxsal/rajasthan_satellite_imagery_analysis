@@ -204,7 +204,13 @@ class MemoryStore implements MonitorStore {
     if (run) Object.assign(run, patch);
   }
   async listRuns(areaId: string | null, limit: number) {
-    return this.runs.filter((r) => !areaId || r.area_id === areaId).slice(0, limit);
+    return [...this.runs]
+      .filter((r) => !areaId || r.area_id === areaId)
+      .sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at))
+      .slice(0, limit);
+  }
+  async getRun(id: string) {
+    return this.runs.find((r) => r.id === id) ?? null;
   }
   async rendersToday() {
     return this.rendersTodayValue;
@@ -1391,7 +1397,6 @@ test("evidence service: renders missing images once, then serves the cached path
     store,
     area,
     event,
-    run,
     capture: capture as never,
   });
   assert.equal(first.cached, false);
@@ -1400,12 +1405,86 @@ test("evidence service: renders missing images once, then serves the cached path
     store,
     area,
     event: { ...event, before_path: "area/before.jpg", after_path: "area/after.jpg" },
-    run,
     capture: capture as never,
   });
   assert.equal(second.cached, true);
   assert.equal(calls, 1);
   assert.equal(store.events[0].before_path, "area/before.jpg");
+});
+
+test("evidence dates: first run date_a + last run date_b, with area fallback", async () => {
+  const store = new MemoryStore();
+  const area = areaFixture();
+  store.areas.push(area);
+  const first = await store.createRun(area.id, "cron", "done");
+  await store.updateRun(first.id, {
+    date_a: "2025-11-29",
+    date_b: "2026-01-10",
+    started_at: "2026-01-01T00:00:00Z",
+  });
+  const last = await store.createRun(area.id, "cron", "done");
+  await store.updateRun(last.id, {
+    date_a: "2026-10-18",
+    date_b: "2026-12-02",
+    started_at: "2026-12-02T00:00:00Z",
+  });
+  const { resolveEvidenceDates } = await import("../lib/monitor/evidenceService");
+  const dates = await resolveEvidenceDates(store, {
+    area_id: area.id,
+    first_run_id: first.id,
+    last_run_id: last.id,
+    evidence: {},
+  });
+  assert.equal(dates?.dateA, "2025-11-29");
+  assert.equal(dates?.dateB, "2026-12-02");
+  const fallback = await resolveEvidenceDates(store, {
+    area_id: area.id,
+    first_run_id: null,
+    last_run_id: null,
+    evidence: {},
+  });
+  assert.equal(fallback?.dateA, "2026-10-18");
+  assert.equal(fallback?.dateB, "2026-12-02");
+});
+
+test("evidence: same dates and failed uploads never save paths", async () => {
+  const store = new MemoryStore();
+  const area = areaFixture();
+  store.areas.push(area);
+  const run = await store.createRun(area.id, "cron", "done");
+  await store.updateRun(run.id, { date_a: "2026-12-02", date_b: "2026-12-02" });
+  const event = await store.insertEvent({
+    area_id: area.id,
+    class: "builtup_increase",
+    geometry: square(73.8, 26.9, 0.001),
+    centroid_lng: 73.8005,
+    centroid_lat: 26.9005,
+    status: "new",
+  });
+  await assert.rejects(
+    generateEventEvidence({
+      store,
+      area,
+      event,
+      capture: (async () => ({ beforePath: "a/b.jpg", afterPath: "a/c.jpg" })) as never,
+    }),
+    /Same date/,
+  );
+  await store.updateRun(run.id, { date_a: "2026-10-18", date_b: "2026-12-02" });
+  await assert.rejects(
+    generateEventEvidence({
+      store,
+      area,
+      event,
+      capture: (async () => {
+        throw new Error("upload failed");
+      }) as never,
+    }),
+    /upload failed/,
+  );
+  const row = store.events.find((item) => item.id === event.id)!;
+  assert.equal(row.before_path, null);
+  assert.equal(row.after_path, null);
 });
 
 // ---------------------------------------------------------------- recipients

@@ -115,9 +115,9 @@ export default function MonitorMap({
   areaFilter,
   selectedEventId,
   selectedArea,
-  imageryDate,
   onSelectEvent,
   onSelectArea,
+  onCompareDates,
 }: {
   areas: WatchArea[];
   events: ChangeEventRow[];
@@ -130,6 +130,7 @@ export default function MonitorMap({
   imageryDate?: string | null;
   onSelectEvent: (id: string) => void;
   onSelectArea: (id: string) => void;
+  onCompareDates?: () => void;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -140,6 +141,12 @@ export default function MonitorMap({
   const [basemap, setBasemap] = useState<"map" | "satellite">("map");
   const [imageryOn, setImageryOn] = useState(false);
   const [imageryOpacity, setImageryOpacity] = useState(0.75);
+  const [imageryMeta, setImageryMeta] = useState<{
+    loading: boolean;
+    error: string | null;
+    date: string | null;
+    cloud: number | null;
+  }>({ loading: false, error: null, date: null, cloud: null });
   const [zoom, setZoom] = useState(5.2);
   const areaMarkersRef = useRef<maplibregl.Marker[]>([]);
   const clusterMarkersRef = useRef<maplibregl.Marker[]>([]);
@@ -465,29 +472,87 @@ export default function MonitorMap({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !map.isStyleLoaded()) return;
-    if (!imageryOn || !selectedArea || !imageryDate) {
+    if (!map) return;
+    let cancelled = false;
+    if (!imageryOn || !selectedArea) {
       if (map.getLayer(LAYER.imagery)) map.setLayoutProperty(LAYER.imagery, "visibility", "none");
       return;
     }
-    const bbox: [number, number, number, number] = [
-      selectedArea.min_lng,
-      selectedArea.min_lat,
-      selectedArea.max_lng,
-      selectedArea.max_lat,
-    ];
-    const url = `/api/imagery?geometry=${encodeURIComponent(
-      JSON.stringify(selectedArea.geometry),
-    )}&date=${imageryDate}&composite=true-color&size=1024&format=png`;
-    const source = map.getSource(SRC.imagery) as maplibregl.ImageSource | undefined;
-    if (source) source.updateImage({ url, coordinates: imageCoords(bbox) });
-    else
-      map.addSource(SRC.imagery, { type: "image", url, coordinates: imageCoords(bbox) });
-    if (map.getLayer(LAYER.imagery)) {
-      map.setLayoutProperty(LAYER.imagery, "visibility", "visible");
-      map.setPaintProperty(LAYER.imagery, "raster-opacity", imageryOpacity);
-    }
-  }, [imageryOn, selectedArea, imageryDate, imageryOpacity]);
+    setImageryMeta({ loading: true, error: null, date: null, cloud: null });
+    void (async () => {
+      try {
+        const response = await fetch(
+          `/api/monitor/areas/${selectedArea.id}/imagery`,
+          { credentials: "same-origin" },
+        );
+        const body = (await response.json().catch(() => null)) as {
+          date?: string;
+          cloudCover?: number;
+          message?: string;
+        } | null;
+        if (!response.ok || !body?.date) {
+          throw new Error(body?.message ?? "No clear scene is available for this area.");
+        }
+        if (cancelled) return;
+        setImageryMeta({
+          loading: false,
+          error: null,
+          date: body.date,
+          cloud: body.cloudCover ?? null,
+        });
+        const apply = () => {
+          if (cancelled) return;
+          if (!map.isStyleLoaded()) {
+            map.once("style.load", apply);
+            return;
+          }
+          const bbox: [number, number, number, number] = [
+            selectedArea.min_lng,
+            selectedArea.min_lat,
+            selectedArea.max_lng,
+            selectedArea.max_lat,
+          ];
+          const url = `/api/monitor/areas/${selectedArea.id}/imagery?date=${body.date}`;
+          const source = map.getSource(SRC.imagery) as maplibregl.ImageSource | undefined;
+          if (source) source.updateImage({ url, coordinates: imageCoords(bbox) });
+          else map.addSource(SRC.imagery, { type: "image", url, coordinates: imageCoords(bbox) });
+          if (!map.getLayer(LAYER.imagery)) {
+            map.addLayer(
+              {
+                id: LAYER.imagery,
+                type: "raster",
+                source: SRC.imagery,
+                paint: { "raster-opacity": imageryOpacity },
+              },
+              map.getLayer(LAYER.eventsFill) ? LAYER.eventsFill : undefined,
+            );
+          }
+          map.setLayoutProperty(LAYER.imagery, "visibility", "visible");
+          map.setPaintProperty(LAYER.imagery, "raster-opacity", imageryOpacity);
+          map.fitBounds(
+            [
+              [bbox[0], bbox[1]],
+              [bbox[2], bbox[3]],
+            ],
+            { padding: 40, maxZoom: 14, duration: 450 },
+          );
+        };
+        apply();
+      } catch (error) {
+        if (!cancelled) {
+          setImageryMeta({
+            loading: false,
+            error: error instanceof Error ? error.message : "Could not load the imagery.",
+            date: null,
+            cloud: null,
+          });
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [imageryOn, selectedArea, imageryOpacity]);
 
   // Selected event: fly + highlight.
   useEffect(() => {
@@ -527,18 +592,27 @@ export default function MonitorMap({
             </button>
           ))}
         </div>
-        {(selectedArea || zoom >= 11) && (
-          <label className="flex items-center gap-1 text-muted">
-            <input
-              type="checkbox"
-              checked={imageryOn}
-              disabled={!selectedArea || !imageryDate}
-              onChange={(e) => setImageryOn(e.target.checked)}
-            />
-            Latest Sentinel-2
-          </label>
+        <label
+          className="flex items-center gap-1 text-muted"
+          title={selectedArea ? undefined : "Select one watch area first"}
+        >
+          <input
+            type="checkbox"
+            checked={imageryOn}
+            disabled={!selectedArea || imageryMeta.loading}
+            onChange={(e) => setImageryOn(e.target.checked)}
+          />
+          Latest Sentinel-2
+        </label>
+        {imageryMeta.loading && <span className="text-muted">Loading imagery…</span>}
+        {imageryMeta.error && <span className="max-w-[10rem] text-danger">{imageryMeta.error}</span>}
+        {imageryMeta.date && (
+          <span className="text-muted">
+            True colour, {imageryMeta.date}
+            {imageryMeta.cloud !== null ? `, cloud ${imageryMeta.cloud}%` : ""}
+          </span>
         )}
-        {imageryOn && selectedArea && imageryDate && (
+        {imageryOn && selectedArea && imageryMeta.date && (
           <input
             type="range"
             min={0}
@@ -548,6 +622,15 @@ export default function MonitorMap({
             aria-label="Imagery opacity"
             className="h-3"
           />
+        )}
+        {selectedArea && onCompareDates && (
+          <button
+            type="button"
+            onClick={onCompareDates}
+            className="rounded px-1.5 py-0.5 text-left text-accent underline"
+          >
+            Compare dates
+          </button>
         )}
       </div>
       <div className="pointer-events-none absolute bottom-2 left-2 z-10 max-w-[15rem] rounded border border-border bg-surface/95 px-2 py-1 text-[10px] text-text shadow-sm">

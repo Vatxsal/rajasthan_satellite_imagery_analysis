@@ -9,7 +9,8 @@ import HelpTip from "./HelpTip";
 import { plainClassKey } from "@/lib/monitor/plan";
 import { chartGeometry } from "@/lib/monitor/chart";
 import { bboxFromGeometry } from "@/lib/cdse/geometry";
-import { paddedEventBbox, ringToPercent } from "@/lib/monitor/evidenceGeometry";
+import { ringToPercent } from "@/lib/monitor/evidenceGeometry";
+import { evidenceWindow, readableDate } from "@/lib/monitor/evidenceWindow";
 import { districtsFc, tehsilsFc } from "@/lib/data/boundaries";
 import type {
   EventObservation,
@@ -102,10 +103,16 @@ export default function EventDrawer({
   const [busy, setBusy] = useState(false);
   const [split, setSplit] = useState(50);
   const [outline, setOutline] = useState(true);
-  const [evidence, setEvidence] = useState<{ beforeUrl: string; afterUrl: string } | null>(null);
+  const [evidence, setEvidence] = useState<{
+    beforeUrl: string;
+    afterUrl: string;
+    beforeDate: string | null;
+    afterDate: string | null;
+  } | null>(null);
   const [evidenceLoading, setEvidenceLoading] = useState(false);
   const [evidenceError, setEvidenceError] = useState<string | null>(null);
   const [evidencePu, setEvidencePu] = useState<number | null>(null);
+  const [imageFailed, setImageFailed] = useState(false);
   const autoEvidence = useRef(false);
 
   const load = useCallback(async () => {
@@ -128,24 +135,66 @@ export default function EventDrawer({
     void load();
   }, [load]);
 
+  const loadEvidenceState = useCallback(async () => {
+    try {
+      const response = await fetch(`/api/monitor/events/${eventId}/evidence`, {
+        credentials: "same-origin",
+      });
+      const body = (await response.json().catch(() => null)) as {
+        status?: string;
+        reason?: string;
+        beforeUrl?: string;
+        afterUrl?: string;
+        before_date?: string | null;
+        after_date?: string | null;
+      } | null;
+      if (!response.ok || !body) return;
+      if (body.status === "ready" && body.beforeUrl && body.afterUrl) {
+        setEvidence({
+          beforeUrl: body.beforeUrl,
+          afterUrl: body.afterUrl,
+          beforeDate: body.before_date ?? null,
+          afterDate: body.after_date ?? null,
+        });
+      } else if (body.status === "failed" && body.reason) {
+        setEvidenceError(body.reason);
+      }
+    } catch {
+      // The generate path will surface the real error.
+    }
+  }, [eventId]);
+
   const generateEvidence = useCallback(async () => {
     setEvidenceLoading(true);
     setEvidenceError(null);
+    setImageFailed(false);
     try {
       const response = await fetch(`/api/monitor/events/${eventId}/evidence`, {
         method: "POST",
         credentials: "same-origin",
       });
       const body = (await response.json().catch(() => null)) as {
+        status?: string;
+        reason?: string;
         beforeUrl?: string;
         afterUrl?: string;
+        before_date?: string | null;
+        after_date?: string | null;
         puEstimate?: number;
-        message?: string;
       } | null;
-      if (!response.ok || !body?.beforeUrl || !body?.afterUrl) {
-        throw new Error(body?.message ?? "Could not generate evidence images.");
+      if (body?.status === "pending") {
+        window.setTimeout(() => void generateEvidence(), 4000);
+        return;
       }
-      setEvidence({ beforeUrl: body.beforeUrl, afterUrl: body.afterUrl });
+      if (!response.ok || body?.status !== "ready" || !body.beforeUrl || !body.afterUrl) {
+        throw new Error(body?.reason ?? "Could not generate evidence images.");
+      }
+      setEvidence({
+        beforeUrl: body.beforeUrl,
+        afterUrl: body.afterUrl,
+        beforeDate: body.before_date ?? null,
+        afterDate: body.after_date ?? null,
+      });
       setEvidencePu(body.puEstimate ?? null);
       onChanged();
     } catch (err) {
@@ -156,11 +205,13 @@ export default function EventDrawer({
   }, [eventId, onChanged]);
 
   useEffect(() => {
-    if (event && !event.before_path && !event.after_path && !autoEvidence.current) {
+    if (!event) return;
+    void loadEvidenceState();
+    if (!event.before_path && !event.after_path && !autoEvidence.current) {
       autoEvidence.current = true;
       void generateEvidence();
     }
-  }, [event, generateEvidence]);
+  }, [event, loadEvidenceState, generateEvidence]);
 
   const area = useMemo(
     () => (event ? areas.find((row) => row.id === event.area_id) ?? null : null),
@@ -226,6 +277,13 @@ export default function EventDrawer({
     }
     return null;
   })();
+  const evidenceBeforeDate = evidence?.beforeDate ?? event.first_date;
+  const evidenceAfterDate = evidence?.afterDate ?? event.last_date;
+  const sameDate =
+    Boolean(evidenceBeforeDate) &&
+    Boolean(evidenceAfterDate) &&
+    evidenceBeforeDate === evidenceAfterDate;
+
   const compareHref =
     linkedId && event.first_date && event.last_date
       ? `/?a=${encodeURIComponent(linkedId.id)}&l=${linkedId.level}&A=${event.first_date}&B=${event.last_date}&tab=change-map`
@@ -250,25 +308,27 @@ export default function EventDrawer({
         <div className="flex flex-col gap-4 p-4">
           {error && <p className="rounded border border-danger/30 bg-danger/10 px-2 py-1 text-[11px] text-danger">{error}</p>}
 
-          {(event.before_path || event.after_path || evidence) ? (
+          {evidence && !imageFailed && !sameDate ? (
             <div className="relative overflow-hidden rounded border border-border">
               <img
-                src={evidence?.afterUrl ?? `/api/monitor/evidence/${event.id}/after`}
-                alt={`After ${event.last_date ?? ""}`}
+                src={evidence.afterUrl}
+                alt={"After " + readableDate(evidence.afterDate)}
                 className="h-48 w-full object-cover"
+                onError={() => setImageFailed(true)}
               />
               <img
-                src={evidence?.beforeUrl ?? `/api/monitor/evidence/${event.id}/before`}
-                alt={`Before ${event.first_date ?? ""}`}
+                src={evidence.beforeUrl}
+                alt={"Before " + readableDate(evidence.beforeDate)}
                 className="absolute inset-0 h-48 w-full object-cover"
-                style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}
+                style={{ clipPath: "inset(0 " + (100 - split) + "% 0 0)" }}
+                onError={() => setImageFailed(true)}
               />
               {outline && event.geometry.type === "Polygon" && (() => {
                 const bbox = bboxFromGeometry(event.geometry);
                 if (!bbox) return null;
                 const ring = ringToPercent(
                   (event.geometry as GeoJSON.Polygon).coordinates[0] ?? [],
-                  paddedEventBbox(bbox),
+                  evidenceWindow(bbox).bbox,
                 );
                 return (
                   <svg
@@ -282,10 +342,10 @@ export default function EventDrawer({
                 );
               })()}
               <div className="absolute left-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white">
-                Before · {event.first_date ?? "—"}
+                Before · {readableDate(evidence.beforeDate)}
               </div>
               <div className="absolute right-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white">
-                After · {event.last_date ?? "—"}
+                After · {readableDate(evidence.afterDate)}
               </div>
               <input
                 type="range"
@@ -295,6 +355,7 @@ export default function EventDrawer({
                 onChange={(e) => setSplit(Number(e.target.value))}
                 aria-label="Before/after swipe"
                 className="absolute bottom-0 left-0 w-full accent-accent"
+                style={{ touchAction: "none" }}
               />
               <label className="absolute bottom-5 left-1 flex items-center gap-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white">
                 <input type="checkbox" checked={outline} onChange={(e) => setOutline(e.target.checked)} />
@@ -308,13 +369,23 @@ export default function EventDrawer({
             </div>
           ) : (
             <div className="rounded border border-border bg-surface-2 px-2 py-2 text-[11px] text-muted">
-              {evidenceLoading ? (
-                <p>Generating before/after images… (about 3 PU)</p>
+              {sameDate ? (
+                <p>Same date: nothing to compare.</p>
+              ) : evidenceLoading ? (
+                <div aria-live="polite">
+                  <div className="flex items-center gap-2">
+                    <span className="h-3 w-3 animate-pulse rounded-full bg-accent" />
+                    <span>Preparing before and after images (about 10 to 30 seconds)…</span>
+                  </div>
+                  <div className="mt-2 h-24 animate-pulse rounded bg-surface" />
+                </div>
               ) : (
                 <>
                   <p>
-                    {evidenceError ??
-                      "No evidence images yet. Generate them from the last successful run's dates."}
+                    {imageFailed
+                      ? "The images could not be displayed. " + (evidenceError ?? "The file may be missing.")
+                      : evidenceError ??
+                        "No evidence images yet. Generate them from the run dates."}
                   </p>
                   <div className="mt-1 flex items-center gap-2">
                     <Button
@@ -323,14 +394,22 @@ export default function EventDrawer({
                       disabled={evidenceLoading}
                       onClick={() => void generateEvidence()}
                     >
-                      Generate evidence
+                      {imageFailed ? "Retry" : "Generate evidence"}
                     </Button>
+                    {imageFailed && (
+                      <Button size="sm" className="h-6 px-2 text-[10px]" onClick={() => void generateEvidence()}>
+                        Generate again
+                      </Button>
+                    )}
                     <span className="text-[10px]">About 3 PU · 30/hour</span>
                   </div>
                 </>
               )}
             </div>
           )}
+          <p className="text-[10px] text-muted">
+            Sentinel-2 pixels are 10 m. Small changes look blurry.
+          </p>
 
           <div className="grid grid-cols-2 gap-2 text-[11px]">
             <div className="rounded border border-border px-2 py-1">
