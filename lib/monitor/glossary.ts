@@ -1,0 +1,108 @@
+/** Plain-language monitoring glossary (single source for help popovers). */
+
+export interface GlossaryEntry {
+  term: string;
+  short: string;
+  detail?: string;
+}
+
+export const GLOSSARY: Record<string, GlossaryEntry> = {
+  watchArea: {
+    term: "Watch area",
+    short: "A place the system checks again and again.",
+    detail:
+      "It is usually a city or tehsil (or a shape you draw). Each check compares two satellite images of this exact area.",
+  },
+  checkEvery: {
+    term: "Check every",
+    short: "How often the system looks for new changes.",
+    detail:
+      "Every 14 days is a good balance for most districts. More often costs more satellite processing units.",
+  },
+  compareWith: {
+    term: "Compare with",
+    short: "Which earlier image the latest one is compared with.",
+    detail:
+      "Recent (45 days) catches new construction quickly. Same season last year (365 days) avoids mistaking normal crop cycles for change.",
+  },
+  sensitivity: {
+    term: "Sensitivity",
+    short: "How easily a difference counts as a change.",
+    detail:
+      "Medium is the recommended default. High finds more small changes but also more false alarms; low only shows strong changes.",
+  },
+  minimumPatch: {
+    term: "Minimum patch",
+    short: "The smallest change worth reporting.",
+    detail:
+      "0.25 ha is recommended. Smaller values report tiny plots but also more noise from fields and shadows.",
+  },
+  classes: {
+    term: "Classes",
+    short: "Which kinds of change to look for.",
+    detail:
+      "Most users watch Possible new construction and Vegetation loss. Adding more classes can create noise in farmland.",
+  },
+  confidence: {
+    term: "Confidence",
+    short: "How strongly the evidence supports a change candidate.",
+    detail:
+      "High means the satellite evidence is strong and repeated — it does NOT mean the change is legally confirmed. Every result still needs field verification.",
+  },
+  timesSeen: {
+    term: "Times seen",
+    short: "How many separate checks found this same change.",
+    detail:
+      "A change seen in 2 or more checks is more likely to be real than one seen only once.",
+  },
+  analysed: {
+    term: "Analysed %",
+    short: "Share of the area with usable (cloud-free) imagery.",
+    detail: "Low values usually mean clouds. The system retries on the next check.",
+  },
+  statusNew: {
+    term: "New",
+    short: "Detected but not reviewed yet.",
+    detail: "Review it, then mark it Confirmed, Needs field check, False positive or Resolved.",
+  },
+  statusConfirmed: {
+    term: "Confirmed",
+    short: "You checked it and believe the change is real.",
+    detail: "A confirmed change can be approved for the authority digest.",
+  },
+  statusField: {
+    term: "Needs field check",
+    short: "Probably real, but someone should visit or call.",
+    detail: "Use this when the image is convincing but you need local confirmation.",
+  },
+  statusFalse: {
+    term: "False positive",
+    short: "Not a real change.",
+    detail: "It stays in the history but is excluded from alerts and reviews.",
+  },
+  statusResolved: {
+    term: "Resolved",
+    short: "The change has been handled or is no longer relevant.",
+    detail: "Keeps the audit trail without asking for more review.",
+  },
+  authorityAlerts: {
+    term: "Authority alerts",
+    short: "Emails sent to an authority you have chosen.",
+    detail:
+      "Off by default. Only Confirmed changes that an SSO user explicitly approved are included, and only to active recipients who agreed to receive them.",
+  },
+  health: {
+    term: "Area health",
+    short: "Whether the latest check worked.",
+    detail:
+      "Green = succeeded, amber = skipped (for example no clear image or budget), red = failed. Open History for the reason.",
+  },
+  preset: {
+    term: "Sensitivity",
+    short: "How easily a difference counts as a change.",
+  },
+};
+
+export function glossary(term: keyof typeof GLOSSARY): GlossaryEntry {
+  return GLOSSARY[term];
+}

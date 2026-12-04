@@ -15,6 +15,9 @@ import { useCan, useSession } from "@/store/useSession";
 import { useDrawStore } from "@/store/useDrawStore";
 import MonitorMap from "./MonitorMap";
 import EventDrawer from "./EventDrawer";
+import HelpTip from "./HelpTip";
+import MonitoringExplainer from "./MonitoringExplainer";
+import ReviewMode from "./ReviewMode";
 import { plainClassKey } from "@/lib/monitor/plan";
 import {
   CLASS_LABELS,
@@ -29,6 +32,17 @@ import {
 } from "@/lib/monitor/constants";
 import type { EventCluster } from "@/lib/monitor/clusters";
 import type { ColorMode } from "@/lib/monitor/style";
+import { STATUS_COLORS } from "@/lib/monitor/style";
+import { GLOSSARY } from "@/lib/monitor/glossary";
+import {
+  buildInsight,
+  classTotals,
+  confidenceDistribution,
+  healthForRun,
+  lowConfidenceVegEvents,
+  reviewQueue,
+  statusStepper,
+} from "@/lib/monitor/insights";
 import type {
   AlertRecipient,
   ChangeEventRow,
@@ -114,6 +128,11 @@ export default function MonitoringDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<"overview" | "areas" | "runs" | "settings">("overview");
+  const [explainerOpen, setExplainerOpen] = useState(false);
+  const [glossaryOpen, setGlossaryOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -283,6 +302,27 @@ export default function MonitoringDashboard() {
     [load],
   );
 
+  const scopedEvents = useMemo(() => {
+    const rows = summary?.events ?? [];
+    const areaId = filters.areaId || selectedAreaId;
+    return rows.filter(
+      (event) =>
+        (!areaId || event.area_id === areaId) &&
+        (event.confidence ?? 0) >= Number(filters.minConfidence || 0) &&
+        (event.area_ha ?? 0) >= Number(filters.minArea || 0),
+    );
+  }, [summary, filters.areaId, filters.minConfidence, filters.minArea, selectedAreaId]);
+  const insight = useMemo(
+    () => buildInsight(summary?.areas ?? [], summary?.events ?? [], filters.areaId || selectedAreaId || ""),
+    [summary, filters.areaId, selectedAreaId],
+  );
+  const totals = useMemo(() => classTotals(scopedEvents), [scopedEvents]);
+  const confidence = useMemo(() => confidenceDistribution(scopedEvents), [scopedEvents]);
+  const stepper = useMemo(() => statusStepper(scopedEvents), [scopedEvents]);
+  const reviewEvents = useMemo(() => reviewQueue(scopedEvents), [scopedEvents]);
+  const lowVeg = useMemo(() => lowConfidenceVegEvents(scopedEvents), [scopedEvents]);
+
+
   if (!canView) {
     return (
       <main className="grid min-h-screen place-items-center bg-bg p-6 text-text">
@@ -301,6 +341,26 @@ export default function MonitoringDashboard() {
   }
 
   const settings = summary?.settings ?? null;
+  const bulkSetStatus = async (status: string, ids: string[]) => {
+    if (ids.length === 0) return;
+    setBulkBusy(true);
+    try {
+      for (const id of ids) {
+        await api(`/api/monitor/events/${id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ status }),
+        });
+      }
+      setSelectedIds(new Set());
+      await load();
+      await loadEvents();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Bulk update failed.");
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
 
   return (
     <main className="min-h-screen bg-bg text-text">
@@ -321,19 +381,42 @@ export default function MonitoringDashboard() {
             {summary?.lastCronStatus ? ` · ${summary.lastCronStatus}` : ""}
           </span>
           <div className="ml-auto flex items-center gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2 text-[11px]"
+              onClick={() => setExplainerOpen(true)}
+            >
+              What is this?
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2 text-[11px]"
+              onClick={() => setGlossaryOpen(true)}
+            >
+              Glossary
+            </Button>
             <nav aria-label="Monitoring tabs" className="flex rounded border border-border">
-              {(["overview", "areas", "runs", "settings"] as const).map((item) => (
+              {([
+                ["overview", "Dashboard"],
+                ["areas", "Areas"],
+                ["runs", "History"],
+                ["settings", "Settings"],
+              ] as const).map(([item, label]) => (
                 <button
                   key={item}
                   type="button"
                   onClick={() => setTab(item)}
                   aria-pressed={tab === item}
                   className={cn(
-                    "px-2.5 py-1 text-[11px] capitalize transition-colors duration-150",
+                    "px-2.5 py-1 text-[11px] transition-colors duration-150",
                     tab === item ? "bg-accent-soft text-accent" : "text-muted hover:text-text",
                   )}
                 >
-                  {item}
+                  {label}
                 </button>
               ))}
             </nav>
@@ -362,12 +445,170 @@ export default function MonitoringDashboard() {
 
         {summary && tab === "overview" && (
           <>
+            <section className="grid gap-3 rounded border border-border bg-surface p-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+              <div>
+                <p className="section-label">{insight.headline}</p>
+                {insight.sentences.map((sentence) => (
+                  <p key={sentence} className="mt-1 text-[12px] leading-relaxed text-text">
+                    {sentence}
+                  </p>
+                ))}
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {totals.slice(0, 5).map((total) => (
+                    <span
+                      key={total.classKey}
+                      className="inline-flex items-center gap-1 rounded border border-border px-1.5 py-0.5 text-[10px]"
+                    >
+                      <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: total.color }} />
+                      {total.label}: {total.count}
+                    </span>
+                  ))}
+                </div>
+                <p className="mt-2 text-[10px] text-muted">
+                  These are candidates for field verification, not legal findings.
+                </p>
+              </div>
+              <div className="rounded border border-border bg-surface-2 p-2">
+                <p className="section-label flex items-center gap-1">
+                  Next step <HelpTip term="confidence" />
+                </p>
+                <p className="mt-1 text-[11px] text-text">
+                  {reviewEvents.length > 0
+                    ? `${reviewEvents.length} change candidates are waiting for review.`
+                    : "Nothing is waiting — the next check will add new candidates."}
+                </p>
+                <Button
+                  variant="primary"
+                  className="mt-2 h-8 w-full justify-center text-[11px]"
+                  disabled={reviewEvents.length === 0}
+                  onClick={() => setReviewOpen(true)}
+                >
+                  {reviewEvents.length > 0
+                    ? `Review ${Math.min(10, reviewEvents.length)} high-confidence hotspots`
+                    : "Nothing to review"}
+                </Button>
+                <div className="mt-2 grid grid-cols-4 gap-1 text-center text-[10px]">
+                  {[
+                    ["Detected", stepper.detected],
+                    ["Reviewed", stepper.reviewed],
+                    ["Alerted", stepper.alerted],
+                    ["Resolved", stepper.resolved],
+                  ].map(([label, value]) => (
+                    <div key={label} className="rounded border border-border bg-surface px-1 py-0.5">
+                      <p className="mono-nums text-sm font-semibold text-text">{value}</p>
+                      <p className="text-muted">{label}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+
             <section className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
               <StatCard label="Watch areas" value={summary.counts.areas} hint={`${summary.counts.enabledAreas} enabled · ${summary.counts.dueAreas} due`} />
-              <StatCard label="New events" value={summary.counts.newEvents} />
+              <StatCard label="New changes" value={summary.counts.newEvents} />
               <StatCard label="Confirmed" value={summary.counts.confirmedEvents} />
               <StatCard label="High confidence" value={summary.counts.highConfidenceEvents} />
               <StatCard label="Next run" value={summary.nextRunAt ? formatDate(summary.nextRunAt) : "—"} hint={`${summary.counts.failingAreas} area(s) failing`} />
+            </section>
+
+            <section className="grid gap-3 lg:grid-cols-3">
+              <div className="rounded border border-border bg-surface p-2">
+                <p className="section-label mb-1">Changes by class and area</p>
+                {summary.areas.slice(0, 6).map((area) => {
+                  const rows = summary.events.filter((event) => event.area_id === area.id);
+                  const byClass = classTotals(rows);
+                  const total = Math.max(1, rows.length);
+                  const health = healthForRun(latestByArea.get(area.id) ?? null);
+                  return (
+                    <div key={area.id} className="mb-1.5">
+                      <div className="flex items-center gap-1 text-[10px]">
+                        <span
+                          className="h-2 w-2 rounded-full"
+                          style={{ backgroundColor: health.color }}
+                          title={health.label + ": " + health.detail + " " + health.action}
+                        />
+                        <span className="min-w-0 flex-1 truncate text-text">{area.name}</span>
+                        <span className="text-muted">{rows.length}</span>
+                      </div>
+                      <div className="mt-0.5 flex h-2 overflow-hidden rounded bg-surface-2">
+                        {byClass.map((entry) => (
+                          <span
+                            key={entry.classKey}
+                            title={entry.label + ": " + entry.count}
+                            style={{
+                              backgroundColor: entry.color,
+                              width: String((entry.count / total) * 100) + "%",
+                            }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="rounded border border-border bg-surface p-2">
+                <p className="section-label mb-1">Confidence distribution</p>
+                {confidence.map((entry) => {
+                  const total = Math.max(1, confidence.reduce((sum, row) => sum + row.count, 0));
+                  return (
+                    <div key={entry.tier} className="mb-1 flex items-center gap-1 text-[10px]">
+                      <span className="w-12 capitalize text-muted">{entry.tier}</span>
+                      <span className="h-2.5 flex-1 overflow-hidden rounded bg-surface-2">
+                        <span
+                          className="block h-full"
+                          style={{
+                            backgroundColor: entry.color,
+                            width: String((entry.count / total) * 100) + "%",
+                          }}
+                        />
+                      </span>
+                      <span className="mono-nums w-6 text-right text-text">{entry.count}</span>
+                    </div>
+                  );
+                })}
+                <p className="mt-1 text-[10px] text-muted">
+                  High confidence is strong evidence, not a legal finding.
+                </p>
+              </div>
+
+              <div className="rounded border border-border bg-surface p-2">
+                <p className="section-label mb-1">Recent checks</p>
+                <ul className="flex flex-col gap-1 text-[10px]">
+                  {summary.areas.slice(0, 6).map((area) => {
+                    const health = healthForRun(latestByArea.get(area.id) ?? null);
+                    const dots = summary.runs.filter((run) => run.area_id === area.id).slice(0, 8);
+                    return (
+                      <li
+                        key={area.id}
+                        className="flex items-center gap-1"
+                        title={health.label + ": " + health.detail + " " + health.action}
+                      >
+                        <span className="min-w-0 flex-1 truncate text-text">{area.name}</span>
+                        <span className="flex gap-0.5">
+                          {dots.map((run) => (
+                            <span
+                              key={run.id}
+                              className="h-2 w-2 rounded-full"
+                              style={{
+                                backgroundColor:
+                                  run.status === "succeeded"
+                                    ? STATUS_COLORS.confirmed
+                                    : run.status === "skipped"
+                                      ? STATUS_COLORS.new
+                                      : "#ef4444",
+                              }}
+                              title={run.status + ": " + (run.error ?? String(run.stats?.skip_reason ?? "ok"))}
+                            />
+                          ))}
+                          {dots.length === 0 && <span className="text-muted">no checks yet</span>}
+                        </span>
+                        <span style={{ color: health.color }}>{health.label}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             </section>
 
             {summary.events.length === 0 && (
@@ -462,6 +703,64 @@ export default function MonitoringDashboard() {
                         </li>
                       ))}
                     </ul>
+                  </div>
+                )}
+                {(selectedIds.size > 0 || lowVeg.length > 0) && (
+                  <div className="flex flex-wrap items-center gap-1.5 border-b border-border bg-surface-2 px-2 py-1.5 text-[10px]">
+                    <span className="text-text">{selectedIds.size} selected</span>
+                    <Button
+                      size="sm"
+                      className="h-6 px-2 text-[10px]"
+                      disabled={bulkBusy || selectedIds.size === 0}
+                      onClick={() => void bulkSetStatus("false_positive", [...selectedIds])}
+                    >
+                      False positive
+                    </Button>
+                    <Button
+                      size="sm"
+                      className="h-6 px-2 text-[10px]"
+                      disabled={bulkBusy || selectedIds.size === 0}
+                      onClick={() => void bulkSetStatus("field_check", [...selectedIds])}
+                    >
+                      Needs field check
+                    </Button>
+                    <Button
+                      size="sm"
+                      className="h-6 px-2 text-[10px]"
+                      disabled={bulkBusy || selectedIds.size === 0}
+                      onClick={() => void bulkSetStatus("resolved", [...selectedIds])}
+                    >
+                      Resolved
+                    </Button>
+                    <Button
+                      size="sm"
+                      className="h-6 px-2 text-[10px]"
+                      disabled={bulkBusy || selectedIds.size === 0}
+                      onClick={() => setSelectedIds(new Set())}
+                    >
+                      Clear
+                    </Button>
+                    {lowVeg.length > 0 && (
+                      <Button
+                        size="sm"
+                        className="ml-auto h-6 px-2 text-[10px]"
+                        disabled={bulkBusy}
+                        onClick={() => {
+                          if (
+                            !window.confirm(
+                              "Mark " +
+                                lowVeg.length +
+                                " low-confidence vegetation changes as false positive?",
+                            )
+                          ) {
+                            return;
+                          }
+                          void bulkSetStatus("false_positive", lowVeg.map((event) => event.id));
+                        }}
+                      >
+                        Mark {lowVeg.length} low-confidence vegetation changes as false positive
+                      </Button>
+                    )}
                   </div>
                 )}
                 <div className="flex flex-wrap items-end gap-1.5 border-b border-border px-2 py-1.5">
@@ -600,6 +899,9 @@ export default function MonitoringDashboard() {
                   <table className="w-full min-w-[520px] border-collapse text-[11px]">
                     <thead>
                       <tr className="text-left text-[10px] uppercase tracking-wide text-muted">
+                        <th className="px-1 py-1">
+                          <span className="sr-only">Select</span>
+                        </th>
                         <th className="px-2 py-1">Change</th>
                         <th className="px-2 py-1">Area</th>
                         <th className="px-2 py-1">ha</th>
@@ -619,6 +921,20 @@ export default function MonitoringDashboard() {
                           }}
                           className="cursor-pointer border-t border-border hover:bg-surface-2"
                         >
+                          <td className="px-1 py-1">
+                            <input
+                              type="checkbox"
+                              aria-label={"Select " + plainClassKey(event.class)}
+                              checked={selectedIds.has(event.id)}
+                              onClick={(click) => click.stopPropagation()}
+                              onChange={(change) => {
+                                const next = new Set(selectedIds);
+                                if (change.target.checked) next.add(event.id);
+                                else next.delete(event.id);
+                                setSelectedIds(next);
+                              }}
+                            />
+                          </td>
                           <td className="px-2 py-1">
                             <span className="text-text">{plainClassKey(event.class)}</span>
                             <span className="ml-1 text-[10px] text-muted">{STATUS_LABEL[event.status] ?? event.status}</span>
@@ -631,7 +947,7 @@ export default function MonitoringDashboard() {
                       ))}
                       {pageRows.length === 0 && (
                         <tr>
-                          <td colSpan={5} className="px-2 py-4 text-center text-[11px] text-muted">
+                          <td colSpan={6} className="px-2 py-4 text-center text-[11px] text-muted">
                             No events match these filters.
                           </td>
                         </tr>
@@ -696,6 +1012,35 @@ export default function MonitoringDashboard() {
           />
         )}
       </div>
+
+      <MonitoringExplainer open={explainerOpen} onOpenChange={setExplainerOpen} />
+      <Dialog open={glossaryOpen} onOpenChange={setGlossaryOpen}>
+        <DialogContent className="w-[min(36rem,calc(100vw-2rem))]">
+          <DialogTitle>Monitoring glossary</DialogTitle>
+          <DialogDescription>Short definitions for every monitoring term.</DialogDescription>
+          <dl className="mt-2 flex max-h-[60vh] flex-col gap-2 overflow-y-auto text-[11px]">
+            {Object.entries(GLOSSARY).map(([key, entry]) => (
+              <div key={key} className="rounded border border-border px-2 py-1">
+                <dt className="font-semibold text-text">{entry.term}</dt>
+                <dd className="text-muted">{entry.short}</dd>
+                {entry.detail && <dd className="mt-0.5 text-text">{entry.detail}</dd>}
+              </div>
+            ))}
+          </dl>
+        </DialogContent>
+      </Dialog>
+      {summary && (
+        <ReviewMode
+          events={reviewEvents}
+          areas={summary.areas}
+          open={reviewOpen}
+          onClose={() => setReviewOpen(false)}
+          onChanged={() => {
+            void load();
+            void loadEvents();
+          }}
+        />
+      )}
 
       {selected && summary && (
         <EventDrawer
@@ -897,7 +1242,7 @@ function AreasTab({
             <tr className="text-left text-[10px] uppercase tracking-wide text-muted">
               <th className="px-2 py-1.5">Area</th>
               <th className="px-2 py-1.5">Status</th>
-              <th className="px-2 py-1.5">Cadence</th>
+              <th className="px-2 py-1.5">Check every</th>
               <th className="px-2 py-1.5">Last run</th>
               <th className="px-2 py-1.5">Next run</th>
               <th className="px-2 py-1.5">Failures</th>
@@ -918,7 +1263,7 @@ function AreasTab({
                 <td className="px-2 py-1.5">
                   <p className="font-medium text-text">{area.name}</p>
                   <p className="text-[10px] text-muted">
-                    {((area.area_km2 ?? 0) * 100).toFixed(1)} ha · {toUiPreset(area.preset) ?? area.preset} · min {area.min_patch_ha} ha · classes{" "}
+                    {((area.area_km2 ?? 0) * 100).toFixed(1)} ha · Sensitivity {toUiPreset(area.preset) ?? area.preset} · min {area.min_patch_ha} ha · classes{" "}
                     {area.classes.join(", ")}
                   </p>
                   {leaseActive && (
@@ -1172,6 +1517,7 @@ function AreaDialog({
   const [minPatchHa, setMinPatchHa] = useState(AREA_DEFAULTS.minPatchHa);
   const [classes, setClasses] = useState<string[]>(["builtup_increase", "veg_loss"]);
   const [saving, setSaving] = useState(false);
+  const [step, setStep] = useState(0);
 
   const formError = areaFormError({ name, cadenceDays, baselineDays, minPatchHa, classes });
 
@@ -1187,91 +1533,192 @@ function AreaDialog({
       <DialogContent>
         <DialogTitle>Add a watch area</DialogTitle>
         <DialogDescription>
-          Pick a drawn or saved shape. Areas are limited to 100 km² and 25 km per bounding-box side.
+          Step {step + 1} of 3 · Areas are limited to 100 km² and 25 km per bounding-box side.
         </DialogDescription>
+        <div className="mt-2 flex gap-1">
+          {["Choose area", "How often", "What to look for"].map((label, index) => (
+            <span
+              key={label}
+              className={cn(
+                "flex-1 rounded px-1 py-0.5 text-center text-[10px]",
+                index === step ? "bg-accent-soft text-accent" : "bg-surface-2 text-muted",
+              )}
+            >
+              {index + 1}. {label}
+            </span>
+          ))}
+        </div>
         <div className="mt-3 flex flex-col gap-2">
-          <label className="flex flex-col gap-0.5 text-[11px] text-muted">
-            Shape
-            <ShapeChoice shapes={shapes} savedShapes={savedShapes} value={shapeKey} onChange={setShapeKey} />
-          </label>
-          <label className="flex flex-col gap-0.5 text-[11px] text-muted">
-            Name
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              maxLength={MONITOR_LIMITS.nameMax}
-              className="h-7 rounded border border-border bg-surface px-2 text-xs text-text"
-            />
-          </label>
-          <div className="grid grid-cols-2 gap-2">
-            <label className="flex flex-col gap-0.5 text-[11px] text-muted">
-              Cadence (days)
-              <input type="number" min={MONITOR_LIMITS.cadenceMin} max={MONITOR_LIMITS.cadenceMax} value={cadenceDays} onChange={(e) => setCadenceDays(Number(e.target.value))} className="h-7 rounded border border-border bg-surface px-2 text-xs text-text" />
-            </label>
-            <label className="flex flex-col gap-0.5 text-[11px] text-muted">
-              Baseline (days)
-              <input type="number" min={MONITOR_LIMITS.baselineMin} max={MONITOR_LIMITS.baselineMax} value={baselineDays} onChange={(e) => setBaselineDays(Number(e.target.value))} className="h-7 rounded border border-border bg-surface px-2 text-xs text-text" />
-            </label>
-            <label className="flex flex-col gap-0.5 text-[11px] text-muted">
-              Preset
-              <select value={preset} onChange={(e) => setPreset(e.target.value as (typeof PRESETS)[number])} className="h-7 rounded border border-border bg-surface px-2 text-xs text-text">
-                {PRESETS.map((value) => (
-                  <option key={value}>{value}</option>
-                ))}
-              </select>
-            </label>
-            <label className="flex flex-col gap-0.5 text-[11px] text-muted">
-              Minimum patch (ha)
-              <input type="number" min={MONITOR_LIMITS.minPatchMin} max={MONITOR_LIMITS.minPatchMax} step={0.01} value={minPatchHa} onChange={(e) => setMinPatchHa(Number(e.target.value))} className="h-7 rounded border border-border bg-surface px-2 text-xs text-text" />
-            </label>
-          </div>
-          <fieldset className="text-[11px] text-muted">
-            <legend className="mb-1">Classes</legend>
-            <div className="flex flex-wrap gap-2">
-              {MONITOR_CLASS_KEYS.map((key) => (
-                <label key={key} className="inline-flex items-center gap-1 text-text">
+          {step === 0 && (
+            <>
+              <label className="flex flex-col gap-0.5 text-[11px] text-muted">
+                <span className="flex items-center gap-1">Shape <HelpTip term="watchArea" /></span>
+                <ShapeChoice shapes={shapes} savedShapes={savedShapes} value={shapeKey} onChange={setShapeKey} />
+              </label>
+              <label className="flex flex-col gap-0.5 text-[11px] text-muted">
+                Name
+                <input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  maxLength={MONITOR_LIMITS.nameMax}
+                  className="h-7 rounded border border-border bg-surface px-2 text-xs text-text"
+                />
+              </label>
+              <p className="text-[10px] text-muted">
+                Tip: choose a saved shape or draw one on the main map first.
+              </p>
+            </>
+          )}
+
+          {step === 1 && (
+            <>
+              <label className="flex flex-col gap-0.5 text-[11px] text-muted">
+                <span className="flex items-center gap-1">Check every <HelpTip term="checkEvery" /></span>
+                <input
+                  type="number"
+                  min={MONITOR_LIMITS.cadenceMin}
+                  max={MONITOR_LIMITS.cadenceMax}
+                  value={cadenceDays}
+                  onChange={(e) => setCadenceDays(Number(e.target.value))}
+                  className="h-7 rounded border border-border bg-surface px-2 text-xs text-text"
+                />
+                <span className="text-[10px]">days · 14 is recommended</span>
+              </label>
+              <label className="flex flex-col gap-0.5 text-[11px] text-muted">
+                <span className="flex items-center gap-1">Compare with <HelpTip term="compareWith" /></span>
+                <select
+                  value={baselineDays === 45 ? "45" : baselineDays === 365 ? "365" : "custom"}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setBaselineDays(value === "45" ? 45 : value === "365" ? 365 : Math.max(14, baselineDays));
+                  }}
+                  className="h-7 rounded border border-border bg-surface px-2 text-xs text-text"
+                >
+                  <option value="45">Recent (45 days)</option>
+                  <option value="365">Same season last year (365 days, best for avoiding crop changes)</option>
+                  <option value="custom">Custom days</option>
+                </select>
+                {baselineDays !== 45 && baselineDays !== 365 && (
                   <input
-                    type="checkbox"
-                    checked={classes.includes(key)}
-                    onChange={(e) =>
-                      setClasses((current) =>
-                        e.target.checked ? [...current, key] : current.filter((item) => item !== key),
-                      )
-                    }
+                    type="number"
+                    min={MONITOR_LIMITS.baselineMin}
+                    max={MONITOR_LIMITS.baselineMax}
+                    value={baselineDays}
+                    onChange={(e) => setBaselineDays(Number(e.target.value))}
+                    className="mt-1 h-7 rounded border border-border bg-surface px-2 text-xs text-text"
                   />
-                  {CLASS_LABEL[key] ?? key}
+                )}
+              </label>
+            </>
+          )}
+
+          {step === 2 && (
+            <>
+              <fieldset className="text-[11px] text-muted">
+                <legend className="mb-1 flex items-center gap-1">What to look for <HelpTip term="classes" /></legend>
+                <div className="flex flex-wrap gap-2">
+                  {MONITOR_CLASS_KEYS.map((key) => (
+                    <label key={key} className="inline-flex items-center gap-1 text-text">
+                      <input
+                        type="checkbox"
+                        checked={classes.includes(key)}
+                        onChange={(e) =>
+                          setClasses((current) =>
+                            e.target.checked ? [...current, key] : current.filter((item) => item !== key),
+                          )
+                        }
+                      />
+                      {CLASS_LABEL[key] ?? key}
+                    </label>
+                  ))}
+                </div>
+                <p className="mt-1 text-[10px]">
+                  Recommended: Possible new construction and Vegetation loss.
+                </p>
+              </fieldset>
+              <label className="flex flex-col gap-0.5 text-[11px] text-muted">
+                <span className="flex items-center gap-1">Sensitivity <HelpTip term="sensitivity" /></span>
+                <select
+                  value={preset}
+                  onChange={(e) => setPreset(e.target.value as (typeof PRESETS)[number])}
+                  className="h-7 rounded border border-border bg-surface px-2 text-xs text-text"
+                >
+                  {PRESETS.map((value) => (
+                    <option key={value}>{value}</option>
+                  ))}
+                </select>
+                <span className="text-[10px]">Medium is recommended.</span>
+              </label>
+              <details className="rounded border border-border px-2 py-1 text-[11px]">
+                <summary className="cursor-pointer text-muted">Advanced</summary>
+                <label className="mt-1 flex flex-col gap-0.5 text-muted">
+                  <span className="flex items-center gap-1">Minimum patch (ha) <HelpTip term="minimumPatch" /></span>
+                  <input
+                    type="number"
+                    min={MONITOR_LIMITS.minPatchMin}
+                    max={MONITOR_LIMITS.minPatchMax}
+                    step={0.01}
+                    value={minPatchHa}
+                    onChange={(e) => setMinPatchHa(Number(e.target.value))}
+                    className="h-7 rounded border border-border bg-surface px-2 text-xs text-text"
+                  />
+                  <span className="text-[10px]">0.25 ha is recommended.</span>
                 </label>
-              ))}
-            </div>
-          </fieldset>
+              </details>
+            </>
+          )}
+
           {formError && (
             <p className="text-[10px] text-danger" role="alert">
               {formError}
             </p>
           )}
-          <Button
-            variant="primary"
-            size="sm"
-            className="mt-1 h-7 self-end px-2 text-[11px]"
-            disabled={saving || !shapeKey || formError !== null}
-            onClick={() => {
-              const geometry = pickGeometry();
-              if (!geometry) return;
-              setSaving(true);
-              void onSave({
-                name: name.trim(),
-                geometry,
-                cadenceDays,
-                baselineDays,
-                preset,
-                minPatchHa,
-                classes,
-                level: "custom",
-              }).finally(() => setSaving(false));
-            }}
-          >
-            {saving ? "Saving…" : "Add area"}
-          </Button>
+
+          <div className="mt-1 flex items-center justify-between gap-2">
+            <Button
+              size="sm"
+              className="h-7 px-2 text-[11px]"
+              disabled={step === 0}
+              onClick={() => setStep((value) => Math.max(0, value - 1))}
+            >
+              Back
+            </Button>
+            {step < 2 ? (
+              <Button
+                variant="primary"
+                size="sm"
+                className="h-7 px-3 text-[11px]"
+                disabled={(step === 0 && (!shapeKey || !name.trim())) || formError !== null}
+                onClick={() => setStep((value) => Math.min(2, value + 1))}
+              >
+                Next
+              </Button>
+            ) : (
+              <Button
+                variant="primary"
+                size="sm"
+                className="h-7 px-3 text-[11px]"
+                disabled={saving || !shapeKey || formError !== null}
+                onClick={() => {
+                  const geometry = pickGeometry();
+                  if (!geometry) return;
+                  setSaving(true);
+                  void onSave({
+                    name: name.trim(),
+                    geometry,
+                    cadenceDays,
+                    baselineDays,
+                    preset,
+                    minPatchHa,
+                    classes,
+                    level: "custom",
+                  }).finally(() => setSaving(false));
+                }}
+              >
+                {saving ? "Saving…" : "Add area"}
+              </Button>
+            )}
+          </div>
         </div>
       </DialogContent>
     </Dialog>
@@ -1294,7 +1741,7 @@ function EditAreaDialog({
   const [minPatchHa, setMinPatchHa] = useState(area.min_patch_ha);
   const [classes, setClasses] = useState<string[]>(area.classes);
   const [saving, setSaving] = useState(false);
-  const formError = areaFormError({ name, cadenceDays, baselineDays, minPatchHa, classes });
+    const formError = areaFormError({ name, cadenceDays, baselineDays, minPatchHa, classes });
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -1307,15 +1754,15 @@ function EditAreaDialog({
           </label>
           <div className="grid grid-cols-2 gap-2">
             <label className="flex flex-col gap-0.5 text-[11px] text-muted">
-              Cadence (days)
+              Check every (days)
               <input type="number" min={MONITOR_LIMITS.cadenceMin} max={MONITOR_LIMITS.cadenceMax} value={cadenceDays} onChange={(e) => setCadenceDays(Number(e.target.value))} className="h-7 rounded border border-border bg-surface px-2 text-xs text-text" />
             </label>
             <label className="flex flex-col gap-0.5 text-[11px] text-muted">
-              Baseline (days)
+              Compare with (days)
               <input type="number" min={MONITOR_LIMITS.baselineMin} max={MONITOR_LIMITS.baselineMax} value={baselineDays} onChange={(e) => setBaselineDays(Number(e.target.value))} className="h-7 rounded border border-border bg-surface px-2 text-xs text-text" />
             </label>
             <label className="flex flex-col gap-0.5 text-[11px] text-muted">
-              Preset
+              Sensitivity
               <select value={preset} onChange={(e) => setPreset(e.target.value as (typeof PRESETS)[number])} className="h-7 rounded border border-border bg-surface px-2 text-xs text-text">
                 {PRESETS.map((value) => (
                   <option key={value}>{value}</option>
