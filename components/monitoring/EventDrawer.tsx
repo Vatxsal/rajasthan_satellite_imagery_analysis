@@ -5,6 +5,7 @@ import Link from "next/link";
 import { X } from "lucide-react";
 import Button from "@/components/ui/Button";
 import { cn } from "@/components/ui/cn";
+import HelpTip from "./HelpTip";
 import { plainClassKey } from "@/lib/monitor/plan";
 import { chartGeometry } from "@/lib/monitor/chart";
 import { bboxFromGeometry } from "@/lib/cdse/geometry";
@@ -337,7 +338,9 @@ export default function EventDrawer({
               <p className="mono-nums text-text">{event.area_ha?.toFixed(2) ?? "—"} ha</p>
             </div>
             <div className="rounded border border-border px-2 py-1">
-              <p className="text-[10px] uppercase tracking-wide text-muted">Confidence</p>
+              <p className="flex items-center text-[10px] uppercase tracking-wide text-muted">
+                Confidence <HelpTip term="confidence" />
+              </p>
               <p className="text-text">
                 {event.tier ?? "—"}
                 {event.confidence !== null ? ` (${event.confidence}%)` : ""}
@@ -352,9 +355,12 @@ export default function EventDrawer({
               <p className="text-text">{event.last_date ?? "—"}</p>
             </div>
             <div className="rounded border border-border px-2 py-1">
-              <p className="text-[10px] uppercase tracking-wide text-muted">Observations</p>
+              <p className="flex items-center text-[10px] uppercase tracking-wide text-muted">
+                Times seen <HelpTip term="timesSeen" />
+              </p>
               <p className="text-text">
-                {event.observations} {event.persisted ? "· persisted" : "· not yet repeated"}
+                {event.observations}{" "}
+                {event.persisted ? "· Seen in 2 or more checks" : "· Seen once"}
               </p>
             </div>
             <div className="rounded border border-border px-2 py-1">

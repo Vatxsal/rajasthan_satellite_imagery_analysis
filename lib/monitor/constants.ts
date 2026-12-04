@@ -108,7 +108,7 @@ export const EVENT_STATUS_LABELS: Record<(typeof EVENT_STATUSES)[number], string
 };
 
 export const CLASS_LABELS: Record<MonitorClassKey, string> = {
-  builtup_increase: "Possible new built-up area",
+  builtup_increase: "Possible new construction",
   veg_loss: "Vegetation loss",
   veg_gain: "Vegetation gain",
   water_gain: "Water gain",
