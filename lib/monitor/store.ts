@@ -214,6 +214,7 @@ export interface MonitorStore {
   createRun(areaId: string, trigger: "cron" | "manual", stage: string): Promise<MonitorRun>;
   updateRun(id: string, patch: Partial<MonitorRun>): Promise<void>;
   listRuns(areaId: string | null, limit: number): Promise<MonitorRun[]>;
+  getRun(id: string): Promise<MonitorRun | null>;
   rendersToday(dayStartIso: string): Promise<number>;
 
   listAreaEvents(areaId: string): Promise<ChangeEventRow[]>;
@@ -527,6 +528,12 @@ export function createMonitorStore(
       if (areaId) query.area_id = `eq.${areaId}`;
       const body = (await rest(`/monitor_runs${buildQuery(query)}`)) as MonitorRun[] | null;
       return body ?? [];
+    },
+
+    async getRun(id) {
+      return maybeOne<MonitorRun>(
+        `/monitor_runs?id=eq.${encodeURIComponent(id)}&select=*&limit=1`,
+      );
     },
 
     async rendersToday(dayStartIso) {

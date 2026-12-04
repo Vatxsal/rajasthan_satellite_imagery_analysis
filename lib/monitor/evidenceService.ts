@@ -8,29 +8,51 @@ import type { ChangeEventRow, MonitorRun, WatchArea } from "./types";
 export interface EvidenceDates {
   dateA: string;
   dateB: string;
+  firstRun: MonitorRun | null;
+  lastRun: MonitorRun | null;
 }
 
-export function evidenceDates(
-  event: Pick<ChangeEventRow, "first_date" | "last_date">,
-  run: Pick<MonitorRun, "date_a" | "date_b"> | null,
-): EvidenceDates | null {
-  const dateA = run?.date_a ?? event.first_date;
-  const dateB = run?.date_b ?? event.last_date;
-  return dateA && dateB ? { dateA, dateB } : null;
+/** Dates from the first/last detecting run, then the area's latest run. */
+export async function resolveEvidenceDates(
+  store: MonitorStore,
+  event: Pick<
+    ChangeEventRow,
+    "area_id" | "first_run_id" | "last_run_id" | "evidence"
+  >,
+): Promise<EvidenceDates | null> {
+  const firstRun = event.first_run_id ? await store.getRun(event.first_run_id) : null;
+  const lastRun = event.last_run_id ? await store.getRun(event.last_run_id) : null;
+  const fallback = (await store.listRuns(event.area_id, 1))[0] ?? null;
+  const stored = (event.evidence ?? {}) as { before_date?: string; after_date?: string };
+  const dateA =
+    firstRun?.date_a ?? fallback?.date_a ?? stored.before_date ?? null;
+  const dateB =
+    lastRun?.date_b ?? fallback?.date_b ?? stored.after_date ?? null;
+  return dateA && dateB ? { dateA, dateB, firstRun, lastRun } : null;
 }
 
 export async function generateEventEvidence(args: {
   store: MonitorStore;
   area: WatchArea;
   event: ChangeEventRow;
-  run: MonitorRun | null;
   capture: typeof captureEvidence;
-}): Promise<{ beforePath: string; afterPath: string; cached: boolean; dates: EvidenceDates }> {
-  const { store, area, event, run, capture } = args;
-  const dates = evidenceDates(event, run);
+}): Promise<{
+  beforePath: string;
+  afterPath: string;
+  cached: boolean;
+  dates: EvidenceDates;
+}> {
+  const { store, area, event, capture } = args;
+  const dates = await resolveEvidenceDates(store, event);
   if (!dates) {
     throw Object.assign(new Error("This event has no scene dates to render."), {
       code: "EVIDENCE_NO_DATES",
+      status: 400,
+    });
+  }
+  if (dates.dateA === dates.dateB) {
+    throw Object.assign(new Error("Same date: nothing to compare."), {
+      code: "SAME_DATE",
       status: 400,
     });
   }
@@ -53,6 +75,11 @@ export async function generateEventEvidence(args: {
   await store.updateEvent(event.id, {
     before_path: paths.beforePath,
     after_path: paths.afterPath,
+    evidence: {
+      ...(event.evidence ?? {}),
+      before_date: dates.dateA,
+      after_date: dates.dateB,
+    },
   });
   return { ...paths, cached: false, dates };
 }

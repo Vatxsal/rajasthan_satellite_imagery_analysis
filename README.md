@@ -444,6 +444,8 @@ admin mailbox and an authority recipient: the API answers
 may be added once per different area scope.
 
 
+**Evidence dates and watch-area imagery.** Evidence uses the run that first detected the event for the Before date (`date_a`) and the latest detecting run for After (`date_b`); the dates are saved in `change_events.evidence` and shown as readable dates. Tiny events use a >=600 m window (bbox + 300 m), native 10 m integer pixels upsampled to at least 480 px, with the outline drawn in the UI and a 10 m blur note. `GET/POST /api/monitor/events/[id]/evidence` returns JSON states (`ready`/`pending`/`failed`), is idempotent and rate-limited; image GETs are `image/jpeg` with private 24 h caching. The Overview **Latest Sentinel-2** control uses the dedicated watch-area route (`/api/monitor/areas/[id]/imagery`): it finds the latest clear scene (<=20% cloud, cached 6 h) and renders the stored polygon at native 10 m — never through district/tehsil ids. Select one area first, then use opacity or **Compare dates** for the last successful run.
+
 **Evidence, chart and map.** After a run, the top 10 new events (confidence × area)
 get before/after JPEGs within the remaining budget. Opening any event without images starts
 **Generate evidence** automatically (POST `/api/monitor/events/[id]/evidence`): 640 px true-colour

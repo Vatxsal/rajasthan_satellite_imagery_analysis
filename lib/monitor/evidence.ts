@@ -3,7 +3,8 @@
 import jpeg from "jpeg-js";
 import { PNG } from "pngjs";
 import { renderSceneImage } from "@/lib/cdse/process";
-import { bboxPolygon, paddedEventBbox } from "./evidenceGeometry";
+import { bboxPolygon } from "./evidenceGeometry";
+import { evidenceWindow } from "./evidenceWindow";
 import type { WatchArea } from "./types";
 import type { MonitorStore } from "./store";
 
@@ -29,10 +30,10 @@ export async function renderEventJpeg(
   date: string,
 ): Promise<Buffer> {
   const png = await renderSceneImage({
-    geometry: bboxPolygon(paddedEventBbox(bbox)),
+    geometry: bboxPolygon(evidenceWindow(bbox).bbox),
     date,
     composite: "true-color",
-    maxSize: MONITOR_EVIDENCE_PX,
+    maxSize: evidenceWindow(bbox).outputMaxSize,
     format: "png",
   });
   return pngToJpeg(png);

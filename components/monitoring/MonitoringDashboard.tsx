@@ -132,6 +132,7 @@ export default function MonitoringDashboard() {
   const [glossaryOpen, setGlossaryOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [compareOpen, setCompareOpen] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -658,6 +659,7 @@ export default function MonitoringDashboard() {
                   imageryDate={imageryDate}
                   onSelectEvent={setSelected}
                   onSelectArea={setSelectedAreaId}
+                  onCompareDates={() => setCompareOpen(true)}
                 />
               </div>
 
@@ -972,7 +974,7 @@ export default function MonitoringDashboard() {
               </div>
             </section>
 
-            {selectedArea && latestAreaRun?.date_a && latestAreaRun?.date_b && (
+            {compareOpen && selectedArea && latestAreaRun?.date_a && latestAreaRun?.date_b && (
               <AreaBeforeAfter
                 area={selectedArea}
                 dateA={latestAreaRun.date_a}

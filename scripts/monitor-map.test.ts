@@ -14,6 +14,8 @@ import {
   resetEvidenceBudget,
 } from "../lib/monitor/evidenceRate";
 import { paddedEventBbox, ringToPercent } from "../lib/monitor/evidenceGeometry";
+import { evidenceWindow, readableDate } from "../lib/monitor/evidenceWindow";
+import { areaImagerySize, selectLatestClearScene } from "../lib/monitor/areaImagery";
 import type { ChangeEventRow, WatchArea } from "../lib/monitor/types";
 
 function event(
@@ -214,4 +216,51 @@ test("evidence bbox padding and outline projection are numeric percentages", () 
   );
   const values = ring.split(" ").flatMap((pair) => pair.split(",").map(Number));
   assert.ok(values.every((value) => Number.isFinite(value) && value >= 0 && value <= 100));
+});
+
+test("evidence window: tiny events get a >=600 m window and >=480 px output", () => {
+  const tiny: [number, number, number, number] = [73.8, 26.9, 73.8006, 26.9006];
+  const window = evidenceWindow(tiny);
+  assert.ok(window.pixelWidth >= 60 && window.pixelHeight >= 60);
+  assert.equal(Number.isInteger(window.pixelWidth), true);
+  assert.equal(Number.isInteger(window.pixelHeight), true);
+  assert.ok(window.outputMaxSize >= 480 && window.outputMaxSize <= 2500);
+  assert.ok(window.bbox[2] - window.bbox[0] > tiny[2] - tiny[0]);
+  assert.equal(readableDate("2026-10-18"), "18 Oct 2026");
+});
+
+test("area imagery helpers: latest clear scene and integer native size", () => {
+  const hits = [
+    { date: "2026-11-01", cloudCover: 40 },
+    { date: "2026-10-18", cloudCover: 10 },
+    { date: "2026-12-02", cloudCover: 20 },
+  ] as never[];
+  assert.equal(selectLatestClearScene(hits)?.date, "2026-12-02");
+  const size = areaImagerySize([75.74, 26.87, 75.84, 26.95]);
+  assert.equal(Number.isInteger(size), true);
+  assert.ok(size >= 1 && size <= 2500);
+  const map = readFileSync(join(process.cwd(), "components", "monitoring", "MonitorMap.tsx"), "utf8");
+  assert.match(map, /Select one watch area first/);
+  assert.match(map, /style\.load/);
+  assert.match(map, /Latest Sentinel-2/);
+  const route = readFileSync(
+    join(process.cwd(), "app", "api", "monitor", "areas", "[id]", "imagery", "route.ts"),
+    "utf8",
+  );
+  assert.match(route, /monitor\.view/);
+  assert.match(route, /renderSceneImage/);
+  assert.match(route, /private, max-age=21600/);
+  const evidenceRoute = readFileSync(
+    join(process.cwd(), "app", "api", "monitor", "events", "[id]", "evidence", "route.ts"),
+    "utf8",
+  );
+  assert.match(evidenceRoute, /status: "ready"/);
+  assert.match(evidenceRoute, /status: "pending"/);
+  assert.match(evidenceRoute, /status: "failed"/);
+  const imageRoute = readFileSync(
+    join(process.cwd(), "app", "api", "monitor", "evidence", "[id]", "[side]", "route.ts"),
+    "utf8",
+  );
+  assert.match(imageRoute, /private, max-age=86400/);
+  assert.match(imageRoute, /image\/jpeg/);
 });
