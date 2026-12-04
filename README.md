@@ -2,22 +2,18 @@
 
 # 🛰️ Rajasthan Imagery Explorer
 
-**Browse, compare and download Sentinel-2 imagery over Rajasthan, clipped to District → Tehsil → ILR areas, see what changed between two dates, and email the report.**
+**Browse, compare and download Sentinel-2 imagery over Rajasthan, detect and monitor change, and email the report.**
 
 [![CI](https://github.com/Vatxsal/rajasthan_satellite_imagery_analysis/actions/workflows/ci.yml/badge.svg)](https://github.com/Vatxsal/rajasthan_satellite_imagery_analysis/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-C2410C.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/Node-%E2%89%A5%2020.9-2F7D5B?logo=nodedotjs&logoColor=white)](.nvmrc)
 [![Data](https://img.shields.io/badge/Data-Copernicus%20Sentinel--2-0B5FA5)](https://dataspace.copernicus.eu/)
 
-Next.js 14 · TypeScript · Tailwind · MapLibre GL JS · Zustand · Radix UI · zod · Nodemailer
+Next.js 14 · TypeScript · Tailwind · MapLibre GL JS · Zustand · Radix UI · zod · Nodemailer · Supabase (optional)
 
-[Quick Start](#-quick-start) · [Features](#-features) · [Configuration](#-configuration) · [Change Detection](#-change-detection) · [Email Report](#-email-report) · [Deploy](#-deploy-to-vercel) · [Roadmap](#-roadmap) · [Troubleshooting](#-troubleshooting)
+[Features](#-features) · [Quick Start](#-quick-start) · [Configuration](#️-configuration) · [Analysis tools](#-analysis-tools) · [Monitoring](#-urban-change-monitoring) · [Access & accounts](#-access--accounts) · [Deploy](#-deploy-to-vercel) · [Troubleshooting](#-troubleshooting)
 
 </div>
-
-<!-- Add screenshots to docs/screenshots and uncomment:
-<p align="center"><img src="docs/screenshots/overview.png" alt="Rajasthan Imagery Explorer" width="900"></p>
--->
 
 > **Zero-setup demo.** With defaults the app runs on an in-memory mock catalogue: no keys, database or backend. Set `NEXT_PUBLIC_DATA_SOURCE=cdse` for live Copernicus imagery.
 
@@ -27,17 +23,17 @@ Next.js 14 · TypeScript · Tailwind · MapLibre GL JS · Zustand · Radix UI ·
 
 | | Feature | What you get |
 | :-: | --- | --- |
-| 🔎 | **Filters & scenes** | District → Tehsil → ILR cascade, date presets and a calendar that highlights dates with scenes, cloud slider, true / false colour / NDVI. One card per acquisition day with cloud %, **coverage % of the area**, UTC time and scene id. |
-| 🗺️ | **Map & imagery** | OpenFreeMap basemap (English labels) with an Esri satellite switcher, **native-resolution 512 px tiles** (bicubic upscaling, zoom band up to z15) clipped to the selected area, opacity slider, legends, address search, boundary layers, light / dark themes. |
-| ⬇️ | **Downloads** | PNG preview for every role; **GeoTIFF (visual, 8-bit)** and **GeoTIFF (analysis, FLOAT32 bands)** for SSO; Copernicus Browser deep links. Clipped to the selection, up to 2500 px per side (guest PNG capped at 1024 px). |
-| 🔍 | **Change detection** | Compare two dates: **Swipe**, classified **Changes** map, **Stats** (by class and tehsil), **Events** list with numbered map markers, **Summary**, and exports. Guests run tehsil / ILR at default tuning (3/day); SSO adds district level, adjustable sensitivity / minimum patch, PNG + GeoTIFF / CSV / GeoJSON exports (50/day). SSO can also run **Detailed / Smart** native-10 m block analyses with an estimate-and-confirm card (3/day) and **probe** any point to learn *why* it did (or didn't) change. |
-| 🧭 | **Map inspector** | Click the map (or focus **Inspect map centre** + Enter) for one Google-Maps-style card: coordinates with copy, *Select this tehsil / district*, field details with an NDVI sparkline, change-event facts, a **Probe at native 10 m** verdict for change misses, a **Sample NDVI here** spot check, and Copernicus Browser / Google Maps links. Bottom sheet on phones; Esc closes. See [Map inspector](#-map-inspector). |
-| 🌾 | **Fields & crops** | SSO-only: load Fields of the World parcel boundaries for the current view (≤ 25 km²), run a 12-month **cropping pattern** (fallow / kharif / rabi / double-cropped …), paint the map by pattern, curve group or confidence, isolate classes from the legend, and open any parcel in the map inspector. See [Fields & crops on the map](#-fields--crops-on-the-map). |
-| 🛰️ | **High-resolution imagery** | SSO-only NRSC Bhoonidhi LISS-IV scenes (5.8 m, false colour) for the selected area: scene picker, opacity, and a **Swipe vs Sentinel-2** divider. Guests can request an area by email with the AOI attached. See [High-resolution imagery](#-high-resolution-imagery-bhoonidhi). |
-| 🤖 | **AI summary** | SSO-only Gemini briefing of a comparison in English or हिन्दी, built only from the computed statistics (30/day). |
-| 📧 | **Email report** | SSO-only: one click (**Send report to mail**) emails the top events, stats, AI summary, change-map image, `events.csv` and a link that reopens the analysis. Fixed-recipient mode for production. |
-| 🔐 | **Access gate & roles** | `/login` hero page with shared-credential **Sign in**, **Continue as guest** (limited role), and an in-card **Request access** form. Locked features show a padlock popover; the API returns `403 FORBIDDEN_ROLE`. See [Roles & capabilities](#roles--capabilities). |
-| 📌 | **Saved queries** | Save the current filters (area, dates, cloud, composite — plus compare tuning for SSO) as a named query; **Run** re-applies everything in one click. Pin, duplicate, edit, delete with Undo, export/import JSON. Guests keep 5 in this browser, SSO 50 per profile (Supabase or browser storage). See [Saved queries](#-saved-queries). |
+| 🔎 | **Search & imagery** | District → Tehsil → ILR cascade, date presets and calendar, cloud slider, true / false colour / NDVI. One card per acquisition day with cloud %, coverage % and scene id. Native-resolution 512 px tiles (bicubic, up to z15) clipped to the area; OpenFreeMap basemap with an Esri satellite switcher; light / dark themes. |
+| ⬇️ | **Downloads** | PNG preview (all roles); GeoTIFF visual (8-bit) and analysis (FLOAT32 bands) for SSO; Copernicus Browser deep links. Up to 2500 px per side (guest PNG 1024 px). |
+| 🔍 | **Change detection** | Compare two dates: Swipe, Changes map, Stats, Events, AI Summary, exports, and a **probe** that explains why a point did or didn't change. |
+| 🏙️ | **Urban monitoring** | SSO-only watch areas checked automatically by a daily cron: events, before/after evidence, review workflow, email digests. |
+| 🧭 | **Map inspector** | Click anywhere for coordinates, tehsil/district, field and change facts, NDVI sample and external links. |
+| ✏️ | **Draw & analyze** | Draw a polygon, rectangle or circle (≤ 100 km²), get stats, run change detection on it, save and export it. |
+| 🌾 | **Fields & crops** | SSO-only parcel boundaries with a 12-month cropping pattern. |
+| 🛰️ | **High-resolution imagery** | SSO-only NRSC Bhoonidhi LISS-IV scenes (5.8 m) with a swipe against Sentinel-2. |
+| 🤖 | **AI summary** | SSO-only Gemini briefing of a comparison (English or हिन्दी). |
+| 📧 | **Email report** | One click emails top events, stats, summary, change map, CSV and a link that reopens the analysis. |
+| 🔐 | **Access & roles** | Landing page, shared-credential sign-in, limited guest role, request-access form, profile, preferences, saved queries. |
 
 ---
 
@@ -57,21 +53,18 @@ npm run dev                    # http://localhost:3000
 <summary><b>Scripts</b></summary>
 
 ```bash
-npm run verify         # typecheck + lint + test + build (what CI runs)
-npm run build / start  # production build / serve it
+npm run verify            # typecheck + lint + test + build (what CI runs)
+npm run build / start     # production build / serve it
 npm run lint / typecheck / test
-npm run email:preview  # render email fixtures to .email-preview/
-npm run email:test     # send one test report to EMAIL_TEST_RECIPIENT
-npm run auth:new-user  # mint an SSO entry: password printed once, JSON for SSO_USERS
-npm run auth:hash      # hash a password for an existing SSO_USERS entry (argv or stdin)
-npm run docs:permissions  # regenerate the capability table below from lib/auth/permissions.ts
-npx tsx scripts/fetch-districts-41.ts # refresh district boundaries + re-parent tehsils (not part of the build)
-npm run validate:boundaries           # validate counts, tiling, area and legacy deltas
-node scripts/smoke.browser.cjs      # headless-browser smoke test (needs Chrome)
-node scripts/sharpness.browser.cjs      # imagery sharpness evidence (bicubic z13–15; needs Chrome)
-node scripts/verify-swipe-basemap.browser.cjs  # Swipe dates/basemap mode harness (needs Chrome)
-node scripts/verify-inspector-fields.browser.cjs  # map inspector + Fields & crops live harness (47 checks; needs Chrome + dev server)
-node scripts/warm-fields.browser.cjs  # warm the server-side fields cache for the harness viewports
+npm run email:preview     # render email fixtures to .email-preview/
+npm run email:test        # send one test report to EMAIL_TEST_RECIPIENT
+npm run auth:new-user     # mint an SSO entry: password printed once, JSON for SSO_USERS
+npm run auth:hash         # hash a password for an existing SSO_USERS entry
+npm run docs:permissions  # regenerate the capability table from lib/auth/permissions.ts
+npm run validate:boundaries                 # validate boundary counts, tiling, area
+npx tsx scripts/fetch-districts-41.ts       # legacy OSM-based district refresh (not part of the build)
+node scripts/smoke.browser.cjs              # headless smoke test (needs Chrome)
+node scripts/verify-swipe-basemap.browser.cjs / verify-inspector-fields.browser.cjs / sharpness.browser.cjs
 ```
 
 </details>
@@ -84,143 +77,140 @@ node scripts/warm-fields.browser.cjs  # warm the server-side fields cache for th
 flowchart LR
     UI["Next.js UI<br/>MapLibre · Zustand"] --> AD{"dataAdapter"}
     AD -->|"mock (default)"| MOCK["Mock catalogue"]
-    AD -->|"cdse"| API["API routes<br/>scenes · imagery · tiles · compare"]
+    AD -->|"cdse"| API["API routes<br/>scenes · imagery · tiles · compare · monitor"]
     API --> SH["Copernicus<br/>STAC + Process API"]
-    API --> GEM["Gemini<br/>(optional)"]
-    API --> SMTP["SMTP / Resend<br/>(email)"]
+    API --> GEM["Gemini (optional)"]
+    API --> SMTP["SMTP / Resend"]
+    API --> SB[("Supabase (optional)")]
     API --> CACHE[("LRU + TTL cache")]
+    CRON["Vercel cron (daily)"] --> API
     BND[("Boundary GeoJSON")] --> UI
 ```
 
-All Copernicus, Gemini and email calls are **server-side**; the browser never sees a credential. Swapping the data source only means swapping the `dataAdapter` singleton.
+All Copernicus, Gemini, email and Supabase calls are **server-side**; the browser never sees a credential. Swapping the data source means swapping the `dataAdapter` singleton.
 
 **Outbound access** (for firewalls and government hosting):
 
 | Service | From | Used for | Needed |
 | --- | --- | --- | --- |
-| `identity.dataspace.copernicus.eu`, `sh.dataspace.copernicus.eu` | server | token, scene search, renders | yes (live mode) |
-| OpenFreeMap, Esri World Imagery, Nominatim | browser | basemap, satellite basemap, address search | yes (or self-host) |
+| `identity.dataspace.copernicus.eu`, `sh.dataspace.copernicus.eu` | server | token, search, renders, Sentinel-1, DEM | yes (live) |
+| OpenFreeMap, Esri World Imagery, Nominatim | browser | basemaps, address search | yes (or self-host) |
+| ESA WorldCover and Fields of the World (`data.source.coop`) | server | land-cover prior, field parcels | optional |
 | Google Gemini API | server | AI summary | optional |
-| Your SMTP host or Resend | server | email report | optional |
-| `<project>.supabase.co` | server | saved-query storage | optional |
-| `challenges.cloudflare.com` | browser + server | Turnstile CAPTCHA | optional |
+| SMTP host or Resend | server | emails | optional |
+| `<project>.supabase.co` | server | saved data, monitoring | optional |
+| `challenges.cloudflare.com` | browser + server | Turnstile | optional |
 
 ---
 
 ## ⚙️ Configuration
 
-`.env.example` is the source of truth and mirrors `lib/env.ts` (validated by zod; missing server vars produce a clear error).
+`.env.example` is the source of truth and mirrors `lib/env.ts` (validated by zod; missing server vars give a clear error). 🔒 = secret.
 
-| Variable | Type | Default | Purpose |
-| --- | :-: | --- | --- |
-| `NEXT_PUBLIC_DATA_SOURCE` | public | `mock` | `mock` or `cdse` |
-| `NEXT_PUBLIC_SITE_URL` | public | n/a | Canonical site URL used in email links. No trailing slash. |
-| `CDSE_CLIENT_ID` / `CDSE_CLIENT_SECRET` | 🔒 | n/a | Copernicus OAuth client (required in `cdse` mode) |
-| `CDSE_TOKEN_URL` / `CDSE_SH_BASE_URL` / `CDSE_WMTS_INSTANCE_ID` | server | CDSE defaults / unset | Overrides and legacy WMTS mode |
-| `MAX_AOI_KM2` | server | `70000` | Reject larger areas before spending quota |
-| `IMAGERY_CACHE_TTL_SECONDS` | server | `86400` | In-memory cache TTL |
-| `RATE_LIMIT_PER_MIN` / `RATE_LIMIT_TILES_PER_MIN` | server | `30` / `240` | Per-IP limits |
-| `DAILY_RENDER_BUDGET` | server | `3000` | Daily render cap per instance (`0` = off) |
-| `TILE_CACHE_DIR` | server | unset | Disk tile cache (auto-off on Vercel) |
-| `COMPARE_MAX_PX` / `COMPARE_RATE_LIMIT_PER_MIN` | server | `1500` / `6` | Analysis grid cap and analyze limit |
-| `PER_ANALYSIS_PU_LIMIT` | server | `700` | PU cap per analysis, estimated before fetching (`0` = off) |
-| `CHANGE_RULES` / `CHANGE_ENGINE` | server | `fused` / `v1` | Change-rule mode: `legacy`, `fused` or `ml`; `CHANGE_ENGINE` picks v1/v2 for `legacy` only |
-| `S1_ENABLED` / `S1_WINDOW_DAYS` | server | `true` / `6` | Sentinel-1 GRD evidence for fused/ml rules and its ±day temporal median |
-| `WORLDCOVER_ENABLED` | server | `true` | ESA WorldCover 2021 land-cover prior (free COG reads, no PU cost) |
-| `SHARPEN_SWIR` | server | `false` | Opt-in regression sharpening of the 20 m SWIR bands (B11/B12) before index computation; changes NDBI/MNDWI/BSI, so it flips the compare cache key |
-| `ML_MODEL_PATH` | server | `artifacts/ml/model.json` | Trained model for `CHANGE_RULES=ml` (missing → `CDSE_ML_MODEL_MISSING`) |
-| `GEMINI_API_KEY` | 🔒 | unset | Enables the Summary tab |
-| `GEMINI_MODEL` / `AI_SUMMARY_RATE_LIMIT_PER_MIN` | server | `gemini-2.5-flash` / `5` | Model (must be in the key's ListModels) and limit |
-| `EMAIL_PROVIDER` | server | `console` | `console` (dev only), `smtp` or `resend` |
-| `EMAIL_FROM` | server | n/a | `Rajasthan Imagery Explorer <address>`; must match the SMTP user / verified sender |
-| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` | server | n/a | SMTP settings |
-| `SMTP_PASS` / `RESEND_API_KEY` | 🔒 | n/a | Provider secret |
-| `EMAIL_FIXED_RECIPIENT` | 🔒 | unset | Pins every report to one server-side address |
-| `EMAIL_ALLOW_ANY_RECIPIENT` | server | `false` | Allow typed-address mode in production (leave off) |
-| `EMAIL_DAILY_CAP` / `EMAIL_RATE_LIMIT_PER_ADDRESS_PER_DAY` / `EMAIL_RATE_LIMIT_PER_IP_PER_DAY` | server | `80` / `3` / `10` | Email quotas (UTC day, per instance) |
-| `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | server / 🔒 | unset | Optional CAPTCHA; set **both or neither** |
-| `EMAIL_TEST_RECIPIENT` | dev | unset | Target for `npm run email:test` |
-| `AUTH_REQUIRED` | server | `true` in prod / `false` in dev | Gate every route behind the session cookie (`""` = default) |
-| `SESSION_SECRET` | 🔒 | n/a | HS256 secret, 32+ chars; required to sign/verify sessions; rotation signs everyone out |
-| `SSO_USERS` | 🔒 | unset | JSON array of shared-credential users (build with `npm run auth:new-user`) |
-| `GUEST_ENABLED` | server | `true` | Allow **Continue as guest** sessions |
-| `SESSION_TTL_GUEST_HOURS` / `SESSION_TTL_SSO_HOURS` | server | `12` / `168` | Session lifetimes |
-| `AUTH_GUEST_PER_IP_PER_HOUR` | server | `20` | Guest sessions per IP per hour |
-| `ACCESS_REQUEST_PER_IP_PER_DAY` / `ACCESS_REQUEST_DAILY_CAP` | server | `3` / `10` | Access-request quotas (UTC day; cap `0` hides the form) |
-| `SAVED_QUERIES_STORE` | server | `auto` | Saved-query storage: `auto` (Supabase when configured, else browser), `local`, or `supabase` (503 `SUPABASE_NOT_CONFIGURED` when unset) |
-| `SUPABASE_URL` | server | unset | Supabase project URL for saved queries (server-only, never `NEXT_PUBLIC_*`) |
-| `SUPABASE_SERVICE_ROLE_KEY` | 🔒 | unset | Service-role key that writes the `saved_queries` table; RLS has no public policies |
-| `CRON_SECRET` | Sensitive | n/a | Shared secret the Vercel cron sends as `Authorization: Bearer <CRON_SECRET>`; **required in production** for monitoring |
-| `MONITOR_ENABLED` | server | `true` | Global kill switch for the monitoring cron |
-| `MONITOR_TIME_BUDGET_SECONDS` | server | `240` | Wall-clock budget per cron invocation (stops before the next area) |
-| `MONITOR_MAX_AREAS_PER_INVOCATION` | server | `2` | Watch areas claimed and analysed per invocation |
-| `MONITOR_EMAIL_DAILY_CAP` | server | `3` | Monitoring digest emails per UTC day (events stay unmarked when reached) |
-| `MONITOR_MAX_RENDERS_PER_DAY` | server | `40` | Renders monitoring may spend per UTC day, kept far below the user budget |
-| `MONITOR_MAX_EVENTS_PER_RUN` | server | `150` | Stored events per area run (highest confidence × area first; the remainder is counted in `stats.events_below_cap`) |
+| Area | Variable | Default | Purpose |
+| --- | --- | --- | --- |
+| Core | `NEXT_PUBLIC_DATA_SOURCE` | `mock` | `mock` or `cdse` |
+| Core | `NEXT_PUBLIC_SITE_URL` | n/a | Canonical URL for email links, no trailing slash |
+| Core | `CDSE_CLIENT_ID` / `CDSE_CLIENT_SECRET` 🔒 | n/a | Copernicus OAuth client (required for `cdse`) |
+| Core | `CDSE_TOKEN_URL` / `CDSE_SH_BASE_URL` / `CDSE_WMTS_INSTANCE_ID` | defaults / unset | Overrides, legacy WMTS |
+| Limits | `MAX_AOI_KM2` | `70000` | Reject larger areas before spending quota |
+| Limits | `IMAGERY_CACHE_TTL_SECONDS` | `86400` | In-memory cache TTL |
+| Limits | `RATE_LIMIT_PER_MIN` / `RATE_LIMIT_TILES_PER_MIN` | `30` / `240` | Per-IP limits |
+| Limits | `DAILY_RENDER_BUDGET` | `3000` | Daily render cap per instance (`0` = off) |
+| Limits | `COMPARE_MAX_PX` / `COMPARE_RATE_LIMIT_PER_MIN` | `1500` / `6` | Analysis grid cap, analyze limit |
+| Limits | `PER_ANALYSIS_PU_LIMIT` | `700` | Processing-unit cap per analysis (`0` = off) |
+| Limits | `TILE_CACHE_DIR` | unset | Disk tile cache (auto-off on Vercel) |
+| Detection | `CHANGE_RULES` / `CHANGE_ENGINE` | `fused` / `v1` | `legacy`, `fused` or `ml`; engine applies to `legacy` |
+| Detection | `S1_ENABLED` / `S1_WINDOW_DAYS` | `true` / `6` | Sentinel-1 evidence and its ± day window |
+| Detection | `WORLDCOVER_ENABLED` | `true` | ESA WorldCover 2021 prior |
+| Detection | `SHARPEN_SWIR` | `false` | Opt-in SWIR sharpening (changes the compare cache key) |
+| Detection | `ML_MODEL_PATH` | `artifacts/ml/model.json` | Model for `CHANGE_RULES=ml` |
+| Tools | `DRAW_MAX_KM2` / `DRAW_MAX_BBOX_KM` / `DRAW_MAX_VERTICES` | `100` / `25` / `500` | Drawn-shape limits (check `.env.example`) |
+| Tools | `FIELDS_MAX_KM2` / `FIELDS_MAX_COUNT` | `25` / see `.env.example` | Fields selection caps |
+| AI | `GEMINI_API_KEY` 🔒 | unset | Enables the Summary tab |
+| AI | `GEMINI_MODEL` / `AI_SUMMARY_RATE_LIMIT_PER_MIN` | `gemini-2.5-flash` / `5` | Model (must be in the key's ListModels), limit |
+| Email | `EMAIL_PROVIDER` / `EMAIL_FROM` | `console` / n/a | `console` (dev only), `smtp` or `resend`; sender must match the SMTP user |
+| Email | `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` | n/a | SMTP settings |
+| Email | `SMTP_PASS` / `RESEND_API_KEY` 🔒 | n/a | Provider secret |
+| Email | `EMAIL_FIXED_RECIPIENT` 🔒 / `EMAIL_ALLOW_ANY_RECIPIENT` | unset / `false` | Pins reports to one address; leave typed mode off in production |
+| Email | `EMAIL_DAILY_CAP` / `EMAIL_RATE_LIMIT_PER_ADDRESS_PER_DAY` / `EMAIL_RATE_LIMIT_PER_IP_PER_DAY` | `80` / `3` / `10` | Quotas (UTC day, per instance) |
+| Email | `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` 🔒 | unset | Optional CAPTCHA, **both or neither** |
+| Email | `EMAIL_TEST_RECIPIENT` | unset | Target for `npm run email:test` |
+| Auth | `AUTH_REQUIRED` | `true` in prod, `false` in dev | Gate every route behind the session cookie |
+| Auth | `SESSION_SECRET` 🔒 | n/a | HS256 secret, 32+ chars; rotating it signs everyone out |
+| Auth | `SSO_USERS` 🔒 | unset | JSON array of shared-credential users (`npm run auth:new-user`) |
+| Auth | `GUEST_ENABLED` / `AUTH_GUEST_PER_IP_PER_HOUR` | `true` / `20` | Guest sessions and quota |
+| Auth | `SESSION_TTL_GUEST_HOURS` / `SESSION_TTL_SSO_HOURS` | `12` / `168` | Session lifetimes |
+| Auth | `ACCESS_REQUEST_PER_IP_PER_DAY` / `ACCESS_REQUEST_DAILY_CAP` | `3` / `10` | Access-request quotas (cap `0` hides the form) |
+| Data | `SAVED_QUERIES_STORE` | `auto` | `auto` (Supabase if configured, else browser), `local`, `supabase` |
+| Data | `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` 🔒 | unset | Server-only Supabase access |
+| Monitoring | `CRON_SECRET` 🔒 | n/a | Bearer secret the Vercel cron sends; **required in production** |
+| Monitoring | `MONITOR_ENABLED` / `MONITOR_TIME_BUDGET_SECONDS` | `true` / `240` | Kill switch, seconds per invocation |
+| Monitoring | `MONITOR_MAX_AREAS_PER_INVOCATION` / `MONITOR_MAX_EVENTS_PER_RUN` | `2` / `150` | Areas per cron call, stored events per run |
+| Monitoring | `MONITOR_EMAIL_DAILY_CAP` / `MONITOR_MAX_RENDERS_PER_DAY` | `3` / `40` | Digests per day, renders per day |
 
-🔒 = secret. On Vercel mark secrets **Sensitive**, keep `NEXT_PUBLIC_*` as **Config** (Vercel refuses to hide public values), paste values **without quotes**, and redeploy after every change.
+On Vercel mark secrets **Sensitive**, keep `NEXT_PUBLIC_*` as **Config**, paste values **without quotes**, and redeploy after every change.
 
 ### Connect Copernicus (free)
 
 1. Register at [dataspace.copernicus.eu](https://dataspace.copernicus.eu/).
-2. Open the **Copernicus Data Space Dashboard** (<https://shapps.dataspace.copernicus.eu/dashboard/>) → User settings → **OAuth clients** → Create.
-3. Copy the client ID and secret immediately (the secret is shown once) into `.env.local` and set `NEXT_PUBLIC_DATA_SOURCE=cdse`.
+2. Open the dashboard (<https://shapps.dataspace.copernicus.eu/dashboard/>) → User settings → **OAuth clients** → Create.
+3. Copy the client ID and secret (the secret is shown once) into `.env.local` and set `NEXT_PUBLIC_DATA_SOURCE=cdse`.
 4. Restart and open `/api/health/cdse`. You want `{"status":"ok"}`.
 
-> Create the client in the **Sentinel Hub dashboard**, not on the identity "Applications" page, or you will get `invalid_client` / 401.
-
-**Quota:** renders are metered in processing units (PU). In our testing a tile is ~0.14 PU, a browsing session ~8 to 12 PU, a tehsil GeoTIFF ~2 to 3 PU, and a change analysis is 2 renders. Check your real monthly allowance in the dashboard. The app protects it with caching, a zoom band of 7 to 14, empty-tile short-circuits, `MAX_AOI_KM2`, rate limits and `DAILY_RENDER_BUDGET`.
+**Quota:** renders are metered in processing units (PU). In our testing a tile is ~0.14 PU, a browsing session ~8 to 12 PU, a tehsil GeoTIFF ~2 to 3 PU, an analysis is 2 renders. Check your real allowance in the dashboard. The app protects it with caching, a zoom band, empty-tile short-circuits, `MAX_AOI_KM2`, rate limits and `DAILY_RENDER_BUDGET`.
 
 ---
 
 ## 🗺️ Administrative boundaries
 
-Districts and tehsils come from the prepared 2026 dataset in `data/admin/` (see [docs/admin-data.md](docs/admin-data.md) for the full preparation notes, caveats and sources):
+Districts and tehsils come from the prepared 2026 dataset in `data/admin/` (preparation notes in [docs/admin-data.md](docs/admin-data.md)):
 
 | File | Content |
 | --- | --- |
-| `rajasthan_admin_master.json` | 41 districts and **424 tehsils** (English + Hindi names, tehsil `boundary_status`) |
-| `districts_41_derived.geojson` | 41 district polygons — **derived** by dissolving Census 2011 sub-district polygons into the current district structure |
-| `tehsils_census2011_matched.geojson` | **313** tehsil polygons — Census 2011 sub-district boundaries matched by name (`census2011_historic`) |
-| `rajasthan_outline.geojson` | state outline |
-| `rajasthan_district_tehsil_master_en.csv` | the same hierarchy as a table with LGD / Census codes |
+| `rajasthan_admin_master.json` / `.csv` | 41 districts and **424 tehsils**, English + Hindi names, LGD / Census codes |
+| `districts_41_derived.geojson` | 41 district polygons **derived** by dissolving Census 2011 sub-district polygons into the current structure |
+| `tehsils_census2011_matched.geojson` | **313** tehsil polygons (Census 2011, matched by name, `census2011_historic`) |
+| `rajasthan_outline.geojson` | State outline |
 
-Counts are computed from the files (landing page, validator, tests) — nothing is hard-coded. **111 tehsils** were created or re-delineated after 2011 and have `boundary_status: "pending_official_boundary"`: they appear in the Tehsil dropdown with a "Boundary pending" note but cannot be analysed (select the district or draw an area instead). Tehsil polygons marked "Census 2011 boundary" are historic — their extent may differ from the current tehsil, and the per-tehsil breakdown in Compare Stats says so ("N of M tehsils have boundaries; the rest are included in their parent area").
+- Counts are computed from the files, never hard-coded.
+- **111 tehsils** were created or re-delineated after 2011 (`pending_official_boundary`): they are listed with a "Boundary pending" note but cannot be analysed. Select the district or draw an area.
+- Historic tehsil polygons may be larger than today's tehsil; the per-tehsil breakdown in Stats says "N of M tehsils have boundaries".
+- District borders are derived, so they can be off by an old tehsil's width where a border cuts through one. **Khandar** (Sawai Madhopur) is in the Census data but missing from the master sheet; confirm with the data owner.
+- Legacy Census-era ids in saved queries, shapes and links are mapped to current ids by name normalisation; ids that no longer exist answer "This area no longer exists in the current (2026) boundary dataset".
 
-**District geometry is derived, not official**: new districts follow tehsil lines, so where a district border cuts through an old tehsil the border can be off by that tehsil's width. Replace both layers with the official state-GIS layer when it is available:
+**Official layer:** replace both layers offline when the state GIS data arrives:
 
 ```bash
-npm run build          # builds .test-build
+npm run build
 node .test-build/scripts/import-official-boundaries.js \
   --districts official_districts.geojson --tehsils official_tehsils.geojson \
   --mapping mapping.json [--crs EPSG:4326|EPSG:3857] [--dry-run]
 ```
 
-The importer validates geometry (valid + no self-intersections for single polygons), the expected 41 districts / at least 424 tehsils, and matches every name to the master hierarchy (normalisation + alias table; unmatched names are listed and block the write). It fixes winding order, writes `boundary_status: "official"`, prints a diff (new / missing / renamed / area changes >=1% districts, >=5% tehsils) and **refuses to overwrite on any validation error**. It is fully offline. Known caveats: **Khandar** (Sawai Madhopur) exists in the Census/LGD data but not in the 2026 master sheet — ask the client which is authoritative before importing; and the shipped Beawar district polygon self-intersects (reported by the validator and kept as shipped — no silent repair).
-
-Legacy ids keep working: saved queries, saved shapes, deep links and emailed links written with Census-era ids (`d-jalor`, `t-ganganagar-anupgarh`, `t-chittaurgarh-pratapgarh`, …) are mapped through name normalisation + the rename alias table onto the current slug ids (`jalore`, `sri-ganganagar--anupgarh`, …); ids that no longer exist (Vijainagar, Kalinjara, Khandar, ambiguous Raipur) answer "This area no longer exists in the current (2026) boundary dataset — pick a current district or tehsil, or draw an area".
+It validates geometry and the expected 41 / 424+ units, matches names to the master, fixes winding, writes `boundary_status: "official"`, prints a diff and **refuses to overwrite on any error**.
 
 *Administrative boundaries: Local Government Directory (Ministry of Panchayati Raj) and Census of India 2011 via ramSeraph/indian_admin_boundaries (CC0 1.0) and india-geodata (CC BY 4.0).*
 
 ---
 
-## 🔍 Change Detection
+## 🔍 Analysis tools
 
-Compare two Sentinel-2 dates over the selected district / tehsil / ILR. Every number comes from the deterministic raster pipeline in `lib/analysis/`; Gemini only phrases the results. Needs live data (`cdse`).
+### Change detection
 
-**Use it:** search an area → arm **Compare** in the scene strip → pick **A** and **B** on two scene cards (the server orders them so A is earlier) → **Analyze**. The results panel (right side on desktop, bottom sheet on mobile, resizable) has:
+**Use it:** search an area → arm **Compare** in the scene strip → pick **A** and **B** (the server orders them) → **Analyze**. Needs live data (`cdse`). Guests run tehsil / ILR at default tuning (3/day); SSO adds district level, tuning, exports (50/day).
 
-- **Swipe**: date A left, date B right on two synchronised maps — or switch the right side to the **Satellite basemap** (labelled as being from a different date).
-- **Changes**: classified overlay, per-class toggles, opacity, *Boost visibility* (display-only), *Zoom to changes*, PNG / GeoTIFF export.
-- **Stats**: totals, class table, per-tehsil table (click to highlight, optional shading), and a **Method & settings** card (resolution, valid data, scenes, sensitivity and minimum patch re-run, rules mode, SAR orbit/window, WorldCover prior, terrain mask, thresholds in collapsible sections), CSV export.
-- **Events**: surviving change patches, largest first, with sub-labels (e.g. *likely harvest*), confidence tiers (0–100 %, default **Medium+** filter), numbered map markers and a themed popup; GeoJSON export.
-- **Summary**: AI briefing (below).
+| Tab | What it shows |
+| --- | --- |
+| **Swipe** | Date A left, date B right (or the satellite basemap, labelled as a different date) |
+| **Changes** | Classified overlay, per-class toggles, opacity, *Boost visibility*, PNG / GeoTIFF export |
+| **Stats** | Totals, class and per-tehsil tables, **Method & settings** card (resolution, valid data, scenes, rules mode, SAR, WorldCover, thresholds), CSV |
+| **Events** | Surviving patches with sub-labels (e.g. *likely harvest*), confidence tiers (default Medium+), map markers and popups, GeoJSON |
+| **Summary** | AI briefing (below) |
 
-Results are cached; if the cache has expired the server **recomputes from the analysis parameters**, so the tabs and exports keep working.
+Results are cached; if the cache expired the server recomputes from the parameters, so tabs and exports keep working. A single-grid analysis is used (capped by `COMPARE_MAX_PX`): for full 10 m detail choose a tehsil or draw an area up to 100 km². The Method card shows the resolution and a hint when the grid is coarser than 10 m.
 
-**Pipeline:** fetch NDVI / MNDWI / NDBI for each date (clouds, shadows and no-data masked) → classify with fixed precedence → **gentle despeckle** (magnitude-aware; the pre-Phase-2 3×3 majority is available as `legacy` in the Method & settings card) → minimum mapping unit (**0.05 ha** — small-but-real plots survive) → statistics, per-tehsil zonal stats and events. When a date renders with < 95 % usable coverage the server automatically re-fetches a wider ±window composite and marks the rescued pixels (*gap-fill layer* shows where).
-
-A side of the analysis with < 95 % usable coverage triggers a **coverage rescue**: the server re-fetches a wider ±window composite and merges it only where the primary render had no data. The **Coverage** diagnostic layer (analysed / A missing / B missing / cloud / unknown) shows every pixel's story, the **Magnitude** layer shows the raw Δ-index values, and boundary-hugging patches are flagged **edge** so they stay out of the headline area until you include them.
+**Pipeline:** fetch NDVI / MNDWI / NDBI per date (clouds, shadows, no-data masked) → classify → gentle despeckle → minimum patch (**0.05 ha**) → statistics, per-tehsil zonal stats, events. A side with < 95 % usable coverage triggers a wider-window **coverage rescue**. Diagnostic layers: **Coverage** (analysed / A missing / B missing / cloud), **Magnitude** (raw Δ values); boundary-hugging patches are flagged **edge**.
 
 | Rule | Class |
 | --- | --- |
@@ -230,311 +220,118 @@ A side of the analysis with < 95 % usable coverage triggers a **coverage rescue*
 | ΔNDVI ≥ +0.15 | Vegetation gain |
 | ΔNDBI ≥ +0.10 and ΔNDVI ≤ −0.05 | Bare / built-up increase |
 
-Thresholds live in `lib/analysis/config.ts`; **sensitivity** scales them — low ×1.5, medium ×1, high ×0.7, **very high** ×0.5, and **Auto** derives them from the scene's own noise (3× the robust σ per index, with floors). On the v2 engine the **adaptive** step then rescales each index by its measured noise (×0.7–1.5), which is why the Method card can show, say, vegetation loss at −0.16 on High (−0.15 × 0.7 × a ~1.5 noisy-scene factor) — the card always shows the values actually applied. They are heuristics: treat events as places to check, not confirmed changes. Valid data below 70% triggers a warning.
+Thresholds live in `lib/analysis/config.ts`. **Sensitivity** scales them: low ×1.5, medium ×1, high ×0.7, very high ×0.5, **Auto** (3× the scene's own robust noise, with floors). The v2 engine then rescales each index by its measured noise, so the Method card always shows the values actually applied. They are heuristics: events are places to check, not confirmed changes.
 
-### 🎚️ Tuning the thresholds yourself (SSO)
+**Tuning thresholds (SSO).** *Stats → Method & settings → Thresholds used* is editable: sliders bounded by server clamps (ΔNDVI 0.03–0.40, ΔMNDWI 0.05–0.50, ΔNDBI 0.03–0.30, guard −0.30–0), presets fill them, any edit marks the run **Custom**, and nothing applies until **Re-run**. Histograms with draggable markers show live counts and a likely-noise warning above ~5 % of pixels. Re-runs re-classify from cached index rasters (no new Copernicus renders). Custom runs are labelled "Custom thresholds" in Stats, exports, emails and the AI summary.
 
-*Stats → Method & settings → Thresholds used* is editable for SSO users (the `compare.thresholds` capability; guests see read-only values). Each rule gets a slider + numeric input bounded by the server's clamps (ΔNDVI 0.03–0.40, ΔMNDWI 0.05–0.50, ΔNDBI 0.03–0.30, ΔNDVI guard −0.30–0, MNDWI limits −0.20–0.30), presets (Low / Medium / High / Very high / Auto) fill the sliders, any edit marks the run **Custom** (with the preset it started from), and *Reset to preset* drops the custom values. Nothing applies until you press **Re-run**.
+| Threshold | Plain words | Risk of going very low |
+| --- | --- | --- |
+| Water gain ΔMNDWI | pixel became wetter (ponds, floods) | wet mud and irrigation sheen count as water |
+| Water loss ΔMNDWI | used to be water, dried | seasonal drying floods the map |
+| Vegetation loss ΔNDVI | green cover dropped (clearing, harvest) | crop rotation flags everywhere |
+| Vegetation gain ΔNDVI | new green appeared | seasonal green-up dominates |
+| Bare / built-up ΔNDBI | bare or built surface grew | ploughed fields look like construction |
+| Advanced guards | vegetation must also drop; suppress open water; B must really look like water / A must have been water | dry-soil and damp-field false alarms return |
 
-What each rule means, in plain words:
+**Probe.** The inspector's **Probe at native 10 m** classifies a ~480 m window and answers: *kept* (class, patch size, confidence), *below minimum patch*, *below thresholds* (deltas vs thresholds), *cloud / missing data*, or *no change*, with a one-click re-run at higher sensitivity or smaller patches. Probes are metered like NDVI samples and cached per point.
 
-| Threshold | Plain words | Typical range | Risk of going very low |
-| --- | --- | --- | --- |
-| Water gain ΔMNDWI | "this pixel became wetter" — new ponds, canal fills, floods | +0.10 to +0.30 | below ~+0.08: wet mud after rain and irrigation sheen become "water" |
-| Water loss ΔMNDWI | "this used to be water and dried" | −0.30 to −0.10 | below ~−0.08: seasonal drying noise floods the map |
-| Vegetation loss ΔNDVI | "green cover dropped" — clearing, stress, harvest | −0.30 to −0.10 | below ~−0.06: crop rotation and soil-moisture swings flag everywhere |
-| Vegetation gain ΔNDVI | "new green appeared" — regrowth, plantations | +0.10 to +0.30 | below ~+0.06: seasonal green-up dominates |
-| Bare / built-up ΔNDBI | "bare or constructed surface grew" | +0.05 to +0.20 | below ~+0.04: ploughed fields and dry soil masquerade as construction |
-| Bare/built-up ΔNDVI guard | vegetation must ALSO drop for bare/built-up | −0.15 to 0 | near 0: dry-soil false alarms return |
-| Bare/built-up max MNDWI | suppress bare/built-up on open water | 0 to 0.30 | below 0: shallow-water building noise |
-| Water gain min MNDWI (B) | date B must really look like open water | 0 to 0.30 | below 0: damp fields count as new water |
-| Water loss min MNDWI (A) | date A must really have been open water | 0 to 0.30 | below 0: damp fields count as lost water |
+**Rules and confidence.** `CHANGE_RULES` (default **fused**) picks the classifier: `legacy` (thresholds above), `fused` (patches scored against Sentinel-1, ESA WorldCover and a Copernicus DEM shadow mask; confidence 0–100, high ≥ 75, medium ≥ 55) or `ml` (softmax model from `npm run features` + `python ml/train.py`; without a model the API fails with `CDSE_ML_MODEL_MISSING`). Layers that are unavailable fall back to optical-only.
 
-The editor also draws the run's Δ-index histograms (≈200 bins over the analysed pixels) with **draggable threshold markers** and live counts: "N pixels · X% of the analysed area beyond this threshold", with a ⚠ likely-noise warning once a rule's share passes ~5%. That feedback is pure browser math — nothing is sent until Re-run. A threshold or preset re-run **re-classifies from the cached per-date index rasters** (zero new Copernicus renders, seconds instead of minutes); thresholds fork the *classified result* cache key, never the raster cache, so nothing recomputes twice. Custom runs are labelled **"Custom thresholds"** with their values and starting preset in the Stats and Events headers, the CSV / GeoJSON exports, the emailed report and the AI summary input (the model is instructed never to describe a custom run as default).
+**AI summary.** Create a key in [Google AI Studio](https://aistudio.google.com/) → `GEMINI_API_KEY`; check `/api/health/gemini`. The model narrates the computed numbers only and must not invent places or causes. You choose whether to attach three small preview images (a failure offers **Try without images**). Output is schema-validated, cached and labelled AI-generated. **Privacy:** statistics and optional images of public Sentinel-2 data go to Gemini from the server; no user data. Free-tier data terms differ from paid terms.
 
-### 📍 Probe: why did (or didn't) this point change? (Phase 4)
+### Map inspector
 
-The inspector's **Probe at native 10 m** button classifies a ~480 m window around the clicked point and answers one of:
+Click or tap the map (or use **Inspect map centre** + Enter; **Esc** closes) for one card: a desktop popup or phone bottom sheet. A change event beats a field parcel, which beats an empty spot. Sections appear only with content: **Location** (coordinates with copy, place, district / tehsil, *Select this tehsil / district*), **Field** (area, confidence, cropping class with NDVI sparkline), **Change** (event facts plus the probe verdict), **Imagery** (*Sample NDVI here*, daily quota) and links to Copernicus Browser and Google Maps. It only reads what is on the map.
 
-- **kept** — confirmed change: class, patch size in the window, confidence tier;
-- **below the minimum patch** — the classifiers did see a change here, but the patch is smaller than the minimum patch size, so it was cut. One button re-runs the analysis with 0.01 ha patches;
-- **below thresholds** — the deltas with the applied thresholds side by side. One button re-runs with higher sensitivity;
-- **cloud / missing data** — which date is unusable;
-- **no change** — the deltas are ≈ 0.
+### Draw & analyze
 
-Probes are metered like NDVI samples (`inspectSample` quota) and cached per point (~100 m), so re-opening the same pin is free.
+Draw a **polygon, rectangle or circle**, name it, and analyse it: area ≤ `DRAW_MAX_KM2` (100), bounding-box side ≤ `DRAW_MAX_BBOX_KM` (25), ≤ `DRAW_MAX_VERTICES`, one valid polygon inside Rajasthan (validated server-side). Live feedback shows area, perimeter and the exact reason when a limit is hit.
 
-### 🧪 Evidence, rules & confidence
+- **Stats:** geometry, overlapped districts / tehsils, a latest clear Sentinel-2 snapshot (indices, histogram, preview), a 12-month NDVI series, and **Run change detection on this shape**.
+- **Save:** guests 5 in this browser; SSO up to 100 per profile (Supabase, browser fallback).
+- **Export / import:** GeoJSON for all; KML and zipped Shapefile for SSO; GeoJSON and zipped Shapefile import goes through the same limits.
+- Deep links and emails reference a custom shape only when SSO has saved it; otherwise the GeoJSON is attached.
 
-`CHANGE_RULES` (default **fused**) chooses the classifier:
+### Fields & crops (SSO)
 
-- **legacy** — the shipped thresholds above (`CHANGE_ENGINE` picks v1 or v2).
-- **fused** — every candidate patch is scored against up to three free evidence layers fetched alongside the optical run: a Sentinel-1 GRD water/roughness median (`S1_ENABLED`, ±`S1_WINDOW_DAYS` days, one orbit direction per side), the ESA WorldCover 2021 land-cover prior before date A (`WORLDCOVER_ENABLED`), and a Copernicus DEM hillshade-shadow mask. Patches get a 0–100 confidence (high ≥ 75, medium ≥ 55) and a sub-label such as *likely harvest* or *seasonal water loss*.
-- **ml** — a softmax model trained on synthetic reference scenes over the same features: `npm run features` then `python ml/train.py` writes `artifacts/ml/model.json` (or `ML_MODEL_PATH`); without a model the API fails with `CDSE_ML_MODEL_MISSING`.
+Loads real field parcels from [Fields of the World](https://fieldsoftheworld.org/) for the current view (≤ 25 km²), server-side. **Use it:** zoom in → choose **Agri year**, **Analysis scope** and **Min confidence** → **Load fields** → **Run cropping pattern**.
 
-Confidence and sub-labels surface in the events list (default **Medium+** filter), the map popup, the **Method & settings** card (rules mode, SAR orbit and date window, WorldCover on/off, terrain mask), the email report and the AI summary. The evidence layers ride the existing CDSE and WorldCover endpoints — no new services, graceful fallback to optical-only when a layer is unavailable.
+- 12 monthly NDVI composites per parcel give *Fallow, Kharif only, Rabi only, Double-cropped, Zaid, Evergreen* or *Unclassified*, optionally with curve **groups**, plus a PU estimate against `PER_ANALYSIS_PU_LIMIT`.
+- The map is coloured by Pattern / Group / Confidence; legend chips isolate one class; charts show mean NDVI by pattern and group; clicking a parcel opens the inspector.
+- **Limits:** Rajasthan publishes 2024–25 and 2025–26 boundaries only (2026–27 loads 0 fields and says so); 2026–27 is provisional (fallow / kharif withheld). Classes are NDVI heuristics, not agronomic truth.
 
-### 🤖 AI Summary (Gemini)
+### High-resolution imagery (SSO)
 
-1. Create a free key in [Google AI Studio](https://aistudio.google.com/) → `GEMINI_API_KEY` (Sensitive on Vercel).
-2. Check `/api/health/gemini`: you want `{"ok":true,"model":"…"}`. Without a key the Summary tab shows a setup hint.
+The layers panel shows [NRSC Bhoonidhi](https://bhoonidhi.nrsc.gov.in/) **LISS-IV** scenes (5.8 m, false colour) ingested for the selected area, with opacity and **Swipe vs Sentinel-2**. Scenes arrive through a separate Python pipeline (`vhr/`, see [vhr/README.md](vhr/README.md), run outside Vercel by `.github/workflows/vhr-ingest.yml`) that clips, stretches and tiles each scene into a **private** Supabase bucket. The browser never talks to Bhoonidhi or Storage: `/api/vhr/scenes` and `/api/vhr/tiles/…` proxy server-side after the `vhr.view` check.
 
-The model narrates the computed numbers and must not invent places or causes. You choose whether to attach three small preview images (≤768 px); a failure with images offers **Try without images**. Output is schema-validated, cached and labelled AI-generated. Some Gemini models have very small free daily quotas, which is why the default is `gemini-2.5-flash`.
-
-**Privacy:** the statistics and optional images of public Sentinel-2 data go to the Gemini API from the server; no user data is sent. Free-tier data terms differ from paid terms, so for sensitive deployments use a paid tier or leave the key unset.
+**Request imagery** emails the administrators the selection as an `aoi.geojson` attachment (shares the access-request abuse limits; nothing stored). *Attribution wording and licence terms are pending confirmation with NRSC.*
 
 ---
 
-## 🧭 Map inspector
+## 🏙️ Urban change monitoring
 
-One click on the map answers *what is here?* — a Google-Maps-style card on desktop, a bottom sheet on phones. Open it with a click / tap on the map, with the **Inspect map centre** control, or from the keyboard (focus *Inspect map centre*, press Enter); **Esc** closes it. Each click picks the richest hit: a numbered **change event** beats a **field parcel**, which beats an empty spot.
-
-Sections appear only when they have something to say:
-
-- **Location** — coordinates with **Copy coordinates**, reverse-geocoded place, district / tehsil / irrigation block, and **Select this tehsil** / **Select this district** buttons that arm the area filter.
-- **Field** — when *Fields & crops* is loaded and a parcel is hit: area, confidence, cropping class and its 12-month NDVI sparkline, with a jump to the list row.
-- **Change** — the analysis facts for the event under the pointer (or its loading / error state), plus the **Probe at native 10 m** verdict that explains a miss and offers the matching re-run (higher sensitivity / smaller patches).
-- **Imagery** — **Sample NDVI here**: one spot value with clear / cloudy conditions, against a daily quota.
-- **Open elsewhere** — deep links to Copernicus Browser and Google Maps for the same location.
-
-The inspector only reads what is already on the map — it never changes a selection on its own.
-
----
-
-## 🌾 Fields & crops on the map
-
-**SSO-only** (guests see the lock). The **Fields & crops** tab loads real field parcels from the [Fields of the World](https://fieldsoftheworld.org/) archive for Rajasthan — PMTiles and confidence COG reads happen **server-side**, the browser never fetches them — and colours them with a derived cropping pattern.
-
-**Use it:** zoom to ≤ 25 km² → choose the **Agri year** (2024–25 / 2025–26 / 2026–27), **Analysis scope** (current view / selected tehsil) and **Min confidence** → **Load fields for scope** → **Run cropping pattern**.
-
-- **Pattern** — 12 monthly NDVI composites per parcel classify it as *Fallow, Kharif only, Rabi only, Double-cropped, Zaid, Evergreen* or *Unclassified*, optionally with curve **groups** (**Group similar curves**), plus a processing-usage estimate (`est. … PU` against `PER_ANALYSIS_PU_LIMIT`).
-- **Map** — parcels are painted from a fixed Okabe–Ito palette. **Colour parcels by** Pattern / Group / Confidence; **Parcel style** Fill + outline / Outline only. Legend chips isolate one class at a time (the list notes *Showing n of N fields*; **Show all** clears it); chips carry each class's count, area and share.
-- **Charts** — *Mean NDVI by pattern* and *Mean NDVI by group* small multiples; the field list gives every parcel a sparkline with area, confidence, mean NDVI, peak month and valid months.
-- **Inspector** — clicking a parcel opens the map inspector's **Field** section (see [Map inspector](#-map-inspector)); hovering a row highlights the parcel on the map.
-
-**Honest limits:**
-
-- The live archive publishes **2024–25 and 2025–26 boundaries only** for Rajasthan — **2026–27 loads 0 fields** and the panel says so (the year stays selectable so the notice is visible).
-- **2026–27 is provisional**: rabi / zaid seasons have not finished, so fallow and kharif-only labels are withheld (shown as *Unclassified*).
-- Classes come from 12 Sentinel-2 NDVI composites — heuristics to explore, not agronomic ground truth. Confidence (0–100) is sampled from the FTW confidence COG; when it is unavailable the panel shows *unavailable* and, at the default threshold, *No fields in this area at ≥ … confidence*.
-- Selections are capped at **25 km²** (`FIELDS_MAX_KM2`), `FIELDS_MAX_COUNT` parcels per load and `PER_ANALYSIS_PU_LIMIT` for the PU pre-flight; built selections are cached server-side for a week. Attribution rides under the legend when confidence is available.
-
----
-
-## 🛰️ High-resolution imagery (Bhoonidhi)
-
-**SSO-only** (guests see the lock). The **High-resolution imagery** card in the layers panel shows [NRSC Bhoonidhi](https://bhoonidhi.nrsc.gov.in/) **LISS-IV** scenes (5.8 m, false colour) ingested for the selected area — India's national high-resolution data portal, from ResourceSat-2 / 2A.
-
-**Use it:** select an area → open **Layers** → **High-resolution imagery** → pick a scene (acquisition date · sensor · resolution · covered area) → toggle it on with the eye button and set opacity. **Swipe vs Sentinel-2** splits the map: the nearest Sentinel-2 false-colour scene on the left, the high-resolution scene on the right, with a draggable divider (mouse, touch or arrow keys) and a date picker for the Sentinel-2 side. The card notes the scene's licence and *Source: NRSC / ISRO, via Bhoonidhi* under the map chip.
-
-**How scenes get here:** a separate Python pipeline (`vhr/`, documented in [`vhr/README.md`](`vhr/README.md`), dispatched by `.github/workflows/vhr-ingest.yml`) authenticates against the Bhoonidhi API (20 tokens/hour/IP), clips each scene to the AOI + 200 m, applies a 2–98 percentile stretch and tiles it into a **private** Supabase Storage bucket (`vhr-tiles/<scene-id>/<z>/<x>/<y>.png`). The browser never talks to Bhoonidhi or Storage: `/api/vhr/scenes` lists what overlaps the bbox, and `/api/vhr/tiles/…` proxies one tile server-side after the `vhr.view` capability check — hits cache immutably, gaps answer a transparent pixel, and the service-role key never leaves the server.
-
-**Requesting an area:** **Request high-resolution imagery for this area** emails the administrators the current selection as an `aoi.geojson` attachment (GeoJSON Feature with area name and requested date window) plus an *how to ingest this AOI* hint — use it when no scene exists yet. Availability mirrors the access-request gates (`EMAIL_FIXED_RECIPIENT` + `ACCESS_REQUEST_DAILY_CAP`, else the button reports the service is unavailable); abuse limits are shared with the access request (per IP / per requester / deployment per UTC day, plus 10-minute duplicate suppression). Nothing is stored.
-
-> **Pending decision:** the on-map attribution wording is provisional pending NRSC guidance, and the Bhoonidhi licence terms should be confirmed with NRSC before wider distribution.
-
----
-
-## Urban change monitoring
-
-Automatic, cron-driven watch areas for built-up growth and other land-cover change. The daily
-Vercel cron runs `/api/cron/monitor`; it claims due areas through the database lease function
-(`claim_due_watch_areas`), analyses each at native 10 m with the existing engine, de-duplicates
-patches by geometry, stores before/after evidence, and emails one digest per run.
+**SSO only.** Automatic watch areas for built-up growth and other land-cover change. A daily Vercel cron calls `/api/cron/monitor` (checked with `Authorization: Bearer <CRON_SECRET>`, constant-time), claims due areas through the `claim_due_watch_areas` lease function, analyses each at native 10 m with the existing engine, de-duplicates patches, stores evidence and emails one digest per run. Defaults: five 9 km squares around Jaipur, Jodhpur, Udaipur, Kota and Bikaner, checked every 14 days.
 
 **How a run works**
 
-1. **Search** the Sentinel-2 L2A catalogue for the area over the last `cadence_days + 10` days
-   and pick the newest scene with <= 20% cloud. No newer scene than `last_scene_date` means the
-   run is `skipped` (no renders) and re-checked in 2 days.
-2. **Baseline**: the clearest scene closest to `scene B - baseline_days`, within +/-10 days.
-3. **Analyse** the area polygon directly through the engine (no HTTP), at its preset, minimum
-   patch and allowed classes. Valid data under 70% or no render budget skips the run
-   (`LOW_COVERAGE` / `BUDGET`).
-4. **Events**: each surviving patch gets confidence + tier; matches by geometry overlap
-   (IoU >= 0.4, or centroid within 30 m) update observation counts, `persisted` (true after the
-   second sighting), last date and peak area. New patches become `new` events. False positives
-   stay suppressed.
-5. **Evidence**: new events (max 10/run) get 640 px true-colour before/after JPEGs in the private
-   `monitor-evidence` Storage bucket (created automatically). Evidence is served only through the
-   authenticated `/api/monitor/evidence/...` route, never a public URL.
-6. **Notify** (see below), then finish: `succeeded` with dates, analysed %, counts; the area's
-   `next_run_at` becomes now + cadence plus up to 12 h of jitter.
+1. **Search** Sentinel-2 L2A scenes over the last `cadence_days + 10` days; take the newest with ≤ 20 % cloud. No newer scene than `last_scene_date` → `skipped` (no renders), re-check in 2 days.
+2. **Baseline:** the clearest scene closest to scene B − `baseline_days` (±10 days). **Same season last year (365 days)** avoids most crop-cycle noise.
+3. **Analyse** the polygon at its preset, minimum patch and classes. < 70 % valid data or no render budget skips the run (`LOW_COVERAGE` / `BUDGET`).
+4. **Events:** patches match existing events by overlap (IoU ≥ 0.4 or centroid within 30 m). Matches update *times seen* (distinct scene dates only, so re-running the same dates is idempotent); new patches become `new`; false positives stay suppressed. Writes are batched (rbush index, chunks of 100); at most `MONITOR_MAX_EVENTS_PER_RUN` are stored (the rest counted in `stats.events_below_cap`); a run out of time after one chunk finishes `partial`.
+5. **Finish early, then evidence and digest:** the run is finalised as soon as events are stored; evidence and emails continue within the budget and are retried on the next pass.
+6. **Failures** back off `min(2^n h, 48 h)`; after 5 in a row the area is disabled with one admin notice. Manual runs never change the schedule or failure counter. A 15-minute lease prevents double runs; stale locks clear automatically and **Release lock** is available.
 
-**Failures** are recorded with a sanitised message; the next retry is `min(2^failures h, 48 h)`.
-After 5 consecutive failures the area is disabled and **one** admin notice is sent.
+**Dashboard** (rail → Monitoring): **Overview** (insight sentences, KPI cards, class and confidence charts, nearby-change clusters, map and filtered events table), **Areas** (3-step add wizard, edit, enable / disable, **Run now**, **Reset results**), **Runs** (stage, dates, analysed %, plain-language reasons), **Settings** (digest rules, recipients, **Check connection**). A "What is this?" dialog, **?** popovers and a glossary explain every term. **Review** mode steps through hotspots with before/after, a small map and shortcuts (**C** confirm, **F** false positive, **N** needs field check, **←/→**, **Esc**, Undo); the table supports bulk actions.
 
-Event persistence is batched: all area events + observations are read once, patches are
-matched in memory with an rbush spatial index (many-to-one keeps the largest patch), and writes
-run in chunks of 100 with an `stats.events_written` checkpoint. A run that exhausts the budget after
-a chunk finishes `succeeded` with `stats.partial=true` and the remaining count; unique violations
-are upserted/logged, never fatal. Only `MONITOR_MAX_EVENTS_PER_RUN` events are stored per run
-(highest confidence × area) with the rest counted in `stats.events_below_cap`. Observations/
-`persisted` follow **distinct scene dates**, so re-running the same dates is idempotent. 
+**Evidence and map.** Before is the first detecting run's `date_a` and After the latest `date_b`. Opening an event without images generates them on demand (640 px true colour, ~3 PU, 30 per hour per user, private bucket, authenticated URLs); tiny events use a ≥ 600 m window, so small changes look blurry at 10 m. The map fits all areas; below zoom 11 it shows labelled circles, from zoom 11 polygons coloured by class / status / confidence. Selecting one area enables **Latest Sentinel-2** (dedicated `/api/monitor/areas/[id]/imagery`, ≤ 20 % cloud, cached 6 h) and **Compare dates**.
 
-**Reset results** in the Areas tab (SSO, confirmation shows counts) deletes an area's events,
-observations and runs and clears `last_scene_date`/`last_run_at` for a clean restart. The Overview
-table uses server-side pagination and the exact server total (not a 400-row client cap); "N area(s)
-failing" counts only areas whose last run failed. Defaults for new areas are 0.25 ha minimum patch,
-medium preset and built-up + vegetation-loss classes.
+**Digests and alerts.** With `admin_digest_enabled`, one email per run goes to `EMAIL_FIXED_RECIPIENT` for events that are unnotified, `new`, at or above `digest_min_confidence`, and either seen twice or at or above `digest_immediate_confidence`. If `MONITOR_EMAIL_DAILY_CAP` is reached nothing is marked, so events go out the next day. **Authority alerts are off by default**: they reach only active, consented recipients and only events an SSO user confirmed and approved. The admin recipient mirrors `EMAIL_FIXED_RECIPIENT` and cannot also be an authority recipient.
 
-**Digests.** With `admin_digest_enabled`, one email per run goes to `EMAIL_FIXED_RECIPIENT`
-(capped by `MONITOR_EMAIL_DAILY_CAP`; when the cap is reached nothing is marked, so events go out
-tomorrow). Events qualify when unnotified, `new`, at/above `digest_min_confidence`, and they are
-either persisted or at/above `digest_immediate_confidence` (or persistence is off). The digest
-carries the auto-generated notice, scene dates, analysed %, a ranked table with maps link, up to
-3 inline thumbnails, and the disclaimer. Authority digests reuse the template, target active
-`alert_recipients` with consent, and only include events an SSO user **confirmed and approved**
-while `authority_alerts_enabled` is on (off by default).
+**One-time setup:** (1) run `supabase/migrations/monitoring_schema.sql`; (2) set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `CRON_SECRET` (e.g. `openssl rand -hex 32`), then redeploy; (3) Vercel runs the cron daily at **03:17 UTC** (`vercel.json`; Hobby allows once per day). Areas are limited to 100 km² and 25 km per bbox side. Quota use is bounded by `MONITOR_MAX_RENDERS_PER_DAY` and `DAILY_RENDER_BUDGET`.
 
-**One-time setup**
+**What 10 m can and cannot see.** New built-up footprints, clearing, vegetation and water change, yes; plots under ~0.5 ha, extra floors, cloud-covered ground or ownership, no. Results are **candidates for field verification, not a legal determination**; seasonal cropping, harvest timing and soil works cause false positives.
 
-1. Run `supabase/migrations/monitoring_schema.sql` (tables, RLS, `claim_due_watch_areas`,
-   default settings row; the private `monitor-evidence` bucket is created on first use).
-2. Set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (Sensitive) and `CRON_SECRET` (Sensitive,
-   e.g. `openssl rand -hex 32`), then redeploy.
-3. Vercel runs the cron daily at **03:17 UTC** (`vercel.json`). Hobby projects may invoke crons
-   once per day only; Pro allows more frequent schedules. The route refuses every request whose
-   `Authorization` header is not `Bearer <CRON_SECRET>` (constant-time comparison).
-4. Open **Monitoring** in the rail (SSO only): add watch areas from drawn or saved shapes,
-   review events, confirm/flag them, and manage recipients/settings.
-
-**Quota use.** A run uses two optical renders (plus optional evidence/SAR/DEM renders) and is
-bounded by `MONITOR_MAX_RENDERS_PER_DAY` (40 by default) **and** the existing
-`DAILY_RENDER_BUDGET`; at most `MONITOR_MAX_AREAS_PER_INVOCATION` areas per invocation and
-`MONITOR_TIME_BUDGET_SECONDS` keep each cron tick short. Areas are limited to 100 km² and 25 km
-per bounding-box side, which keeps 10 m grids under the 2500 px Process limit.
-
-**What 10 m can and cannot see.** Sentinel-2 can flag new built-up footprints, clearing,
-vegetation loss/gain, and water change; it cannot resolve individual small plots (< ~0.5 ha),
-see through cloud, or identify ownership/authority. Results are **candidates**: they require field
-verification and are not a legal determination. False positives come from seasonal cropping,
-harvest timing, temporary soil works and thin cloud.
-
-**Troubleshooting.** `401 UNAUTHORIZED` = wrong/missing `CRON_SECRET` (or it is unset in
-production). `503 MONITOR_NOT_CONFIGURED` = Supabase env missing or the migration has not run.
-No emails: check `EMAIL_PROVIDER`, `EMAIL_FIXED_RECIPIENT`, the daily cap and `alert_log`.
-Areas stuck "running" clear automatically after the 15-minute lease. Check the System status rail
-panel for "no cron call in over 3 days".
-
-A failed **Run now** shows its stage and the sanitised Copernicus message on the area card; the
-same detail appears in the Runs tab (`Stage: … Copernicus said: …`). Manual failures do **not**
-change `next_run_at` or `consecutive_failures` (only the cron path schedules retries). Use
-**Monitoring → Settings → Check connection** to run a catalogue-only search (no processing units)
-for an area plus a temporary storage read/write check. The API error `INVALID_FIELD`/`NAME_TAKEN`
-names the invalid field (e.g. "Preset is not valid."); the database stores presets as
-`very_high` while the UI/engine spell it `veryhigh` — both spellings are accepted by the API.
-
-**"Already running" / stuck lock.** A run holds a 15-minute lease (`watch_areas.running_since`).
-The UI only treats a lock as live inside that window; expired locks are cleared automatically when
-the areas/runs endpoints are read and at the start of every cron call (their `monitor_runs` row is
-marked failed, "Interrupted or timed out"). Runs are finalized as soon as events are stored;
-evidence and digests continue afterwards and are retried on the next cron/Run now pass before new
-areas are claimed. If a fresh run really is stuck, use **Release lock** on the area (SSO): it
-clears `running_since` and marks that run failed ("Released manually"). A `409 ALREADY_RUNNING`
-on Run now means a live lease is still held — wait for it to expire or release it. Manual failures
-never change the schedule or failure counter.
-
-**Recipient errors.** The admin row mirrors `EMAIL_FIXED_RECIPIENT`, is read-only/masked, and is
-repaired automatically (created or reactivated) so admin digests never silently pause. Authority
-recipients are added with the consent checkbox and can be edited/deleted. The database unique index
-is scoped by area + lower(email) and does **not** include role, so the same email cannot be both the
-admin mailbox and an authority recipient: the API answers
-"This email is already in the list (as <role>, <inactive|active>). Edit it instead." The same email
-may be added once per different area scope.
-
-
-**Evidence dates and watch-area imagery.** Evidence uses the run that first detected the event for the Before date (`date_a`) and the latest detecting run for After (`date_b`); the dates are saved in `change_events.evidence` and shown as readable dates. Tiny events use a >=600 m window (bbox + 300 m), native 10 m integer pixels upsampled to at least 480 px, with the outline drawn in the UI and a 10 m blur note. `GET/POST /api/monitor/events/[id]/evidence` returns JSON states (`ready`/`pending`/`failed`), is idempotent and rate-limited; image GETs are `image/jpeg` with private 24 h caching. The Overview **Latest Sentinel-2** control uses the dedicated watch-area route (`/api/monitor/areas/[id]/imagery`): it finds the latest clear scene (<=20% cloud, cached 6 h) and renders the stored polygon at native 10 m — never through district/tehsil ids. Select one area first, then use opacity or **Compare dates** for the last successful run.
-
-**Evidence, chart and map.** After a run, the top 10 new events (confidence × area)
-get before/after JPEGs within the remaining budget. Opening any event without images starts
-**Generate evidence** automatically (POST `/api/monitor/events/[id]/evidence`): 640 px true-colour
-renders at the run's dates, private bucket storage, authenticated URLs, about 3 PU, capped at
-**30 per hour** per SSO user; failures are plain-language. The drawer shows a before/after swipe
-with date labels and an optional polygon outline. "Area over time" is a proper SVG line chart with
-axes, dates, tooltips and a "Seen once" dot for a single observation.
-
-The Overview map fits all watch areas on load (and refits with the area filter). Below zoom 11 it
-shows labelled circles with event counts coloured by the highest severity; from zoom 11 it draws
-event polygons coloured by **class | status | confidence** (35% fill + status outlines: confirmed
-thick, field-check dotted, false-positive dashed, resolved faded), with a legend and confidence /
-minimum-size filters. Selecting a table row flies to and highlights the event. A selected area also
-offers a **Map | Satellite** basemap, a cached **Latest Sentinel-2** true-colour overlay with opacity,
-and a whole-area before/after swipe for the last successful run. **Group nearby changes** (default
-on) clusters events within 150 m server-side (cached per area): markers/polygons show count, total
-ha, dominant class and maximum confidence, and the cluster list expands to its events.
-
-
-### Monitoring user guide
-
-**First visit.** A short "What is this?" dialog explains the four steps (watch → compare →
-list → review) and can be reopened from the header. Every term has a small **?** button and the
-header links to the full **Glossary**. The four steps are: choose areas; every few days compare
-the newest clear image with an earlier one; list change candidates such as possible new
-construction or vegetation loss; review them and optionally alert an authority. These are
-candidates for field verification, not legal findings.
-
-**Dashboard.** The insight header writes plain sentences from the data (how many changes, which
-classes, how many high-confidence hotspots, the largest change). **Next step** starts a focused
-review. The status stepper counts Detected → Reviewed → Alerted → Resolved; KPI cards, a stacked
-class bar per area, a confidence distribution, recent-check dots and health chips (green healthy,
-amber skipped, red failed — hover for the reason and next action) make the state obvious.
-
-**Plain words.** Check every = cadence (14 days recommended). Compare with = baseline: Recent
-(45 days), Same season last year (365 days, best for avoiding crop changes) or Custom. Sensitivity
-= preset (Medium recommended). Minimum patch 0.25 ha recommended. Times seen = number of separate
-checks that found the same change; "Seen in 2 or more checks" replaces the old "persisted" label.
-Classes use one colour everywhere: Possible new construction (magenta), Vegetation loss (orange),
-Vegetation gain (green), Water gain (blue), Water loss (yellow).
-
-**Review.** **Review** opens a focused screen with before/after, a small map and key facts.
-Shortcuts: **C** confirm, **F** false positive, **N** needs field check, **←/→** move, **Esc**
-exit; **Undo** reverts the last change. The table supports multi-select and bulk actions, plus a
-one-click cleanup for low-confidence vegetation changes (with the count in the confirmation).
-
-**Add area.** The Add area wizard has three steps — choose/draw a shape, how often to check, and
-what to look for — with recommended defaults. Advanced options (minimum patch) stay collapsed.
-Empty and error states always say what happened and what to do next.
-
-
-## 📧 Email Report
-
-A button in the results panel header (**Send report to mail** in fixed mode, **Email report** in typed mode) sends one auto-generated email containing: the top events, statistics, optional AI summary, an inline change-map image, an `events.csv` attachment, and a **link that reopens the same analysis** (`?a=…&l=…&A=…&B=…&tab=events`). The email states that it is automatically generated by the Rajasthan Imagery Explorer website and must not be replied to.
-
-**Setup (Gmail, free, fine for a few reports a day):**
-
-1. On the sending Gmail account turn on 2-Step Verification and create an **App password** (use 16 characters, no spaces). Prefer a dedicated account.
-2. Set `EMAIL_PROVIDER=smtp`, `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465` + `SMTP_SECURE=true` (or `587` + `false`), `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM="Rajasthan Imagery Explorer <same address as SMTP_USER>"`, `NEXT_PUBLIC_SITE_URL`.
-3. Test with `npm run email:preview`, then `EMAIL_TEST_RECIPIENT=… npm run email:test`.
-
-Other providers: `resend` (free tier; needs a verified domain to send to others) or any institutional SMTP relay using the same `SMTP_*` fields. `console` never sends and is refused in production.
-
-**Recipient modes**
-
-| Mode | How | Notes |
-| --- | --- | --- |
-| **Fixed recipient** (production) | `EMAIL_FIXED_RECIPIENT=address` | One-click confirm dialog with a masked hint (`m***@gmail.com`). The browser can never choose a recipient (a body with `email` is rejected). |
-| **Typed address** | leave `EMAIL_FIXED_RECIPIENT` unset | Dev and demo. In production it is refused unless `EMAIL_ALLOW_ANY_RECIPIENT=true`. |
-
-**Guard rails:** same-origin check, per-IP and daily quotas (`429` with the next reset time, 05:30 IST), honeypot, optional Turnstile (fail-closed), 10-minute duplicate suppression (no quota used), HTML ≤ 100 KB, CSV ≤ 1 MB, no CR/LF in the subject, addresses never logged (SHA-256 prefix only), nothing stored. If the AI summary fails the email still goes out without it.
-
-**Abuse trade-off:** on a public site anyone can press the button until the daily cap is used. Turnstile, the per-IP limit, the cap and the duplicate guard bound it. Counters are in-memory per serverless instance (cold starts reset them); a durable store such as Upstash / Vercel KV is the upgrade path. Manual QA notes: `docs/email-qa.md`.
+| Symptom | Meaning / fix |
+| --- | --- |
+| `401 UNAUTHORIZED` on cron | Wrong or missing `CRON_SECRET` (required in production) |
+| `503 MONITOR_NOT_CONFIGURED` | Supabase env missing or migration not run |
+| No digest email | Check `EMAIL_PROVIDER`, `EMAIL_FIXED_RECIPIENT`, the daily cap, `alert_log` |
+| "Already running" / `409 ALREADY_RUNNING` | A live lease; wait up to 15 minutes or **Release lock** |
+| Run failed | The area card and Runs tab show *Stage: … Copernicus said: …*; **Check connection** runs a catalogue-only test |
+| "Preset is not valid" | The database stores `very_high`; the API accepts both spellings |
+| Overview empty | No successful run yet; each area's last result is shown with a reason |
+| Recipient "already in the list" | Same email can't be admin and authority; edit the existing row |
 
 ---
 
-## 🔐 Authentication & access
+## 📧 Email report
 
-Production runs behind a session gate (`middleware.ts`, Edge, jose-verified `rse_session` cookie — httpOnly, SameSite=Lax, Secure in production). Three states, read from `AUTH_REQUIRED` + `SESSION_SECRET`:
+The button in the results header (**Send report to mail** in fixed mode, **Email report** in typed mode) sends one auto-generated email: top events, statistics, optional AI summary, an inline change-map image, `events.csv`, and a **link that reopens the analysis** (`?a=…&l=…&A=…&B=…&tab=events`). It states that it is auto-generated and must not be replied to.
+
+**Setup (Gmail, free, fine for a few reports a day):** turn on 2-Step Verification and create an **App password** (16 characters, no spaces; a dedicated account is best); set `EMAIL_PROVIDER=smtp`, `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465` + `SMTP_SECURE=true` (or `587` + `false`), `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM="Rajasthan Imagery Explorer <same address as SMTP_USER>"`, `NEXT_PUBLIC_SITE_URL`. Test with `npm run email:preview`, then `npm run email:test`. Other options: `resend` (needs a verified domain to send to others) or any institutional SMTP relay. `console` never sends and is refused in production.
+
+| Mode | How | Notes |
+| --- | --- | --- |
+| **Fixed recipient** (production) | `EMAIL_FIXED_RECIPIENT=address` | Confirm dialog with a masked hint; the browser can never choose a recipient |
+| **Typed address** | leave it unset | Dev and demo; refused in production unless `EMAIL_ALLOW_ANY_RECIPIENT=true` |
+
+**Guard rails:** same-origin check, per-IP and daily quotas (`429` with reset time, 05:30 IST), honeypot, optional Turnstile (fail-closed), 10-minute duplicate suppression, HTML ≤ 100 KB, CSV ≤ 1 MB, no CR/LF in subjects, addresses never logged (hash prefix only) or stored. If the AI summary fails the email still goes out. On a public site anyone can press the button until the daily cap is used; Turnstile, the limits and the duplicate guard bound it, and counters are per serverless instance (a durable store such as Upstash is the upgrade). QA notes: `docs/email-qa.md`.
+
+---
+
+## 🔐 Access & accounts
+
+Production runs behind a session gate (`middleware.ts`, jose-verified `rse_session` cookie: httpOnly, SameSite=Lax, Secure in production).
 
 | State | Behaviour |
 | --- | --- |
-| **off** (`AUTH_REQUIRED=false`) | Everything is open; `/login` still works (dev default). |
-| **ready** (gate on + valid secret) | Unauthenticated pages bounce to `/login?next=…`; unauthenticated APIs answer `401 UNAUTHENTICATED`; signed-in users opening `/login` are redirected home. |
-| **misconfigured** (gate on, secret missing/short) | **Fails closed:** a plain "Authentication is not configured" page (503) for every app route; only `/api/health/*` and static files stay up. |
+| **off** (`AUTH_REQUIRED=false`) | Everything open (dev default) |
+| **ready** | Unauthenticated pages go to `/login?next=…`, APIs answer `401 UNAUTHENTICATED` |
+| **misconfigured** (gate on, secret missing or short) | **Fails closed:** a plain "Authentication is not configured" page (503) |
 
 ### Roles & capabilities
 
-Exactly two roles exist — **guest** and **sso**. There is no admin/member tier: every SSO session holds full access. The role is a JWT claim only (`SSO_USERS` carries no role field). Policy lives in `lib/auth/permissions.ts` (single source); routes enforce it through `lib/auth/guard.ts`, the UI mirrors it from `GET /api/auth/session`, and the table below is generated from the same file.
+Exactly two roles exist: **guest** and **sso**. Every SSO session has full access; the role is a JWT claim only. Policy lives in `lib/auth/permissions.ts`, enforced by `lib/auth/guard.ts` and mirrored in the UI from `GET /api/auth/session`.
 
 <!-- BEGIN:capabilities -->
 | Capability | Guest | SSO |
@@ -576,114 +373,66 @@ Daily quotas are counted per session **and** per client IP for each UTC day.
 Generated from `lib/auth/permissions.ts` — run `npm run docs:permissions` after editing that file.
 <!-- END:capabilities -->
 
-**Sign-in options** on the landing page:
+### Sign-in and granting access
 
-- **Sign in** — shared credentials from `SSO_USERS` (scrypt-hashed; verified with a dummy-hash path so timing cannot enumerate users; 5 failures / 15 min per IP *and* per username → `429` + `Retry-After`). Every bad password answers the same `401 INVALID_CREDENTIALS`.
-- **Continue as guest** — a limited session (`guest:<uuid>` subject, `GUEST_ENABLED`, `AUTH_GUEST_PER_IP_PER_HOUR` quota). Guests get the guest column above: tighter search window, z≤12 tiles, tehsil/ILR compare only, default tuning, PNG ≤1024 px, no GeoTIFF / change-map export / AI / email / fields / system status.
-- **Request access** — posts to `/api/access-request`; the admin mailbox (`EMAIL_FIXED_RECIPIENT`) receives a formatted table (name, company, Reply-To = requester, reason, IST time, request id) plus a **how to create this user** hint. Nothing is stored, nothing is auto-replied.
+- **Sign in:** shared credentials from `SSO_USERS` (scrypt hashes, dummy-hash timing path, uniform `401 INVALID_CREDENTIALS`, lockout after 5 failures / 15 min per IP and username).
+- **Continue as guest:** a limited session (`GUEST_ENABLED`, `AUTH_GUEST_PER_IP_PER_HOUR`).
+- **Request access:** `/api/access-request` emails the admin mailbox a formatted table (Reply-To = requester) with a how-to-create-this-user hint. Limits: 3 / IP / day, 2 / requester / day, `ACCESS_REQUEST_DAILY_CAP`, 10-minute duplicate suppression, honeypot, optional Turnstile; `503 ACCESS_UNAVAILABLE` when `EMAIL_FIXED_RECIPIENT` is unset. Nothing is stored.
 
-Locked UI controls show a padlock popover (Sign in / Request access); the API still returns the `403 FORBIDDEN_ROLE` contract if anything bypasses the UI.
+**To grant access:** `npm run auth:new-user -- --username <name> --display "Full Name"` (password printed once), add the JSON entry to `SSO_USERS` (mark **Sensitive**), redeploy, and send the credentials over a trusted channel. Generate the secret with `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`. On Windows, pipe passwords into `npm run auth:hash` (npm escapes spaces as `^`).
 
-**Granting access to someone:**
+> This is shared-credential login, not federated SSO: no per-user roles, MFA or password reset. The upgrade path is an identity provider or Supabase Auth; only `lib/auth/users.ts` and the login route would change.
 
-1. They fill the form on `/login`, or you add them directly.
-2. Mint credentials: `npm run auth:new-user -- --username <name> --display "Full Name"` — the password is printed **once**, nothing is written to disk.
-3. Add the printed JSON entry to `SSO_USERS` (one-line JSON array; Vercel → Environment Variables → mark **Sensitive**).
-4. **Redeploy**, then send the person their username + password over a trusted channel.
+Sessions: HS256 JWT with `role` / `sub` / `name`; guests 12 h, SSO 168 h; rotating `SESSION_SECRET` signs everyone out. Emailed deep links survive the login bounce through a sanitised `next` parameter.
 
-> **This is shared-credential login, not federated SSO.** Everyone shares one `SSO_USERS` list with no per-user roles, MFA or password reset. The natural upgrade path is an identity provider (Keycloak / gov SSO / Supabase Auth) or per-user credentials with hashed passwords — the session cookie, middleware gate and login UI already sit in front of the app, so only `lib/auth/users.ts` + the login route would change.
+### Home, profile and preferences
 
-**Sessions:** JWT (HS256) with `role`/`sub`/`name` claims; TTLs `SESSION_TTL_GUEST_HOURS` (12 h) and `SESSION_TTL_SSO_HOURS` (168 h = 7 days). **Rotating `SESSION_SECRET` signs everyone out.** The top-bar user menu shows *Guest* or the SSO display name with a role badge and **Sign out**; guests also get **Sign in with SSO**. Emailed deep links (`/?a=…&A=…&B=…&tab=events&e=…`) survive the bounce through a sanitised `next` parameter (same-origin relative paths only).
+- **Home:** the wordmark clears selections, results and in-flight requests, re-applies your preferred filters and resets the URL to `/`.
+- **Profile** (user menu): identity, role, session times, today's quotas, and every capability as available or locked. Passwords are managed by the administrator.
+- **Preferences** (user menu), applied instantly: appearance (theme, text size, reduced motion), map defaults, units and formats (area, coordinates, time zone, dates), and SSO-only change-detection and report defaults. Stored per account **in this browser only** (`rie:prefs:v1:<subject>`) and synced across tabs. Exports and emails always use hectares and UTC. `/#profile` and `/#preferences` open the dialogs directly.
 
-**Access-request limits** (independent of the report-email quotas): 3 / IP / UTC day, 2 / requester address / day (SHA-256 hashed), `ACCESS_REQUEST_DAILY_CAP` (10) shared across the deployment, 10-minute duplicate-content suppression (no quota), honeypot, optional Turnstile (fail-closed), and a friendly `503 ACCESS_UNAVAILABLE` when `EMAIL_FIXED_RECIPIENT` is unset or the cap is `0` — the UI hides the send button then. Logs only ever contain a hash prefix of the address.
+### Saved queries
 
-**Env vars:** `AUTH_REQUIRED`, `SESSION_SECRET` 🔒, `SSO_USERS` 🔒, `GUEST_ENABLED`, `SESSION_TTL_*`, `AUTH_GUEST_PER_IP_PER_HOUR`, `ACCESS_REQUEST_*` — all documented in [Configuration](#-configuration). Generate the secret with:
-
-```bash
-node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
-```
-
-**Windows note:** `npm run auth:hash -- <password>` — npm escapes spaces as `^` on Windows; prefer piping (`echo -n "pw" | npm run auth:hash`) or `auth:new-user` (which sanitises `^` out of `--display`).
+**Save** captures area, date range, cloud cap and composite (plus compare tuning for SSO). **Run** re-applies everything; rolling ranges recalculate from today. Rows offer Run, Duplicate, Pin, Edit and Delete with Undo; export / import moves queries as JSON. Names are unique per user (`409 NAME_TAKEN` suggests a free one). Guests: browser only, 5 max. SSO: 50 per profile, synced when Supabase is configured (`SAVED_QUERIES_STORE`: `auto` / `local` / `supabase`).
 
 ---
 
-## 🏠 Home, profile and preferences
+## 🗄️ Database (Supabase, optional)
 
-The top bar ties the app together:
+Used only by server routes with the service-role key. **RLS is on with no public policies**, so ids and names are never exposed to the browser.
 
-- **Home link** — the wordmark *Rajasthan Imagery Explorer* (top-left) returns to a clean home state: selections, scenes, compare results and in-flight requests are cleared, the preferred filters are re-applied, and the URL becomes `/`. Modified or middle clicks keep the browser's native open-in-new-tab behaviour.
-- **Profile** (user menu) — identity, role, session issued/expires times (in your preferred time zone), today's binding quotas, and every capability with an available/locked chip. SSO sessions sign out here; guests get **Sign in with SSO** / **Request access**. Passwords are managed by the administrator, never in the dialog.
-- **Preferences** (user menu) — six sections, **instantly applied, no Save button**: Appearance (theme, text size, reduced motion), Map defaults (basemap, composite, date range, cloud cover, overlay, visibility boost — applied at app start or Home), Units and format (area, coordinates, time zone, date format), Change detection and Reports (SSO-only; guests see the locked sections), and Data (Reset to defaults / Clear saved data).
-
-Preferences are stored **per account, in this browser only** (`rie:prefs:v1:<subject>` — no secrets, never uploaded) and sync across open tabs. Unit and format choices change the interface only — statistics, exports and emails always use canonical hectares and UTC. Opening `/#profile` or `/#preferences` lands directly on that dialog; closing it clears the fragment.
-
----
-
-## 📌 Saved queries
-
-**Save** (in the Filters panel) captures the current search as a named query: the area (Rajasthan / district / tehsil / ILR), date range, cloud cap and composite — plus the compare tuning (sensitivity and minimum patch) for SSO. The **Saved queries** tab lists them with search, sorting, pinning, an **Add example queries** shortcut (four ready-made district searches) and export / import as JSON.
-
-- **Run** re-applies everything in one click: rolling ranges (`last 90 days`) are recalculated from **today** at run time, the area selects, the stored compare tuning is restored (when unlocked), and `lastRunAt` / `runCount` are recorded.
-- Each row's **⋯ menu** offers Run, Duplicate, Pin, Edit and Delete; deleting shows an **Undo** toast for 10 seconds. Names are unique per user — a clash answers `409 NAME_TAKEN` with a suggested free name. The panel header shows `n of N saved` for the current role's cap.
-- **Export / import** moves queries between browsers as a single JSON file.
-
-**Where they live** — `SAVED_QUERIES_STORE`:
-
-| Mode | Behaviour |
+| Feature | Storage |
 | --- | --- |
-| `auto` (default) | Supabase when `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` are set, otherwise browser storage |
-| `local` | Always this browser |
-| `supabase` | Require Supabase — `503 SUPABASE_NOT_CONFIGURED` when the vars are missing |
+| Saved queries (SSO) | `saved_queries` (`supabase/migrations/20261115000000_saved_queries.sql`) |
+| Saved shapes (SSO) | `saved_shapes` |
+| High-resolution scenes | `vhr_scenes` + private bucket `vhr-tiles` |
+| Urban monitoring | `monitoring_schema.sql` tables + private bucket `monitor-evidence` (created on first use) |
 
-- **Guests** are always browser-local (5 max) — clearing site data removes them; nothing leaves the device.
-- **SSO** gets **50 per profile**, synced across devices when Supabase is configured (otherwise this browser).
-- **Supabase setup:** create a project, run `supabase/migrations/20261115000000_saved_queries.sql` in the SQL editor, set the two env vars, redeploy. **RLS is on with no public policies** — only the server's service-role key reads or writes the table, so ids and names are never exposed to other users or the browser. Note that Supabase free tiers **pause after inactivity**: SSO saves then answer `503 STORAGE_UNAVAILABLE` until you resume the project, while guests (browser storage) are unaffected.
-
----
-
-## ⚠️ Known Limitations
-
-| Area | Limitation |
-| --- | --- |
-| **Resolution / plots** | 10 m pixels: plots well under ~0.1 ha are not resolved, and outlines follow pixels, not legal plot boundaries. Quick district runs use a capped grid (`COMPARE_MAX_PX`); SSO **Detailed / Smart** runs (Phase 3) classify at native 10 m in blocks instead. |
-| **Built-up vs bare soil** | Spectrally similar in semi-arid terrain; the "bare / built-up" class can contain both. |
-| **Crop cycles** | Harvest, tillage and irrigation look like change. Gaps under ~30 days show little; compare the same season across years. |
-| **Single-date images** | Residual haze or shadow can create false change; composites are planned. |
-| **Boundaries** | Census 2011: newer districts are missing and some tehsils are renamed. ILR data is a mock. |
-| **Hosting** | No database: sessions, lockout counters, rate limits and quotas are per serverless instance (cold starts reset them); Vercel limits on duration, memory and response size apply. |
-| **Saved queries** | Supabase free projects pause after inactivity — SSO saves answer `503 STORAGE_UNAVAILABLE` until the project resumes; guests keep working in browser storage. |
-| **AI summary** | Can misread images; always check Stats and Changes. |
-| **Fields & crops** | Boundaries come from the Fields of the World archive: Rajasthan publishes 2024–25 and 2025–26 only, so 2026–27 loads 0 parcels (the panel says so) and its classes are provisional (fallow / kharif withheld → *Unclassified*). Pattern classes are NDVI heuristics, not agronomic truth. Selections ≤ 25 km² with parcel-count and PU caps. |
-| **High-resolution imagery** | Scenes exist only where the `vhr/` pipeline has ingested them (AOI ≤ 400 km², Bhoonidhi API quota of 20 tokens/hour); otherwise the card says *No high-resolution scenes for this area yet*. Ingestion runs outside Vercel (dispatch workflow) and needs GDAL, which tests never import. Attribution wording and licence confirmation with NRSC are pending. |
+Setup: create a project, run the migrations from `supabase/migrations/` in the SQL editor, set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, redeploy. Never expose the service-role key to the browser. Free projects **pause after inactivity**: SSO saves answer `503 STORAGE_UNAVAILABLE` until resumed, while guests (browser storage) keep working.
 
 ---
 
 ## ▲ Deploy to Vercel
 
 1. Import the repo (Next.js is auto-detected).
-2. Add the variables from [Configuration](#-configuration). Use **Production** scope for the email variables so preview deployments cannot send mail. Mark `SESSION_SECRET`, `SSO_USERS`, `SMTP_PASS`, `RESEND_API_KEY`, `GEMINI_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY` and the CDSE keys **Sensitive**. Leave `TILE_CACHE_DIR` and `CDSE_WMTS_INSTANCE_ID` unset. Saved queries need no database config by default (`SAVED_QUERIES_STORE=auto` falls back to browser storage) — add `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` only for cross-device SSO queries.
-3. `vercel.json` pins the region to `fra1` (close to Copernicus); route `maxDuration` is 60 s for renders and analysis.
-4. **Redeploy** after any env change (and untick the build cache when env values changed).
+2. Add the variables from [Configuration](#️-configuration). Use **Production** scope for email variables so previews cannot send mail. Mark `SESSION_SECRET`, `SSO_USERS`, `SMTP_PASS`, `RESEND_API_KEY`, `GEMINI_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET` and the CDSE keys **Sensitive**. Leave `TILE_CACHE_DIR` and `CDSE_WMTS_INSTANCE_ID` unset.
+3. `vercel.json` pins the region to `fra1` and defines the daily monitoring cron. Route `maxDuration` is at most 300 s (Hobby limit).
+4. **Redeploy** after any env change.
 
-> **Large downloads:** Vercel caps buffered responses at ~4.5 MB, but streamed responses are exempt, so `/api/imagery` always streams (chunked).
-> **Plans:** the Hobby plan is for personal, non-commercial use; check Vercel's terms for client deployments.
-> **Merging to `main` deploys to production.** Keep CI green, and consider a branch-protection rule requiring it.
+> Vercel caps buffered responses at ~4.5 MB; streamed responses are exempt, so `/api/imagery` always streams. The Hobby plan is for personal, non-commercial use. Merging to `main` deploys to production, so keep CI green.
 
-**Self-hosting / government servers:** it is a standard Node 20+ app (`npm run build && npm start`) with no database. Allow-list the outbound hosts in [Architecture](#-architecture), provide an SMTP relay for email, and decide whether to enable Gemini (it can be left off). Use `EMAIL_FIXED_RECIPIENT` and keep `EMAIL_ALLOW_ANY_RECIPIENT` unset.
+**Self-hosting / government servers:** a standard Node 20+ app (`npm run build && npm start`); no database is required. Allow-list the outbound hosts, provide an SMTP relay, decide whether to enable Gemini and Supabase, use `EMAIL_FIXED_RECIPIENT` and keep `EMAIL_ALLOW_ANY_RECIPIENT` unset. Scheduled monitoring needs something to call `/api/cron/monitor` daily with the bearer secret.
 
 ### ✅ Release checklist
 
 - [ ] `/api/health/cdse` and `/api/health/gemini` return ok; `/api/compare/email/config` shows `"enabled": true`
-- [ ] Search a district → select a scene → imagery clipped to the shape; zoom to ~13 and it sharpens
-- [ ] True / False colour / NDVI switch (NDVI legend appears); calendar highlights scene dates
-- [ ] Downloads: PNG, visual GeoTIFF, analysis GeoTIFF (open in QGIS), Copernicus Browser link
-- [ ] Compare two dates weeks apart: Swipe (dates **and** Satellite basemap modes), Changes, Stats, Events, Summary all work; hovering and clicking events highlights and zooms
-- [ ] **Send report to mail**: the email arrives (check spam), its links reopen the analysis, Gmail "Show original" shows SPF / DKIM / DMARC PASS
-- [ ] **Gate**: signed out → `/login` (with `?next=` preserved); sign in, guest, sign out all work; emailed deep link lands on the right analysis after login; a bad password always says *Invalid username or password*
-- [ ] **Saved queries**: save → Run re-applies area/dates/cloud after a reload (rolling ranges recalc from today); duplicate, pin, edit, delete + Undo work; export → import round-trips; guest stops at 5 with an inline error
-- [ ] Light / dark with the panel open; panel width 360 to 560 px with no overlapping text
-- [ ] No console or CSP errors; no browser calls to `sh.dataspace.copernicus.eu`; secrets absent from page sources
-- [ ] Sentinel Hub dashboard usage looks sane after a session
+- [ ] District → search → scene → clipped imagery that sharpens at zoom ~13; True / False colour / NDVI switch
+- [ ] Downloads open correctly (PNG, visual and analysis GeoTIFF in QGIS); Compare tabs all work
+- [ ] **Send report to mail** arrives (SPF / DKIM / DMARC pass) and its links reopen the analysis
+- [ ] Gate: signed out → `/login?next=`; sign in, guest, sign out; guest requests to locked routes return 403
+- [ ] Saved queries run after reload; Draw & analyze saves and exports
+- [ ] Monitoring: **Check connection** ok, **Run now** reaches succeeded or skipped with a reason, digest arrives
+- [ ] Light / dark and panel widths 360–560 px with no overlap; no console or CSP errors; no browser calls to `sh.dataspace.copernicus.eu`; secrets absent from page sources
 
 ---
 
@@ -691,12 +440,14 @@ Preferences are stored **per account, in this browser only** (`rie:prefs:v1:<sub
 
 | Area | Protection |
 | --- | --- |
-| **Secrets** | Server-only vars are validated by zod and never imported into client code; the production bundle is scanned for credentials. If one leaks, rotate it (Sentinel Hub dashboard, Google AI Studio, Google app passwords). |
-| **Headers** | CSP (allow-lists only self, OpenFreeMap, Esri, Nominatim, Cloudflare Turnstile), `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS. |
-| **API** | zod validation on every route, 512 KB body cap, same-origin check on POST (`403 CROSS_ORIGIN`), `{ code, message }` errors without upstream details. |
-| **Quota & abuse** | Per-IP rate limits (API, tiles, compare, AI, email), daily render budget, upstream timeouts, email guard rails above. |
-| **Sessions & gate** | httpOnly/SameSite=Lax cookie, HS256 via `jose`, scrypt (N=16384) password hashes with a dummy-hash timing path, uniform `401 INVALID_CREDENTIALS`, lockout (5 / 15 min per IP + username), fail-closed 503 when the gate is on without a usable secret, sanitised `next` redirects, no subject/secret in API responses. |
-| **AI** | Gemini key is server-only; the summary uses server-side analysis data only; model output is validated and rendered as plain text. |
+| **Secrets** | Server-only vars validated by zod, never imported into client code; the production bundle is scanned for credentials. Rotate anything that leaks. |
+| **Headers** | CSP (self, OpenFreeMap, Esri, Nominatim, Turnstile), `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS |
+| **API** | zod on every route, 512 KB body cap, same-origin check on POST (`403 CROSS_ORIGIN`), `{ code, message }` errors without upstream details |
+| **Quota & abuse** | Per-IP rate limits, daily render and email budgets, upstream timeouts |
+| **Sessions** | httpOnly / SameSite cookie, HS256 via `jose`, scrypt hashes, uniform login errors, lockout, fail-closed gate, sanitised `next` redirects |
+| **Cron** | Bearer `CRON_SECRET` with constant-time comparison; the route is public otherwise |
+| **Data access** | Supabase service-role key server-only, RLS with no public policies, private buckets served through authenticated routes |
+| **AI** | Gemini key server-only; output validated and rendered as plain text |
 
 `npm audit` advisories that need major upgrades (Next 16 / MapLibre 6 / Tailwind 4) are not reachable at runtime here; re-evaluate on the next major upgrade.
 
@@ -704,36 +455,85 @@ Preferences are stored **per account, in this browser only** (`rie:prefs:v1:<sub
 
 ## 🧪 Testing & CI
 
-Run `npm run verify` before pushing: typecheck → lint → unit tests → production build, **zero errors** (unused variables are lint errors and also fail the Vercel build). CI (`.github/workflows/ci.yml`) runs it on every push and PR to `main` with the mock data source and no secrets, then boots the production server and smoke-tests `/` and `/api/health/cdse`. The `vhr` job installs GDAL-free Python deps and runs the Bhoonidhi ingest pipeline's pytest suite (`python -m pytest vhr`) — it needs no credentials and never contacts the network. Work on a feature branch, open a PR, wait for green CI, then merge.
+Run `npm run verify` before pushing: typecheck → lint → unit tests → production build, **zero errors** (unused variables are lint errors and fail the Vercel build). CI (`.github/workflows/ci.yml`) runs it on every push and PR to `main` with the mock data source and no secrets, then boots the production server and smoke-tests `/` and `/api/health/cdse`. The `vhr` job runs the ingest pipeline's pytest suite (no credentials, no network). Work on a feature branch, open a PR, wait for green CI, then merge.
+
+---
+
+## 🩺 Troubleshooting
+
+| Symptom | Code | Fix |
+| --- | --- | --- |
+| Requests rejected | `RATE_LIMITED` / `DAILY_BUDGET_EXCEEDED` | Wait for `Retry-After` or raise `RATE_LIMIT_PER_MIN` / `DAILY_RENDER_BUDGET` |
+| "Area too large" | `AOI_TOO_LARGE` | Pick a tehsil / ILR or raise `MAX_AOI_KM2` |
+| Download rejected | `DOWNLOAD_TOO_LARGE` | Over 2500 px: smaller area or reduced resolution |
+| Everything 500s in `cdse` mode | `CDSE_CONFIG` | Set `CDSE_CLIENT_ID` / `CDSE_CLIENT_SECRET` |
+| `invalid_client` / 401 | `CDSE_AUTH` | Recreate the OAuth client (Data Space Dashboard → User settings → OAuth clients); check quotes and whitespace |
+| Search 403 *Invalid or expired account* | `CDSE_AUTH` | The token works but the account has no active plan; renew it in the dashboard |
+| Upstream errors | `UPSTREAM_ERROR` | Copernicus outage or timeout: retry |
+| Imagery empty / never appears | n/a | Polygon winding must be counter-clockwise (re-run the boundary script) |
+| Tiles blank for a date | n/a | No acquisition covers that tile that day |
+| GeoTIFF looks black | n/a | The analysis file holds raw reflectance; stretch it or use the visual GeoTIFF |
+| No scene on a date / export fails later | `COMPARE_NO_SCENE` / `OVERLAY_NOT_FOUND` | Pick another date / re-run (cache aged out) |
+| AI summary issues | `AI_DISABLED` / `AI_AUTH` / `AI_MODEL_NOT_FOUND` / `AI_RATE_LIMITED` / `AI_BAD_REQUEST` / `AI_BAD_OUTPUT` / `AI_UNAVAILABLE` | Add or replace the key, fix `GEMINI_MODEL`, wait out the quota, **Try without images**; `/api/health/gemini` shows the same code |
+| **Send report button missing** | n/a | Open `/api/compare/email/config` and read `reason`: usually `NEXT_PUBLIC_SITE_URL` missing (or Secret / quoted), `EMAIL_PROVIDER` unset or `console`, `EMAIL_FIXED_RECIPIENT` not in Production, one Turnstile key only, or no redeploy |
+| Email errors | `EMAIL_DISABLED` / `EMAIL_RATE_LIMITED` / `EMAIL_CAPTCHA_FAILED` / `EMAIL_SEND_FAILED` | Configure the provider, wait for the reset (05:30 IST), check Turnstile keys and SMTP credentials |
+| SMTP authentication failed | n/a | Fresh 16-character app password with 2-Step Verification; `EMAIL_FROM` must use the `SMTP_USER` address |
+| `email:test` sends to the wrong address | n/a | A shell variable overrides `.env.local` (PowerShell: `Remove-Item Env:EMAIL_TEST_RECIPIENT`) |
+| Locked out | `AUTH_RATE_LIMITED` | Wait for the countdown; counters are per instance |
+| "Authentication is not configured" (503) | `AUTH_NOT_CONFIGURED` | `AUTH_REQUIRED=true` but `SESSION_SECRET` is missing or under 32 chars; set it (Sensitive) and redeploy. Preview deployments need the variable in the **Preview** scope too |
+| Redirect loop `/` ↔ `/login` | n/a | A cookie that cannot stick (proxy stripping `Set-Cookie`, different `SESSION_SECRET` across deployments); `AUTH_REQUIRED=false` bypasses for debugging |
+| Always *Invalid username or password* | `INVALID_CREDENTIALS` | Use a fresh `auth:new-user` hash; check for stray spaces in the JSON; in `.env.local` escape `$` as `\$` |
+| "Access requests are unavailable" | `ACCESS_UNAVAILABLE` | Set `EMAIL_FIXED_RECIPIENT` and keep `ACCESS_REQUEST_DAILY_CAP` > 0 |
+| Turnstile widget never appears | n/a | Set both `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` |
+| Vercel build fails at "Linting" | n/a | Run `npm run verify`; unused variables are lint errors |
+| `EADDRINUSE` / PowerShell breaks `curl` JSON | n/a | Use `npm run dev -- -p 3001`; use the browser or a Node script for POST tests |
+
+Monitoring-specific symptoms are in the [monitoring table](#️-urban-change-monitoring).
+
+---
+
+## ⚠️ Known Limitations
+
+| Area | Limitation |
+| --- | --- |
+| **Resolution** | 10 m pixels: plots under ~0.1 ha are not resolved and outlines follow pixels. District runs use a capped grid (`COMPARE_MAX_PX`); choose a tehsil or draw an area for 10 m detail. |
+| **Built-up vs bare soil** | Spectrally similar in semi-arid terrain; the class can contain both. |
+| **Crop cycles** | Harvest, tillage and irrigation look like change; compare the same season across years. |
+| **Single-date images** | Residual haze or shadow can create false change. |
+| **Boundaries** | Tehsil polygons are Census 2011 (111 tehsils pending); district polygons are derived; ILR is a mock. |
+| **Hosting** | No required database: sessions, lockouts, rate limits and quotas are per serverless instance. Vercel limits on duration, memory and response size apply. |
+| **Supabase** | Free projects pause after inactivity (SSO saves and monitoring answer 503 until resumed). |
+| **AI summary** | Can misread images; check Stats and Changes. |
+| **Fields & crops** | Rajasthan publishes 2024–25 and 2025–26 only; classes are NDVI heuristics; selections ≤ 25 km². |
+| **High-resolution imagery** | Only where `vhr/` has ingested scenes (AOI ≤ 400 km², Bhoonidhi limit of 20 tokens/hour); ingestion runs outside Vercel; NRSC attribution and licence are pending. |
+| **Monitoring** | Candidates only; needs one-time Supabase setup, `CRON_SECRET`, and a cron that fires (Hobby: once per day). |
 
 ---
 
 ## 🗂️ Project Layout
 
 ```text
-app/api/            scenes · imagery · tiles/[z]/[x]/[y] · compare (analyze, overlay, summary, email, email/config) · auth (login, guest, logout, session) · access-request · vhr (scenes, tiles, request) · health (cdse, gemini)
-app/login/          landing page (hero + auth card, page-level CSS)
-components/         shell · filters · layers · map · scenes · compare (tabs, EmailReport, ShareLinkLoader) · login (LoginHero, AuthCard) · ui
-data/               boundaries/ (OSM districts · Census tehsils) · mock/
-docs/               screenshots/ · email-qa.md
-experiments/        standalone research (super-resolution; not part of the app build)
-lib/auth/           config, session (jose), passwords (scrypt), users (SSO_USERS), limits (lockout/guest), nextPath
+app/api/            scenes · imagery · tiles · compare (analyze, overlay, summary, email) · fields · shapes · monitor · cron/monitor · vhr · auth · access-request · health
+app/login/          landing page (hero + auth card)
+components/         shell · filters · layers · map · scenes · compare · monitor · login · ui
+data/               admin/ (2026 hierarchy + polygons) · boundaries/ (legacy OSM layer) · mock/
+docs/               screenshots/ · email-qa.md · admin-data.md
+lib/auth/           config, session (jose), passwords (scrypt), users, limits, permissions, guard
 lib/cdse/           OAuth, STAC, Process API, evalscripts, tiling maths
 lib/analysis/       change-detection engine (config, classify, filter, stats, encoders)
 lib/compare/        client helpers: stream, map bridge, share links, exports
 lib/email/          providers (smtp, resend, console), templates, quotas
-lib/vhr/            shared VHR scene types (app side of the Bhoonidhi pipeline)
-lib/server/         API helpers, area resolution, budgets, Gemini client, Turnstile, access-request quotas
-lib/data/           DataAdapter + mock/cdse adapters, boundaries
-store/              Zustand stores (app, compare, session)
-scripts/            mock data, boundary fetchers, email tools, auth CLIs, tests
-vhr/                Bhoonidhi ingest pipeline (Python + GDAL; runs outside Vercel, see vhr/README.md)
-middleware.ts       Edge access gate (public paths, 401s, /login?next=)
+lib/server/         API helpers, area resolution, budgets, Gemini client, Turnstile, quotas
+lib/data/           DataAdapter + mock / cdse adapters, boundaries
+store/              Zustand stores (app, compare, session, preferences)
+scripts/ · vhr/     tooling and tests · Bhoonidhi ingest pipeline (Python + GDAL, outside Vercel)
+supabase/migrations/  SQL for saved data, VHR scenes and monitoring
+middleware.ts       Edge access gate
 ```
 
 ---
 
-## 🎨 Design Tokens
+## 🎨 Design tokens
 
 CSS variables in `app/globals.css`, mirrored in `tailwind.config.ts`; dark theme via `<html data-theme="dark">`. Map layers cannot read CSS variables, so their colours are mirrored in `lib/map/palette.ts`.
 
@@ -744,15 +544,13 @@ CSS variables in `app/globals.css`, mirrored in `tailwind.config.ts`; dark theme
 | `--border` | `#DAD7CF` | `#2E323B` |
 | `--accent` (terracotta) | `#C2410C` | `#F0713A` |
 
-Public Sans for UI, IBM Plex Mono (tabular numerals) for coordinates, dates and ids; 6 px / 8 px radii, hairline borders. **Change the accent** by editing `--accent`, `--accent-soft`, `--accent-fg` (light and dark) in `globals.css` and `MAP_PALETTES` in `lib/map/palette.ts`.
+Public Sans for UI, IBM Plex Mono for coordinates, dates and ids; 6 / 8 px radii, hairline borders. **Change the accent** in `globals.css` (`--accent`, `--accent-soft`, `--accent-fg`, light and dark) and `MAP_PALETTES` in `lib/map/palette.ts`.
 
 ---
 
-## 🧭 Data & Extensibility
+## 🧭 Data & extensibility
 
-**Boundaries:** the current 41 districts (28–30 Dec 2024 reorganisation) come from [OpenStreetMap](https://www.openstreetmap.org) (ODbL, Overpass `admin_level=5` relations) and the 224 tehsils are the [Datameet](https://datameet.org) Census-2011 taluk boundaries, re-parented to the new district layout. Refresh with `npx tsx scripts/fetch-districts-41.ts` (writes `data/boundaries/*.geojson`, rings normalised to counter-clockwise; clockwise exterior rings render empty in Sentinel Hub) and check with `npm run validate:boundaries` (41 features, exact names, gaps/overlaps, area within ±2% of 342,000 km², legacy deltas). District geometry © OpenStreetMap contributors (ODbL); tehsil geometry © Datameet / Census 2011 (see `data/boundaries/README.md`). **Government/administrative use:** these are community-mapped and Census-era boundaries — cross-check against Survey of India / Rajasthan DoITC (RajDhara) products before relying on them officially. ILR comes from `data/mock/ilrs.geojson` until real data arrives. To use client data, replace the GeoJSON (`id`, `name`, `parentId`, Polygon/MultiPolygon in EPSG:4326) or implement a new adapter.
-
-**DataAdapter:** all data access goes through one interface (`lib/data/adapter.ts`); swap the singleton in `lib/data/index.ts` to add PostGIS, Supabase or another STAC.
+All data access goes through one interface (`lib/data/adapter.ts`); swap the singleton in `lib/data/index.ts` to add PostGIS, Supabase or another STAC.
 
 ```ts
 interface DataAdapter {
@@ -763,61 +561,28 @@ interface DataAdapter {
 }
 ```
 
+To use client boundaries, run the official-layer importer above or replace the GeoJSON (`id`, `name`, `parentId`, Polygon / MultiPolygon in EPSG:4326, counter-clockwise exterior rings; clockwise rings render empty in Sentinel Hub). The older OSM-based district layer (`data/boundaries/`, `fetch-districts-41.ts`) is © OpenStreetMap contributors (ODbL) with Datameet Census 2011 tehsils; cross-check any boundary against Survey of India / Rajasthan DoITC (RajDhara) before official use.
+
 ---
 
 ## 🗺️ Roadmap
 
-- **Draw tool** (planned): draw a polygon or rectangle, name it with a note, run imagery and change detection on it, and export it as GeoJSON / Shapefile.
-- **Change Engine v2** (planned): multi-observation composites, radiometric normalisation, adaptive thresholds, plot-level objects (parcel mode when cadastral polygons exist), smoother sub-pixel edges, full-coverage block processing, per-event confidence scores and a validation harness.
-- **Automatic alerts:** notify when new change events appear (email reports are manual today).
-- **Real ILR / parcel boundaries** and current (post-reorganisation) tehsil boundaries.
-- **Persistent cache and per-user quotas;** a durable rate limiter (Upstash / Vercel KV), and a proper identity provider (per-user accounts, MFA, password reset) instead of shared credentials.
-- **Swipe fidelity:** raw, unfiltered imagery with the earlier date always on the left.
-- Time-lapse and multi-date comparison.
+- **Authority workflow:** per-area authority sign-ins and alerts after review (digests to you exist today).
+- **Official boundaries:** current tehsil boundaries from the state GIS, real ILR / parcel data.
+- **Urban growth context:** built-up growth statistics and building-footprint priors for monitoring events.
+- **Accounts:** a proper identity provider (per-user accounts, MFA, password reset), a durable rate limiter (Upstash / Vercel KV) and per-user quotas.
+- **Time-lapse and multi-date comparison.**
 
 ---
 
-## 🩺 Troubleshooting
+## 📜 Attribution & data sources
 
-| Symptom | Code | Fix |
-| --- | --- | --- |
-| Requests rejected | `RATE_LIMITED` / `DAILY_BUDGET_EXCEEDED` | Wait for `Retry-After` or raise `RATE_LIMIT_PER_MIN` / `DAILY_RENDER_BUDGET` |
-| "Area too large" | `AOI_TOO_LARGE` | Pick a tehsil / ILR or raise `MAX_AOI_KM2` |
-| Download rejected | `DOWNLOAD_TOO_LARGE` | Over 2500 px: pick a smaller area or accept the reduced resolution |
-| Everything 500s in `cdse` mode | `CDSE_CONFIG` | Set `CDSE_CLIENT_ID` / `CDSE_CLIENT_SECRET` |
-| Auth failures (`invalid_client`) | `CDSE_AUTH` / 401 | Recreate the OAuth client (**Data Space Dashboard > User settings > OAuth clients**); check whitespace/quotes; token URL and API base must match |
-| Search 403 *Invalid or expired account* | `CDSE_AUTH` / 403 | The token works — the **account has no active plan/trial**: renew/activate it in the Data Space Dashboard, then retry (no env changes needed) |
-| Upstream errors | `UPSTREAM_ERROR` (502) | Copernicus outage or timeout: retry |
-| Renders empty / imagery never appears | n/a | Polygon winding must be counter-clockwise (re-run `npx tsx scripts/fetch-districts-41.ts`) |
-| Tiles blank for a date | n/a | No acquisition covers that tile on that day: pick another date |
-| GeoTIFF looks black | n/a | The **analysis** GeoTIFF holds raw reflectance (0 to ~1): stretch it in GIS software, or use **GeoTIFF (visual)** |
-| No scene on a date | `COMPARE_NO_SCENE` | Pick another date |
-| Export fails later | `OVERLAY_NOT_FOUND` | Cache aged out: re-run the analysis |
-| AI summary issues | `AI_DISABLED` / `AI_AUTH` / `AI_MODEL_NOT_FOUND` / `AI_RATE_LIMITED` / `AI_BAD_REQUEST` / `AI_BAD_OUTPUT` / `AI_UNAVAILABLE` | Add or replace the key; fix `GEMINI_MODEL`; wait out the quota; use **Try without images**; **Retry**. `/api/health/gemini` shows the same code |
-| **Send report button missing** | n/a | Open `/api/compare/email/config` on the site and read `reason`. Usual causes: `NEXT_PUBLIC_SITE_URL` missing (or saved as Secret / with quotes), `EMAIL_PROVIDER` unset or `console`, `EMAIL_FIXED_RECIPIENT` not set for Production, only one Turnstile key set, or no redeploy after adding variables |
-| Email errors | `EMAIL_DISABLED` / `EMAIL_RATE_LIMITED` / `EMAIL_CAPTCHA_FAILED` / `EMAIL_SEND_FAILED` | Configure the provider; wait for the stated reset (05:30 IST); check Turnstile keys; check the SMTP credentials |
-| SMTP authentication failed | n/a | Use a fresh 16-character app password (no spaces) with 2-Step Verification on; `EMAIL_FROM` must use the same address as `SMTP_USER` |
-| `npm run email:test` sends to the wrong address | n/a | A shell variable overrides `.env.local`: clear it (PowerShell `Remove-Item Env:EMAIL_TEST_RECIPIENT`) |
-| Locked out of the dashboard | `AUTH_RATE_LIMITED` | Wait for the countdown (5 failures / 15 min per IP + username); counters are per instance, so a cold start also clears them. As an admin, reset the username counter only by redeploying — or wait it out |
-| "Authentication is not configured" (plain 503 page) | `AUTH_NOT_CONFIGURED` | `AUTH_REQUIRED=true` but `SESSION_SECRET` is missing/short (<32 chars) — the gate fails closed by design. Set the secret (Vercel → **Sensitive**) and redeploy |
-| Redirect loop between `/` and `/login` | n/a | Almost always a cookie that cannot stick: run over http (localhost is fine), check no proxy strips `Set-Cookie`, and confirm `SESSION_SECRET` is identical across deployments. `AUTH_REQUIRED=false` bypasses the gate for debugging |
-| Emailed report link asks to sign in | n/a | Expected when the gate is on: the link bounces through `/login?next=…` and resumes the deep link after login (session must still be valid) |
-| Sign-in always says *Invalid username or password* | `INVALID_CREDENTIALS` | The entry in `SSO_USERS` must be a fresh `auth:new-user` hash (old `scrypt$` formats with different params fail closed) and the username is case-insensitive; check for a stray space in the JSON |
-| "Access requests are unavailable right now" | `ACCESS_UNAVAILABLE` | Set `EMAIL_FIXED_RECIPIENT` (and keep `ACCESS_REQUEST_DAILY_CAP` > 0); the request form hides itself until then |
-| Turnstile enabled but the widget never appears | n/a | Set **both** `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` — with only the secret the server rejects every attempt and the login page cannot render the challenge |
-| Vercel build fails at "Linting" | n/a | Run `npm run verify`; unused variables are lint errors |
-| `EADDRINUSE` on dev | n/a | Free port 3000 or run `npm run dev -- -p 3001` |
-| PowerShell breaks `curl` JSON | n/a | Use the browser, Postman or a Node script for POST tests |
-
----
-
-## 📜 Attribution & Data Sources
-
-- **Sentinel-2:** contains modified Copernicus Sentinel data, © ESA / Copernicus, via the [Copernicus Data Space Ecosystem](https://dataspace.copernicus.eu/) (Copernicus licence terms apply; keep the attribution).
-- **Basemaps:** [OpenFreeMap](https://openfreemap.org/) (OpenMapTiles, © OpenStreetMap contributors, ODbL) and Esri World Imagery (Esri, Maxar, Earthstar Geographics; check Esri's terms for commercial use). **Geocoding:** [Nominatim](https://nominatim.org/), © OpenStreetMap contributors.
-- **Boundaries:** districts © [OpenStreetMap](https://www.openstreetmap.org) contributors (ODbL-1.0, via Overpass); tehsils © [Datameet](https://datameet.org) Census 2011 compilations (Census of India open data, upstream has no explicit licence file). **Field parcels & confidence:** [Fields of the World](https://fieldsoftheworld.org/) (CC BY 4.0 — Robinson et al. 2026, via data.source.coop).
-- **High-resolution imagery:** NRSC Bhoonidhi scenes (ResourceSat-2 / 2A LISS-IV, 5.8 m) — *Source: NRSC / ISRO, via Bhoonidhi*; licence terms pending confirmation with NRSC.
-- **AI:** Google Gemini API (optional). **Libraries:** MapLibre GL JS, Next.js, zod, turf, Radix UI, Nodemailer, lucide; fonts Public Sans and IBM Plex Mono (SIL OFL).
+- **Sentinel-1/2, DEM:** contains modified Copernicus Sentinel data, © ESA / Copernicus, via the [Copernicus Data Space Ecosystem](https://dataspace.copernicus.eu/); keep the attribution.
+- **Basemaps & geocoding:** [OpenFreeMap](https://openfreemap.org/) (OpenMapTiles, © OpenStreetMap contributors, ODbL), Esri World Imagery (check Esri's terms for commercial use), [Nominatim](https://nominatim.org/).
+- **Boundaries:** Local Government Directory and Census of India 2011 (via ramSeraph/indian_admin_boundaries, CC0, and india-geodata, CC BY 4.0); legacy district layer © OpenStreetMap contributors (ODbL); tehsil compilations © [Datameet](https://datameet.org).
+- **Land cover & fields:** ESA WorldCover 2021; [Fields of the World](https://fieldsoftheworld.org/) (CC BY 4.0, Robinson et al. 2026, via data.source.coop).
+- **High-resolution imagery:** NRSC Bhoonidhi, ResourceSat-2 / 2A LISS-IV: *Source: NRSC / ISRO, via Bhoonidhi* (licence terms pending).
+- **AI:** Google Gemini API (optional). **Libraries:** MapLibre GL JS, Next.js, zod, turf, Radix UI, Nodemailer, jose, lucide; fonts Public Sans and IBM Plex Mono (SIL OFL).
 
 ---
 
