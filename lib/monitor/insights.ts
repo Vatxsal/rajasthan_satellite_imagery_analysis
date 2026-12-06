@@ -203,3 +203,8 @@ export function formatDate(iso: string): string {
   if (Number.isNaN(date.getTime())) return iso;
   return date.toLocaleDateString("en", { day: "numeric", month: "short", year: "numeric" });
 }
+
+/** "1 change" / "2 changes" (and custom plurals like "hotspot"/"hotspots"). */
+export function pluralCount(count: number, singular: string, plural = `${singular}s`): string {
+  return `${count} ${count === 1 ? singular : plural}`;
+}

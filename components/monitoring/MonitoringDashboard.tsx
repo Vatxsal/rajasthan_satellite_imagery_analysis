@@ -18,6 +18,7 @@ import EventDrawer from "./EventDrawer";
 import HelpTip from "./HelpTip";
 import MonitoringExplainer from "./MonitoringExplainer";
 import ReviewMode from "./ReviewMode";
+import MapFrame from "./MapFrame";
 import { plainClassKey } from "@/lib/monitor/plan";
 import {
   CLASS_LABELS,
@@ -32,7 +33,7 @@ import {
 } from "@/lib/monitor/constants";
 import type { EventCluster } from "@/lib/monitor/clusters";
 import type { ColorMode } from "@/lib/monitor/style";
-import { STATUS_COLORS } from "@/lib/monitor/style";
+import { CLASS_COLORS, STATUS_COLORS } from "@/lib/monitor/style";
 import { GLOSSARY } from "@/lib/monitor/glossary";
 import {
   buildInsight,
@@ -40,6 +41,7 @@ import {
   confidenceDistribution,
   healthForRun,
   lowConfidenceVegEvents,
+  pluralCount,
   reviewQueue,
   statusStepper,
 } from "@/lib/monitor/insights";
@@ -133,6 +135,8 @@ export default function MonitoringDashboard() {
   const [reviewOpen, setReviewOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [compareOpen, setCompareOpen] = useState(false);
+  const [mobilePanel, setMobilePanel] = useState<"insights" | "events">("insights");
+  const [dockEvents, setDockEvents] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -400,6 +404,14 @@ export default function MonitoringDashboard() {
             >
               Glossary
             </Button>
+            <label className="flex items-center gap-1 text-[10px] text-muted">
+              <input
+                type="checkbox"
+                checked={dockEvents}
+                onChange={(e) => setDockEvents(e.target.checked)}
+              />
+              Dock events beside the map
+            </label>
             <nav aria-label="Monitoring tabs" className="flex rounded border border-border">
               {([
                 ["overview", "Dashboard"],
@@ -445,8 +457,24 @@ export default function MonitoringDashboard() {
         {loading && !summary && <p className="text-xs text-muted">Loading monitoring data…</p>}
 
         {summary && tab === "overview" && (
-          <>
-            <section className="grid gap-3 rounded border border-border bg-surface p-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] lg:items-start">
+            <div className="order-2 flex rounded border border-border bg-surface p-0.5 text-[11px] lg:hidden">
+              {(["insights", "events"] as const).map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  aria-pressed={mobilePanel === item}
+                  onClick={() => setMobilePanel(item)}
+                  className={cn(
+                    "flex-1 rounded px-3 py-2 capitalize",
+                    mobilePanel === item ? "bg-accent-soft text-accent" : "text-muted",
+                  )}
+                >
+                  {item}
+                </button>
+              ))}
+            </div>
+            <section className={`order-2 rounded border border-border bg-surface p-3 lg:col-start-1 lg:row-start-2 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-3 ${mobilePanel === "events" ? "hidden lg:grid" : ""}`}>
               <div>
                 <p className="section-label">{insight.headline}</p>
                 {insight.sentences.map((sentence) => (
@@ -475,7 +503,7 @@ export default function MonitoringDashboard() {
                 </p>
                 <p className="mt-1 text-[11px] text-text">
                   {reviewEvents.length > 0
-                    ? `${reviewEvents.length} change candidates are waiting for review.`
+                    ? `${pluralCount(reviewEvents.length, "change candidate")} waiting for review.`
                     : "Nothing is waiting — the next check will add new candidates."}
                 </p>
                 <Button
@@ -485,7 +513,9 @@ export default function MonitoringDashboard() {
                   onClick={() => setReviewOpen(true)}
                 >
                   {reviewEvents.length > 0
-                    ? `Review ${Math.min(10, reviewEvents.length)} high-confidence hotspots`
+                    ? `Review ${Math.min(10, reviewEvents.length)} high-confidence ${
+                      Math.min(10, reviewEvents.length) === 1 ? "hotspot" : "hotspots"
+                    }`
                     : "Nothing to review"}
                 </Button>
                 <div className="mt-2 grid grid-cols-4 gap-1 text-center text-[10px]">
@@ -504,15 +534,15 @@ export default function MonitoringDashboard() {
               </div>
             </section>
 
-            <section className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+            <section className={`order-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:col-start-1 lg:row-start-3 lg:grid-cols-5 ${mobilePanel === "events" ? "hidden lg:grid" : ""}`}>
               <StatCard label="Watch areas" value={summary.counts.areas} hint={`${summary.counts.enabledAreas} enabled · ${summary.counts.dueAreas} due`} />
               <StatCard label="New changes" value={summary.counts.newEvents} />
               <StatCard label="Confirmed" value={summary.counts.confirmedEvents} />
               <StatCard label="High confidence" value={summary.counts.highConfidenceEvents} />
-              <StatCard label="Next run" value={summary.nextRunAt ? formatDate(summary.nextRunAt) : "—"} hint={`${summary.counts.failingAreas} area(s) failing`} />
+              <StatCard label="Next run" value={summary.nextRunAt ? formatDate(summary.nextRunAt) : "—"} hint={`${pluralCount(summary.counts.failingAreas, "area")} failing`} />
             </section>
 
-            <section className="grid gap-3 lg:grid-cols-3">
+            <section className={`order-4 grid gap-3 lg:col-start-1 lg:row-start-4 lg:grid-cols-3 ${mobilePanel === "events" ? "hidden lg:grid" : ""}`}>
               <div className="rounded border border-border bg-surface p-2">
                 <p className="section-label mb-1">Changes by class and area</p>
                 {summary.areas.slice(0, 6).map((area) => {
@@ -602,7 +632,6 @@ export default function MonitoringDashboard() {
                               title={run.status + ": " + (run.error ?? String(run.stats?.skip_reason ?? "ok"))}
                             />
                           ))}
-                          {dots.length === 0 && <span className="text-muted">no checks yet</span>}
                         </span>
                         <span style={{ color: health.color }}>{health.label}</span>
                       </li>
@@ -613,7 +642,7 @@ export default function MonitoringDashboard() {
             </section>
 
             {summary.events.length === 0 && (
-              <section className="rounded border border-border bg-surface px-3 py-2 text-[11px] text-muted">
+              <section className={`order-5 rounded border border-border bg-surface px-3 py-2 text-[11px] text-muted lg:col-start-1 lg:row-start-5 ${mobilePanel === "events" ? "hidden lg:block" : ""}`}>
                 <p className="font-medium text-text">
                   No events yet. Events appear after a successful run.
                 </p>
@@ -640,8 +669,9 @@ export default function MonitoringDashboard() {
               </section>
             )}
 
-            <section className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-              <div className="h-[340px]">
+            <section className="contents">
+              <div className="order-1 lg:col-span-2 lg:row-start-1">
+                <MapFrame>
                 <MonitorMap
                   areas={summary.areas}
                   events={summary.events.filter(
@@ -653,6 +683,7 @@ export default function MonitoringDashboard() {
                   clusters={clusters}
                   grouping={grouping}
                   colorMode={colorMode}
+                  onColorModeChange={setColorMode}
                   areaFilter={filters.areaId}
                   selectedEventId={selected}
                   selectedArea={selectedArea}
@@ -661,9 +692,13 @@ export default function MonitoringDashboard() {
                   onSelectArea={setSelectedAreaId}
                   onCompareDates={() => setCompareOpen(true)}
                 />
+                </MapFrame>
+                {selectedArea && latestAreaRun?.date_a && latestAreaRun?.date_b && (
+                  <SceneTimeline area={selectedArea} dateA={latestAreaRun.date_a} dateB={latestAreaRun.date_b} />
+                )}
               </div>
 
-              <div className="min-w-0 rounded border border-border bg-surface">
+              <div className={`order-6 min-w-0 rounded border border-border bg-surface lg:col-start-2 lg:row-span-4 lg:row-start-2 ${dockEvents ? "lg:sticky lg:top-2 lg:max-h-[calc(100vh-1rem)]" : ""} lg:overflow-y-auto ${mobilePanel === "insights" ? "hidden lg:block" : ""}`}>
                 {grouping && clusters.length > 0 && (
                   <div className="border-b border-border px-2 py-1.5 text-[11px]">
                     <p className="section-label mb-1">Change clusters</p>
@@ -938,7 +973,13 @@ export default function MonitoringDashboard() {
                             />
                           </td>
                           <td className="px-2 py-1">
-                            <span className="text-text">{plainClassKey(event.class)}</span>
+                            <span className="inline-flex items-center gap-1 text-text">
+                              <span
+                                className="h-2 w-2 rounded-sm"
+                                style={{ backgroundColor: CLASS_COLORS[event.class] ?? "#c026d3" }}
+                              />
+                              {plainClassKey(event.class)}
+                            </span>
                             <span className="ml-1 text-[10px] text-muted">{STATUS_LABEL[event.status] ?? event.status}</span>
                           </td>
                           <td className="max-w-[9rem] truncate px-2 py-1 text-muted">{areaById.get(event.area_id)?.name ?? "—"}</td>
@@ -979,9 +1020,10 @@ export default function MonitoringDashboard() {
                 area={selectedArea}
                 dateA={latestAreaRun.date_a}
                 dateB={latestAreaRun.date_b}
+                events={summary.events.filter((event) => event.area_id === selectedArea.id)}
               />
             )}
-          </>
+          </div>
         )}
 
         {summary && tab === "areas" && (
@@ -1061,7 +1103,7 @@ export default function MonitoringDashboard() {
 
 /* ------------------------------------------------------------------ areas */
 
-function AreaBeforeAfter({
+function SceneTimeline({
   area,
   dateA,
   dateB,
@@ -1070,24 +1112,150 @@ function AreaBeforeAfter({
   dateA: string;
   dateB: string;
 }) {
+  const [scenes, setScenes] = useState<Array<{ date: string; cloudCover: number }>>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    const from = new Date(Date.parse(dateA + "T00:00:00Z") - 15 * 86400000).toISOString().slice(0, 10);
+    const to = new Date(Date.parse(dateB + "T00:00:00Z") + 15 * 86400000).toISOString().slice(0, 10);
+    setLoading(true);
+    setError(null);
+    fetch("/api/monitor/areas/" + area.id + "/scenes?from=" + from + "&to=" + to, {
+      credentials: "same-origin",
+    })
+      .then(async (response) => {
+        const body = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(body?.message ?? "Could not load scenes.");
+        if (!cancelled) setScenes(body.scenes ?? []);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load scenes.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [area.id, dateA, dateB]);
+  return (
+    <section className="mt-2 rounded border border-border bg-surface p-2">
+      <div className="flex items-center justify-between gap-2">
+        <p className="section-label">
+          Scene timeline · {dateA} → {dateB}
+        </p>
+        <span className="text-[10px] text-muted">
+          {loading ? "Loading scenes…" : error ?? "Select two scenes"}
+        </span>
+      </div>
+      <div className="mt-1 flex gap-1 overflow-x-auto pb-1">
+        {scenes.map((scene) => (
+          <button
+            key={scene.date}
+            type="button"
+            onClick={() =>
+              setSelected((current) =>
+                current.includes(scene.date)
+                  ? current.filter((date) => date !== scene.date)
+                  : [...current, scene.date].slice(-2),
+              )
+            }
+            className={
+              "min-w-[92px] rounded border p-0.5 text-left text-[9px] " +
+              (selected.includes(scene.date)
+                ? "border-accent bg-accent-soft text-accent"
+                : "border-border text-muted")
+            }
+            title={scene.date + " · " + scene.cloudCover + "% cloud"}
+          >
+            <img
+              loading="lazy"
+              src={"/api/monitor/areas/" + area.id + "/imagery?date=" + scene.date}
+              alt={scene.date}
+              className="h-12 w-full rounded object-cover"
+            />
+            <span className="mono-nums block">{scene.date.slice(5)}</span>
+            <span className="block">{scene.cloudCover}% cloud</span>
+          </button>
+        ))}
+        {!loading && scenes.length === 0 && !error && (
+          <span className="text-[10px] text-muted">No clear scenes in this range.</span>
+        )}
+      </div>
+      <p className="text-[9px] text-muted">
+        Click scenes to select two; images are cached. Full comparison opens from an event.
+      </p>
+    </section>
+  );
+}
+
+function AreaBeforeAfter({
+  area,
+  dateA,
+  dateB,
+  events,
+}: {
+  area: WatchArea;
+  dateA: string;
+  dateB: string;
+  events: ChangeEventRow[];
+}) {
   const [split, setSplit] = useState(50);
-  const geometry = encodeURIComponent(JSON.stringify(area.geometry));
+  const [composite, setComposite] = useState<"true-color" | "false-color" | "ndvi">("true-color");
+  const [outlines, setOutlines] = useState(true);
+  const bbox = [area.min_lng, area.min_lat, area.max_lng, area.max_lat];
   const url = (date: string) =>
-    `/api/imagery?geometry=${geometry}&date=${date}&composite=true-color&size=768&format=png`;
+    "/api/monitor/areas/" + area.id + "/imagery?date=" + date + "&composite=" + composite;
+  const rings = events
+    .filter((event) => event.geometry.type === "Polygon")
+    .map((event) => (event.geometry as GeoJSON.Polygon).coordinates[0] ?? []);
+  const project = (ring: number[][]) =>
+    ring
+      .map(([lng, lat]) => {
+        const x = ((lng - bbox[0]) / Math.max(1e-9, bbox[2] - bbox[0])) * 100;
+        const y = ((bbox[3] - lat) / Math.max(1e-9, bbox[3] - bbox[1])) * 100;
+        return x.toFixed(2) + "," + y.toFixed(2);
+      })
+      .join(" ");
   return (
     <section className="rounded border border-border bg-surface p-2">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="section-label">{area.name} · last successful run</p>
-        <span className="text-[10px] text-muted">{dateA} → {dateB}</span>
+        <div className="flex flex-wrap items-center gap-1 text-[10px]">
+          <span className="text-muted">{dateA} → {dateB}</span>
+          <select
+            value={composite}
+            onChange={(e) => setComposite(e.target.value as typeof composite)}
+            className="h-6 rounded border border-border bg-surface px-1 text-[10px] text-text"
+            aria-label="Imagery type"
+          >
+            <option value="true-color">True colour</option>
+            <option value="false-color">False colour</option>
+            <option value="ndvi">NDVI</option>
+          </select>
+          <label className="flex items-center gap-1 text-text">
+            <input type="checkbox" checked={outlines} onChange={(e) => setOutlines(e.target.checked)} />
+            Event outlines
+          </label>
+        </div>
       </div>
       <div className="relative mt-1 overflow-hidden rounded border border-border">
-        <img src={url(dateB)} alt={`After ${dateB}`} className="h-40 w-full object-cover" />
+        <img src={url(dateB)} alt={"After " + dateB} className="h-40 w-full object-cover" />
         <img
           src={url(dateA)}
-          alt={`Before ${dateA}`}
+          alt={"Before " + dateA}
           className="absolute inset-0 h-40 w-full object-cover"
-          style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}
+          style={{ clipPath: "inset(0 " + (100 - split) + "% 0 0)" }}
         />
+        {outlines && (
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-40 w-full" aria-hidden>
+            {rings.map((ring, index) => (
+              <polygon key={index} points={project(ring)} fill="none" stroke="#facc15" strokeWidth={0.4} />
+            ))}
+          </svg>
+        )}
         <span className="absolute left-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white">
           Before · {dateA}
         </span>
@@ -1102,6 +1270,7 @@ function AreaBeforeAfter({
           onChange={(e) => setSplit(Number(e.target.value))}
           aria-label="Whole-area before/after swipe"
           className="absolute bottom-0 left-0 w-full accent-accent"
+          style={{ touchAction: "none" }}
         />
       </div>
     </section>
@@ -1210,7 +1379,10 @@ function AreasTab({
           ? `Skipped: ${skipText(outcome.skipReason)}.`
           : outcome.status === "failed"
             ? `Failed while ${outcome.stage ?? "running"}: ${outcome.error ?? "Copernicus rejected the request"}.`
-            : `Done: ${outcome.newEvents} new, ${outcome.seenEvents} seen events.`;
+            : `Done: ${pluralCount(outcome.newEvents, "new change")}, ${pluralCount(
+                          outcome.seenEvents,
+                          "seen change",
+                        )}.`;
       setResults((current) => ({ ...current, [area.id]: text }));
     } catch (error) {
       const message = error instanceof Error ? error.message : "Run failed.";

@@ -49,7 +49,13 @@ export async function GET(
   try {
     const area = await access.store.getArea(params.id);
     if (!area) throw apiError(404, "AREA_NOT_FOUND", "Watch area not found.");
-    const date = new URL(request.url).searchParams.get("date");
+    const search = new URL(request.url).searchParams;
+    const date = search.get("date");
+    const compositeParam = search.get("composite") ?? "true-color";
+    const composite =
+      compositeParam === "false-color" || compositeParam === "ndvi"
+        ? compositeParam
+        : "true-color";
     const bounds: [number, number, number, number] = [
       Number(area.min_lng),
       Number(area.min_lat),
@@ -96,7 +102,7 @@ export async function GET(
     const key = imageryCacheKey({
       geometry: area.geometry,
       date,
-      composite: "true-color",
+      composite,
       size,
       format: "png",
     });
@@ -106,7 +112,7 @@ export async function GET(
       buffer = await renderSceneImage({
         geometry: area.geometry,
         date,
-        composite: "true-color",
+        composite,
         maxSize: size,
         format: "png",
       });
