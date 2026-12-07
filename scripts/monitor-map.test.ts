@@ -264,3 +264,46 @@ test("area imagery helpers: latest clear scene and integer native size", () => {
   assert.match(imageRoute, /private, max-age=86400/);
   assert.match(imageRoute, /image\/jpeg/);
 });
+
+test("map-first layout, native clustering and swipe/timeline controls are wired", () => {
+  const frame = readFileSync(join(process.cwd(), "components", "monitoring", "MapFrame.tsx"), "utf8");
+  assert.match(frame, /0\.62/);
+  assert.match(frame, /0\.5/);
+  assert.match(frame, /requestFullscreen/);
+  assert.match(frame, /Resize map height/);
+  const map = readFileSync(join(process.cwd(), "components", "monitoring", "MonitorMap.tsx"), "utf8");
+  assert.match(map, /clusterRadius: 50/);
+  assert.match(map, /clusterMaxZoom: 10/);
+  assert.match(map, /zoom >= 12/);
+  assert.match(map, /zoom >= 11/);
+  assert.match(map, /districtsFc/);
+  assert.match(map, /tehsilsFc/);
+  assert.match(map, /#c026d3/);
+  assert.match(map, /Swipe \(Before \| After\)/);
+  assert.match(map, /Select one watch area first/);
+  assert.match(map, /Zoom to all events/);
+  const dashboard = readFileSync(join(process.cwd(), "components", "monitoring", "MonitoringDashboard.tsx"), "utf8");
+  assert.match(dashboard, /Dock events beside the map/);
+  assert.match(dashboard, /lg:col-start-2/);
+  assert.match(dashboard, /SceneTimeline/);
+  assert.match(dashboard, /canvas|map/i);
+  assert.match(dashboard, /True colour/);
+  const route = readFileSync(
+    join(process.cwd(), "app", "api", "monitor", "areas", "[id]", "scenes", "route.ts"),
+    "utf8",
+  );
+  assert.match(route, /monitor\.view/);
+  const imagery = readFileSync(
+    join(process.cwd(), "app", "api", "monitor", "areas", "[id]", "imagery", "route.ts"),
+    "utf8",
+  );
+  assert.match(imagery, /false-color/);
+  assert.match(imagery, /ndvi/);
+});
+
+test("pluralCount keeps labels grammatical", async () => {
+  const { pluralCount } = await import("../lib/monitor/insights");
+  assert.equal(pluralCount(1, "change"), "1 change");
+  assert.equal(pluralCount(2, "change"), "2 changes");
+  assert.equal(pluralCount(1, "hotspot"), "1 hotspot");
+});

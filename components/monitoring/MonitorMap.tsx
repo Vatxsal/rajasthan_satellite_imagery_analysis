@@ -6,6 +6,7 @@ import { POSITRON_STYLE_URL, SATELLITE_BASEMAP } from "@/lib/map/constants";
 import { boundsForAreas, visibleAreas } from "@/lib/monitor/mapView";
 import { cn } from "@/components/ui/cn";
 import { colorFor, legendFor, STATUS_COLORS, statusOutline, type ColorMode } from "@/lib/monitor/style";
+import { districtsFc, tehsilsFc } from "@/lib/data/boundaries";
 import type { EventCluster } from "@/lib/monitor/clusters";
 import type { ChangeEventRow, WatchArea } from "@/lib/monitor/types";
 
@@ -18,6 +19,9 @@ const SRC = {
   highlight: "mon-highlight",
   satellite: "mon-satellite",
   imagery: "mon-imagery",
+  districts: "mon-districts",
+  tehsils: "mon-tehsils",
+  nativeClusters: "mon-native-clusters",
 };
 const LAYER = {
   areasFill: "mon-areas-fill",
@@ -31,6 +35,12 @@ const LAYER = {
   highlight: "mon-highlight-layer",
   satellite: "mon-satellite-layer",
   imagery: "mon-imagery-layer",
+  districts: "mon-districts-line",
+  districtsLabel: "mon-districts-label",
+  tehsils: "mon-tehsils-line",
+  nativeCluster: "mon-native-cluster",
+  nativeClusterCount: "mon-native-cluster-count",
+  nativePoints: "mon-native-points",
 };
 
 function fc(features: GeoJSON.Feature[]): GeoJSON.FeatureCollection {
@@ -88,6 +98,21 @@ function eventsCollection(events: ChangeEventRow[], mode: ColorMode): GeoJSON.Fe
   );
 }
 
+function eventPoints(events: ChangeEventRow[]): GeoJSON.FeatureCollection {
+  return fc(
+    events.map((event) => ({
+      type: "Feature",
+      properties: {
+        id: event.id,
+        class: event.class,
+        fill: colorFor("class", event),
+        count: 1,
+      },
+      geometry: { type: "Point", coordinates: [event.centroid_lng, event.centroid_lat] },
+    })),
+  );
+}
+
 function clusterCollection(clusters: EventCluster[], polygons: boolean): GeoJSON.FeatureCollection {
   return fc(
     clusters.map((cluster) => ({
@@ -112,6 +137,7 @@ export default function MonitorMap({
   clusters,
   grouping,
   colorMode,
+  onColorModeChange,
   areaFilter,
   selectedEventId,
   selectedArea,
@@ -124,6 +150,7 @@ export default function MonitorMap({
   clusters: EventCluster[];
   grouping: boolean;
   colorMode: ColorMode;
+  onColorModeChange?: (mode: ColorMode) => void;
   areaFilter: string;
   selectedEventId: string | null;
   selectedArea: WatchArea | null;
@@ -141,6 +168,10 @@ export default function MonitorMap({
   const [basemap, setBasemap] = useState<"map" | "satellite">("map");
   const [imageryOn, setImageryOn] = useState(false);
   const [imageryOpacity, setImageryOpacity] = useState(0.75);
+  const [legendOpen, setLegendOpen] = useState(true);
+  const [layersOpen, setLayersOpen] = useState(false);
+  const [showDistricts, setShowDistricts] = useState(true);
+  const [showTehsils, setShowTehsils] = useState(true);
   const [imageryMeta, setImageryMeta] = useState<{
     loading: boolean;
     error: string | null;
@@ -191,6 +222,80 @@ export default function MonitorMap({
         { id: LAYER.satellite, type: "raster", source: SRC.satellite, layout: { visibility: "none" }, paint: { "raster-opacity": 1 } },
         firstSymbolId(map),
       );
+      map.addSource(SRC.districts, { type: "geojson", data: districtsFc as GeoJSON.FeatureCollection });
+      map.addLayer({
+        id: LAYER.districts,
+        type: "line",
+        source: SRC.districts,
+        paint: { "line-color": "#64748b", "line-width": 1, "line-opacity": 0.55 },
+      });
+      safeAddLayer(map, {
+        id: LAYER.districtsLabel,
+        type: "symbol",
+        source: SRC.districts,
+        minzoom: 4,
+        maxzoom: 9,
+        layout: {
+          "text-field": ["coalesce", ["get", "name"], ""],
+          "text-size": 10,
+          "text-font": ["Noto Sans Regular"],
+        },
+        paint: { "text-color": "#475569", "text-halo-color": "#ffffff", "text-halo-width": 1 },
+      });
+      map.addSource(SRC.tehsils, { type: "geojson", data: tehsilsFc as GeoJSON.FeatureCollection });
+      map.addLayer({
+        id: LAYER.tehsils,
+        type: "line",
+        source: SRC.tehsils,
+        minzoom: 9,
+        paint: { "line-color": "#94a3b8", "line-width": 0.7, "line-opacity": 0.55 },
+      });
+      map.addSource(SRC.nativeClusters, {
+        type: "geojson",
+        data: fc([]),
+        cluster: true,
+        clusterRadius: 50,
+        clusterMaxZoom: 10,
+      });
+      map.addLayer({
+        id: LAYER.nativeCluster,
+        type: "circle",
+        source: SRC.nativeClusters,
+        filter: ["has", "point_count"],
+        paint: {
+          "circle-color": "#c026d3",
+          "circle-radius": ["step", ["get", "point_count"], 14, 10, 20, 50, 28],
+          "circle-opacity": 0.85,
+          "circle-stroke-color": "#ffffff",
+          "circle-stroke-width": 1.5,
+        },
+      });
+      safeAddLayer(map, {
+        id: LAYER.nativeClusterCount,
+        type: "symbol",
+        source: SRC.nativeClusters,
+        filter: ["has", "point_count"],
+        layout: {
+          "text-field": ["to-string", ["get", "point_count"]],
+          "text-size": 11,
+          "text-font": ["Noto Sans Regular"],
+          "text-allow-overlap": true,
+        },
+        paint: { "text-color": "#ffffff" },
+      });
+      map.addLayer({
+        id: LAYER.nativePoints,
+        type: "circle",
+        source: SRC.nativeClusters,
+        filter: ["!", ["has", "point_count"]],
+        minzoom: 11,
+        paint: {
+          "circle-color": ["get", "fill"],
+          "circle-radius": 5,
+          "circle-stroke-color": "#ffffff",
+          "circle-stroke-width": 1,
+        },
+      });
       map.addSource(SRC.areas, { type: "geojson", data: fc([]) });
       map.addLayer({ id: LAYER.areasFill, type: "fill", source: SRC.areas, paint: { "fill-color": "#1d4ed8", "fill-opacity": 0.03 } });
       map.addLayer({ id: LAYER.areasLine, type: "line", source: SRC.areas, paint: { "line-color": "#1d4ed8", "line-width": 1.2, "line-dasharray": [2, 2] } });
@@ -209,7 +314,7 @@ export default function MonitorMap({
           "line-color": ["get", "stroke"],
           "line-width": ["get", "width"],
           "line-opacity": ["get", "opacity"],
-          "line-dasharray": ["get", "dash"],
+          "line-dasharray": [1, 0],
         },
       });
       map.addSource(SRC.clusters, { type: "geojson", data: fc([]) });
@@ -228,7 +333,7 @@ export default function MonitorMap({
           "circle-stroke-width": 1.5,
         },
       });
-      map.addLayer({
+      safeAddLayer(map, {
         id: `${LAYER.areaCircles}-label`,
         type: "symbol",
         source: SRC.areaCircles,
@@ -253,7 +358,7 @@ export default function MonitorMap({
           "circle-stroke-width": 1.5,
         },
       });
-      map.addLayer({
+      safeAddLayer(map, {
         id: `${LAYER.clusterCircles}-label`,
         type: "symbol",
         source: SRC.clusterCircles,
@@ -314,24 +419,37 @@ export default function MonitorMap({
     };
   }, []);
 
-  // Fit to all watch areas on load and whenever the area filter changes.
+  // Fit to all watch areas and events on load / filter changes.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     const apply = () => {
-      const bounds = boundsForAreas(visible);
-      if (!bounds) return;
-      map.fitBounds(
-        [
-          [bounds[0], bounds[1]],
-          [bounds[2], bounds[3]],
-        ],
-        { padding: 36, maxZoom: 12, duration: 350 },
-      );
+      const bounds = new maplibregl.LngLatBounds();
+      const areaBounds = boundsForAreas(visible);
+      if (areaBounds) {
+        bounds.extend([areaBounds[0], areaBounds[1]]).extend([areaBounds[2], areaBounds[3]]);
+      }
+      for (const event of events) {
+        const bb = bboxOfGeometry(event.geometry);
+        if (bb) bounds.extend([bb[0], bb[1]]).extend([bb[2], bb[3]]);
+      }
+      if (bounds.isEmpty()) return;
+      map.fitBounds(bounds, { padding: 36, maxZoom: 12, duration: 350 });
     };
     if (map.isStyleLoaded()) apply();
     else map.once("load", apply);
-  }, [visible, areaFilter]);
+  }, [visible, events, areaFilter]);
+
+  // Boundary layer toggles (districts/tehsils).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !map.isStyleLoaded()) return;
+    const set = (id: string, visible: boolean) =>
+      map.getLayer(id) && map.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
+    set(LAYER.districts, showDistricts);
+    set(LAYER.districtsLabel, showDistricts);
+    set(LAYER.tehsils, showTehsils);
+  }, [showDistricts, showTehsils]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -384,17 +502,22 @@ export default function MonitorMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !map.isStyleLoaded()) return;
-    const polygons = zoom >= 11;
+    const polygons = zoom >= 12;
+    const points = zoom >= 11 && zoom < 12;
+    const clustersVisible = zoom < 11;
     const set = (id: string, visible: boolean) =>
       map.getLayer(id) && map.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
     set(LAYER.eventsFill, polygons);
     set(LAYER.eventsLine, polygons);
-    set(LAYER.clustersFill, polygons && grouping);
-    set(LAYER.clustersLine, polygons && grouping);
-    set(LAYER.areaCircles, !polygons && !grouping);
-    set(`${LAYER.areaCircles}-label`, !polygons && !grouping);
-    set(LAYER.clusterCircles, !polygons && grouping);
-    set(`${LAYER.clusterCircles}-label`, !polygons && grouping);
+    set(LAYER.nativeCluster, clustersVisible);
+    set(LAYER.nativeClusterCount, clustersVisible);
+    set(LAYER.nativePoints, points);
+    set(LAYER.areaCircles, zoom < 9);
+    set(`${LAYER.areaCircles}-label`, zoom < 9);
+    set(LAYER.clustersFill, false);
+    set(LAYER.clustersLine, false);
+    set(LAYER.clusterCircles, false);
+    set(`${LAYER.clusterCircles}-label`, false);
   }, [zoom, grouping]);
 
   // DOM labels (independent of style glyphs): area/cluster counts below z11.
@@ -535,8 +658,11 @@ export default function MonitorMap({
               [bbox[2], bbox[3]],
             ],
             { padding: 40, maxZoom: 14, duration: 450 },
-          );
-        };
+      );
+      (map.getSource(SRC.nativeClusters) as maplibregl.GeoJSONSource | undefined)?.setData(
+        eventPoints(events),
+      );
+    };
         apply();
       } catch (error) {
         if (!cancelled) {
@@ -572,6 +698,31 @@ export default function MonitorMap({
       { padding: 90, maxZoom: 16, duration: 600 },
     );
   }, [selectedEventId, events]);
+
+  const fitAll = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    const b = boundsForAreas(visible);
+    const bounds = new maplibregl.LngLatBounds();
+    if (b) bounds.extend([b[0], b[1]]).extend([b[2], b[3]]);
+    for (const event of events) {
+      const bb = bboxOfGeometry(event.geometry);
+      if (bb) bounds.extend([bb[0], bb[1]]).extend([bb[2], bb[3]]);
+    }
+    if (!bounds.isEmpty()) map.fitBounds(bounds, { padding: 36, maxZoom: 12, duration: 450 });
+  };
+
+  const fitSelectedArea = () => {
+    const map = mapRef.current;
+    if (!map || !selectedArea) return;
+    map.fitBounds(
+      [
+        [selectedArea.min_lng, selectedArea.min_lat],
+        [selectedArea.max_lng, selectedArea.max_lat],
+      ],
+      { padding: 40, maxZoom: 14, duration: 450 },
+    );
+  };
 
   return (
     <div className="relative h-full min-h-[300px] w-full overflow-hidden rounded border border-border">
@@ -623,29 +774,99 @@ export default function MonitorMap({
             className="h-3"
           />
         )}
+        {onColorModeChange && (
+          <label className="flex items-center gap-1 text-muted">
+            Colour by
+            <select
+              value={colorMode}
+              onChange={(e) => onColorModeChange(e.target.value as ColorMode)}
+              className="h-5 rounded border border-border bg-surface px-1 text-[10px] text-text"
+            >
+              <option value="class">class</option>
+              <option value="status">status</option>
+              <option value="confidence">confidence</option>
+            </select>
+          </label>
+        )}
+        <button
+          type="button"
+          onClick={() => setLayersOpen((value) => !value)}
+          className="rounded px-1.5 py-0.5 text-left text-muted underline"
+          aria-expanded={layersOpen}
+        >
+          Layers
+        </button>
+        {layersOpen && (
+          <div className="flex flex-col gap-0.5 rounded border border-border bg-surface p-1">
+            <label className="flex items-center gap-1">
+              <input type="checkbox" checked={showDistricts} onChange={(e) => setShowDistricts(e.target.checked)} />
+              Districts
+            </label>
+            <label className="flex items-center gap-1">
+              <input type="checkbox" checked={showTehsils} onChange={(e) => setShowTehsils(e.target.checked)} />
+              Tehsils
+            </label>
+          </div>
+        )}
+        <div className="flex flex-wrap gap-1">
+          <button type="button" onClick={fitAll} className="rounded px-1.5 py-0.5 text-accent underline">
+            Zoom to all events
+          </button>
+          <button
+            type="button"
+            onClick={fitSelectedArea}
+            disabled={!selectedArea}
+            className="rounded px-1.5 py-0.5 text-accent underline disabled:text-muted"
+          >
+            Zoom to selected area
+          </button>
+        </div>
         {selectedArea && onCompareDates && (
           <button
             type="button"
             onClick={onCompareDates}
             className="rounded px-1.5 py-0.5 text-left text-accent underline"
           >
-            Compare dates
+            Swipe (Before | After)
           </button>
         )}
       </div>
-      <div className="pointer-events-none absolute bottom-2 left-2 z-10 max-w-[15rem] rounded border border-border bg-surface/95 px-2 py-1 text-[10px] text-text shadow-sm">
-        <div className="flex flex-wrap gap-x-2 gap-y-0.5">
-          {legendFor(colorMode).map((item) => (
-            <span key={item.label} className="inline-flex items-center gap-1">
-              <span className="inline-block h-2 w-2 rounded-sm" style={{ backgroundColor: item.color }} />
-              {item.label}
-            </span>
-          ))}
-        </div>
-        <p className="mt-0.5 text-[9px] text-muted">Outlines: confirmed thick · field check dotted · false positive dashed.</p>
+      <div className="absolute bottom-2 left-2 z-10 max-w-[15rem] rounded border border-border bg-surface/95 px-2 py-1 text-[10px] text-text shadow-sm">
+        <button
+          type="button"
+          onClick={() => setLegendOpen((value) => !value)}
+          aria-expanded={legendOpen}
+          className="flex w-full items-center justify-between gap-2 text-left"
+        >
+          <span>Colour by {colorMode}</span>
+          <span className="text-muted">{legendOpen ? "Hide" : "Show"}</span>
+        </button>
+        {legendOpen && (
+          <>
+            <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5">
+              {legendFor(colorMode).map((item) => (
+                <span key={item.label} className="inline-flex items-center gap-1">
+                  <span className="inline-block h-2 w-2 rounded-sm" style={{ backgroundColor: item.color }} />
+                  {item.label}
+                </span>
+              ))}
+            </div>
+            <p className="mt-0.5 text-[9px] text-muted">
+              Outlines: confirmed thick · field check dotted · false positive dashed · resolved faded.
+            </p>
+          </>
+        )}
       </div>
     </div>
   );
+}
+
+function safeAddLayer(map: MapLibreMap, spec: maplibregl.LayerSpecification): void {
+  try {
+    map.addLayer(spec);
+  } catch (error) {
+    console.warn("[monitor:map] layer skipped", (error as Error).message);
+  }
 }
 
 function firstSymbolId(map: MapLibreMap): string | undefined {
