@@ -45,6 +45,7 @@ create table if not exists public.watch_areas (
   last_scene_date date,
   running_since timestamptz,
   consecutive_failures integer not null default 0,
+  detection_settings jsonb not null default '{}',
   created_by text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),

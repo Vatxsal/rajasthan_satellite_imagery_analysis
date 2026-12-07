@@ -51,6 +51,7 @@ export async function POST(request: Request): Promise<Response> {
       last_run_at: null,
       next_run_at: new Date().toISOString(),
       running_since: null,
+      detection_settings: input.detectionSettings ?? {},
       created_by: access.auth.sub,
     });
     return NextResponse.json(area, { status: 201 });

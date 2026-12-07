@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 import Button from "@/components/ui/Button";
 import { cn } from "@/components/ui/cn";
 import HelpTip from "./HelpTip";
+import { GLOSSARY } from "@/lib/monitor/glossary";
 import { plainClassKey } from "@/lib/monitor/plan";
 import { chartGeometry } from "@/lib/monitor/chart";
 import { bboxFromGeometry } from "@/lib/cdse/geometry";
@@ -76,6 +77,87 @@ function ObservationChart({ observations }: { observations: EventObservation[] }
       </svg>
       {points.length === 1 && <p className="text-[10px] text-muted">Seen once</p>}
     </div>
+  );
+}
+
+const FACTOR_HELP: Record<string, keyof typeof GLOSSARY> = {
+  ndbiRise: "ndbi",
+  ndviDrop: "ndvi",
+  brightness: "brightness",
+  greyness: "brightness",
+  shape: "shape",
+  radar: "radar",
+  seen: "timesSeen",
+};
+
+function WhyFlagged({ event }: { event: ChangeEventRow }) {
+  const evidence = (event.evidence ?? {}) as Record<string, unknown>;
+  const factors = Array.isArray(evidence.factors)
+    ? (evidence.factors as Array<{ key?: string; label?: string; contribution?: number; max?: number; value?: number; unit?: string; active?: boolean }>)
+    : [];
+  const number = (key: string): number | null =>
+    typeof evidence[key] === "number" ? (evidence[key] as number) : null;
+  const score = number("score");
+  const before = typeof evidence.before_date === "string" ? evidence.before_date : event.first_date;
+  const after = typeof evidence.after_date === "string" ? evidence.after_date : event.last_date;
+  return (
+    <section className="rounded border border-border bg-surface-2 p-2 text-[11px]">
+      <p className="section-label flex items-center gap-1">
+        Why flagged <HelpTip term="confidence" />
+      </p>
+      <p className="mt-0.5 text-muted">
+        {readableDate(before)} → {readableDate(after)} · patch{" "}
+        {number("patchHa")?.toFixed(2) ?? event.area_ha?.toFixed(2) ?? "—"} ha (
+        {number("patchPixels") ?? "—"} px)
+      </p>
+      {score !== null ? (
+        <>
+          <div className="mt-1 flex items-center gap-2">
+            <span className="text-xs font-semibold text-text">Urban signature {score}/100</span>
+            <span className="text-[10px] text-muted">{String(evidence.subLabel ?? "")}</span>
+          </div>
+          <div className="mt-1 flex flex-col gap-0.5">
+            {factors.map((factor) => (
+              <div key={factor.key ?? factor.label} className="flex items-center gap-1 text-[10px]">
+                <span className="w-28 shrink-0 text-muted">
+                  {factor.label}
+                  {factor.key && FACTOR_HELP[factor.key] ? <HelpTip term={FACTOR_HELP[factor.key]} /> : null}
+                </span>
+                <span className="h-1.5 flex-1 overflow-hidden rounded bg-border">
+                  <span
+                    className="block h-full bg-accent"
+                    style={{ width: Math.max(0, Math.min(100, ((factor.contribution ?? 0) / Math.max(factor.max ?? 1, 1e-6)) * 100)) + "%" }}
+                  />
+                </span>
+                <span className="mono-nums w-10 text-right text-text">
+                  {Math.round(factor.contribution ?? 0)}
+                </span>
+              </div>
+            ))}
+          </div>
+          <div className="mt-1 grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px] text-muted">
+            <span>ΔNDVI {number("dNdvi")?.toFixed(3) ?? "—"}</span>
+            <span>ΔNDBI {number("dNdbi")?.toFixed(3) ?? "—"}</span>
+            <span>ΔBSI {number("dBsi")?.toFixed(3) ?? "—"}</span>
+            <span>Brightness {number("brightnessPct")?.toFixed(1) ?? "—"}%</span>
+            <span>Greyness {number("greynessDelta")?.toFixed(3) ?? "—"}</span>
+            <span>MNDWI after {number("mndwiAfter")?.toFixed(3) ?? "—"}</span>
+            <span>Radar {number("radarDb") !== null ? number("radarDb")!.toFixed(1) + " dB" : "not available"}</span>
+            <span>WorldCover {number("worldCoverBefore") ?? "—"}</span>
+            <span>Compactness {number("compactness")?.toFixed(2) ?? "—"}</span>
+            <span>Times seen {event.observations}</span>
+          </div>
+        </>
+      ) : (
+        <p className="mt-1 text-muted">
+          Detailed evidence will appear after the next successful run with this feature enabled.
+        </p>
+      )}
+      <p className="mt-1 text-[10px] text-muted">
+        What this cannot tell you: this is a spectral change at 10 m, not a building footprint or a
+        legal finding.
+      </p>
+    </section>
   );
 }
 
@@ -307,6 +389,8 @@ export default function EventDrawer({
 
         <div className="flex flex-col gap-4 p-4">
           {error && <p className="rounded border border-danger/30 bg-danger/10 px-2 py-1 text-[11px] text-danger">{error}</p>}
+
+          <WhyFlagged event={event} />
 
           {evidence && !imageFailed && !sameDate ? (
             <div className="relative overflow-hidden rounded border border-border">

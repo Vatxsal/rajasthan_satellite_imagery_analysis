@@ -11,6 +11,7 @@ import {
 import type { ConfidenceTier } from "@/lib/analysis/types";
 import { getServerEnv, resolveChangeRules } from "@/lib/env";
 import { toUiPreset } from "./constants";
+import { resolveDetectionSettings } from "./detectionSettings";
 import { classKeyForCode, codesForClassKeys } from "./plan";
 import type { WatchArea } from "./types";
 
@@ -38,6 +39,7 @@ export interface CandidatePatch {
   centroid: [number, number];
   bbox: [number, number, number, number];
   areaHa: number;
+  signature?: Record<string, unknown> | null;
 }
 
 /** Converts the engine's patch vectors into monitoring candidates. */
@@ -76,6 +78,7 @@ export function candidatesFromArtifact(
       centroid: [Number(centroid[0]), Number(centroid[1])],
       bbox: [Number(bbox[0]), Number(bbox[1]), Number(bbox[2]), Number(bbox[3])],
       areaHa: Number(props.areaHa) || 0,
+      signature: (props.signature as Record<string, unknown> | undefined) ?? null,
     });
   }
   return out;
@@ -89,6 +92,7 @@ export async function runMonitorAnalysis(
 ): Promise<MonitorAnalysisResult> {
   const env = getServerEnv();
   const { rules, engine } = resolveChangeRules(env);
+  const detection = resolveDetectionSettings(area.detection_settings);
   const speckle: CompareSpeckle = "gentle";
   const artifact = await runCompare(
     {
@@ -107,6 +111,20 @@ export async function runMonitorAnalysis(
       compositeWindowDays: COMPOSITE_WINDOW_DAYS_DEFAULT,
       rules,
       sharpen: env.SHARPEN_SWIR,
+      thresholds:
+        detection.dNdbi !== undefined ||
+        detection.dNdviMax !== undefined ||
+        detection.maxMndwi !== undefined
+          ? {
+              ...(detection.dNdbi !== undefined ? { bareBuiltD: detection.dNdbi } : {}),
+              ...(detection.dNdviMax !== undefined
+                ? { bareBuiltNdviMax: detection.dNdviMax }
+                : {}),
+              ...(detection.maxMndwi !== undefined
+                ? { bareBuiltMaxMndwi: detection.maxMndwi }
+                : {}),
+            }
+          : undefined,
       evidencePlan:
         rules !== "legacy"
           ? { s1WindowDays: env.S1_ENABLED ? env.S1_WINDOW_DAYS : null, terrain: true }

@@ -101,6 +101,36 @@ export const GLOSSARY: Record<string, GlossaryEntry> = {
     term: "Sensitivity",
     short: "How easily a difference counts as a change.",
   },
+  ndbi: {
+    term: "NDBI",
+    short: "Built-up / bare index",
+    detail: "Short-wave infrared vs near-infrared. It rises on roofs, concrete and bare soil.",
+  },
+  ndvi: {
+    term: "NDVI",
+    short: "Vegetation index",
+    detail: "Near-infrared vs red. It falls when vegetation is removed.",
+  },
+  brightness: {
+    term: "Brightness",
+    short: "Average visible reflectance",
+    detail: "Roofs and concrete are usually brighter than fields or vegetation.",
+  },
+  radar: {
+    term: "Radar change",
+    short: "Sentinel-1 backscatter change",
+    detail: "Structures often raise radar backscatter by 2 dB or more, but radar alone never creates an event.",
+  },
+  worldcover: {
+    term: "WorldCover class",
+    short: "Land cover before the change",
+    detail: "Cropland plus a harvest month is treated as seasonal change, not construction.",
+  },
+  shape: {
+    term: "Shape",
+    short: "Compactness and size of the patch",
+    detail: "Compact patches at least 0.1 ha score higher than thin field-edge strips.",
+  },
 };
 
 export function glossary(term: keyof typeof GLOSSARY): GlossaryEntry {

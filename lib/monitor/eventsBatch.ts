@@ -230,7 +230,7 @@ export async function writeAreaEvents(args: {
         peak_area_ha: candidate.areaHa,
         confidence: candidate.confidence,
         tier: candidate.tier,
-        evidence: {},
+        evidence: candidate.signature ?? {},
         observations: 1,
         persisted: false,
         status: "new" as const,

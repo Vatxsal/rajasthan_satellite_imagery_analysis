@@ -28,6 +28,9 @@ export async function PATCH(
     if (patch.preset !== undefined) update.preset = patch.preset;
     if (patch.minPatchHa !== undefined) update.min_patch_ha = patch.minPatchHa;
     if (patch.classes !== undefined) update.classes = [...new Set(patch.classes)];
+    if (patch.detectionSettings !== undefined) {
+      update.detection_settings = patch.detectionSettings;
+    }
     if (patch.enabled !== undefined) {
       update.enabled = patch.enabled;
       if (patch.enabled) {
