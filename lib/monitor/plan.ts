@@ -157,8 +157,8 @@ export function nextSkipAt(now: Date, reason: string): string {
   return new Date(now.getTime() + days * DAY_MS).toISOString();
 }
 
-export function shouldSkipCoverage(validPct: number): boolean {
-  return !(validPct >= MONITOR_MIN_VALID_PCT);
+export function shouldSkipCoverage(validPct: number, minPct = MONITOR_MIN_VALID_PCT): boolean {
+  return !(validPct >= minPct);
 }
 
 /** True when the invocation should stop before starting another area. */

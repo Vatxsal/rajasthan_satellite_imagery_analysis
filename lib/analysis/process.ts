@@ -60,6 +60,14 @@ import {
 } from "./diagnostics";
 import type { GapFillInfo } from "./gapfill";
 import { applyShapeEvidence, classifyFused } from "./fused";
+import {
+  median,
+  patchSignatureMetrics,
+  scoreUrbanSignature,
+  URBAN_SIGNATURE_DEFAULTS,
+  type Bands,
+} from "./urbanSignature";
+import { WC } from "./prior";
 import { classifyModel, loadMlModel } from "./model";
 import {
   fillSmallHoles,
@@ -491,6 +499,7 @@ export function processCompare(
   let idxB: IndexRasters | null = null;
   let preCombined: Uint8Array | null = null;
   let validA: Uint8Array | null = null;
+  let signatureBands: { before: Bands; after: Bands } | null = null;
   let validB: Uint8Array | null = null;
   let nodataA: Uint8Array | null = null;
   let nodataB: Uint8Array | null = null;
@@ -687,6 +696,7 @@ export function processCompare(
     idxA = aIdx;
     idxB = bIdx;
     preCombined = combineValidity(sideValidA, sideValidB, inside);
+    signatureBands = { before: pa as unknown as Bands, after: pb as unknown as Bands };
     parsedA = null;
     parsedB = null;
 
@@ -869,6 +879,73 @@ export function processCompare(
     zones,
     zoneMeta,
   );
+  // Explainable urban-signature metrics per kept patch (default weights here;
+  // the monitoring pipeline can rescore with per-area weights).
+  if (signatureBands) {
+    const byLabel = new Map<number, number[]>();
+    for (let i = 0; i < labels.length; i += 1) {
+      const label = labels[i];
+      if (label <= 0) continue;
+      const list = byLabel.get(label);
+      if (list) list.push(i);
+      else byLabel.set(label, [i]);
+    }
+    const beforeMonth = new Date(input.dateA + "T00:00:00Z").getUTCMonth() + 1;
+    const cropSeason = [2, 3, 4, 10, 11].includes(beforeMonth);
+    for (const feature of patchVectors.features) {
+      const props = (feature.properties ?? {}) as Record<string, unknown>;
+      const label = Number(props.label ?? 0);
+      const pixels = byLabel.get(label) ?? [];
+      if (pixels.length === 0) continue;
+      const bbox = props.bbox as [number, number, number, number] | undefined;
+      const bw = bbox ? Math.max(1, (bbox[2] - bbox[0]) / grid.pxLon) : 1;
+      const bh = bbox ? Math.max(1, (bbox[3] - bbox[1]) / grid.pxLat) : 1;
+      const rectangularity = Math.max(0, Math.min(1, pixels.length / (bw * bh)));
+      const compactness = Math.min(1, 0.2 + rectangularity * 0.8);
+      const radar = evidence.sar;
+      const radarDb = radar
+        ? median(
+            pixels
+              .map((index) => radar.dVH[index])
+              .filter((value) => Number.isFinite(value)),
+          )
+        : null;
+      const prior = evidence.prior;
+      const priorClass =
+        prior && pixels.length > 0
+          ? Math.round(
+              median(
+                pixels.map((index) => (prior.valid[index] === 1 ? prior.cls[index] : 0)),
+              ),
+            )
+          : null;
+      const shadow = Boolean(
+        evidence.terrain && pixels.some((index) => evidence.terrain!.shadow[index] === 1),
+      );
+      const metrics = patchSignatureMetrics({
+        before: signatureBands.before,
+        after: signatureBands.after,
+        pixels,
+        patchHa: Number(props.areaHa ?? 0),
+        compactness,
+        rectangularity,
+        radarDb,
+        seenCount: 1,
+        croplandSeason: cropSeason && priorClass === WC.cropland,
+        shadow,
+        edge: props.edge === true,
+      });
+      const scored = scoreUrbanSignature(metrics, URBAN_SIGNATURE_DEFAULTS);
+      props.signature = {
+        ...metrics,
+        worldCoverBefore: priorClass,
+        score: scored.score,
+        subLabel: scored.subLabel,
+        factors: scored.factors,
+      };
+    }
+  }
+
   // Phase 2: per-class patch counts + edge totals for the Events header.
   let eventsEdgeTotal = 0;
   const eventsByClassMap = new Map<number, { count: number; edgeCount: number }>();

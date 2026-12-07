@@ -304,6 +304,13 @@ The layers panel shows [NRSC Bhoonidhi](https://bhoonidhi.nrsc.gov.in/) **LISS-I
 
 ---
 
+### How possible new construction is decided
+
+Each change candidate is scored 0-100 from before/after reflectance (B2, B3, B4, B8, B11, B12 when available): NDBI rise 25, NDVI drop 20, brightness rise 15, greyness rise 5, compact shape (>=0.1 ha) 10, radar rise >=2 dB 15 (weight redistributed when radar is missing), seen in 2+ checks 10. Penalties: cropland in a harvest/sowing month -15, MNDWI after >=0.07 -40, shadow -30, area edge -10. Sub-labels: likely new built surface (>=70), possible new construction (45-69), bare surface or soil works (<45 with high brightness), likely seasonal crop change (cropland penalty). The signature is additive to CHANGE_RULES: the existing classifier still decides candidates, and both scores are shown. The event card explains every factor with glossary links. At 10 m a spectral change is not a building footprint or a legal finding.
+
+SSO users can tune per-area settings under **Areas > Edit > Advanced**: delta NDBI/NDVI/MNDWI guards, minimum brightness rise, max scene cloud (5-40%, default 20), minimum valid data (50-95%, default 70), minimum stored confidence and event size, persistence, and urban-signature weights. Presets are Conservative, Balanced and Sensitive; Reset restores defaults. Settings are stored in `watch_areas.detection_settings` and never rewrite old events. **Preview with these settings** re-runs the last successful date pair in dry-run mode (no save, no email) and reports new/disappearing/staying counts plus a PU estimate. Deployers tune global rules through environment/config.
+
+
 ## 📧 Email report
 
 The button in the results header (**Send report to mail** in fixed mode, **Email report** in typed mode) sends one auto-generated email: top events, statistics, optional AI summary, an inline change-map image, `events.csv`, and a **link that reopens the analysis** (`?a=…&l=…&A=…&B=…&tab=events`). It states that it is auto-generated and must not be replied to.

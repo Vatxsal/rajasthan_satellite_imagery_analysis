@@ -10,6 +10,7 @@
 import { searchCatalog, type CatalogHit } from "@/lib/cdse/catalog";
 import { sanitizeUpstreamMessage } from "@/lib/cdse/errors";
 import { ensureAdminRecipient } from "./recipients";
+import { resolveDetectionSettings } from "./detectionSettings";
 import { MonitorTimeoutError } from "./timeout";
 export { MonitorTimeoutError };
 import { bboxFromGeometry } from "@/lib/cdse/geometry";
@@ -307,6 +308,7 @@ export async function runMonitorArea(
   options: { deadlineAt?: number } = {},
 ): Promise<MonitorAreaResult> {
   const { store, env } = deps;
+  const detection = resolveDetectionSettings(area.detection_settings);
   const now = deps.now();
   const deadlineAt =
     options.deadlineAt ?? now.getTime() + env.MONITOR_TIME_BUDGET_SECONDS * 1000;
@@ -379,7 +381,7 @@ export async function runMonitorArea(
         bbox: bboxOfArea(area),
         from: searchFrom,
         to: isoDate(now),
-        maxCloud: 100,
+        maxCloud: detection.maxCloud,
         limit: 100,
       }),
       "search",
@@ -399,7 +401,7 @@ export async function runMonitorArea(
         bbox: bboxOfArea(area),
         from: addDays(target, -MONITOR_BASELINE_TOLERANCE_DAYS),
         to: sceneB.date,
-        maxCloud: 100,
+        maxCloud: detection.maxCloud,
         limit: 100,
       }),
       "baseline",
@@ -447,11 +449,15 @@ export async function runMonitorArea(
     ctx.stage = "events";
     await store.updateRun(run.id, { stage: "events", analysed_pct: analysis.validPct });
 
-    if (shouldSkipCoverage(analysis.validPct)) {
+    if (shouldSkipCoverage(analysis.validPct, detection.minValidPct)) {
       return await finishSkip("LOW_COVERAGE", nextSkipAt(now, "LOW_COVERAGE"));
     }
 
-    const candidates = candidatesFromArtifact(analysis.artifact, area.classes);
+    const candidates = candidatesFromArtifact(analysis.artifact, area.classes).filter(
+      (candidate) =>
+        candidate.areaHa >= detection.minEventHa &&
+        (candidate.confidence ?? 0) >= detection.minConfidence,
+    );
     const batch = await writeAreaEvents({
       store,
       run,

@@ -9,6 +9,7 @@ import {
   toDbPreset,
 } from "./constants";
 import { geometryAreaHa } from "./plan";
+import { detectionSettingsSchema } from "./detectionSettings";
 
 export const polygonSchema = z.object({
   type: z.literal("Polygon"),
@@ -49,6 +50,7 @@ const baseAreaSchema = z.object({
     .min(1, "Choose at least one class")
     .default(["builtup_increase", "veg_loss"]),
   enabled: z.boolean().default(true),
+  detectionSettings: detectionSettingsSchema.optional(),
 });
 
 export type AreaInput = z.infer<typeof baseAreaSchema>;

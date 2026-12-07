@@ -46,6 +46,8 @@ export interface WatchArea {
   last_scene_date: string | null;
   running_since: string | null;
   consecutive_failures: number;
+  /** Per-area detection overrides (jsonb; defaults when missing). */
+  detection_settings?: Record<string, unknown> | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;

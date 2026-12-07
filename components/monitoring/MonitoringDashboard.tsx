@@ -36,6 +36,12 @@ import type { ColorMode } from "@/lib/monitor/style";
 import { CLASS_COLORS, STATUS_COLORS } from "@/lib/monitor/style";
 import { GLOSSARY } from "@/lib/monitor/glossary";
 import {
+  changedDetectionKeys,
+  isCustomDetection,
+  presetDetectionSettings,
+  resolveDetectionSettings,
+} from "@/lib/monitor/detectionSettings";
+import {
   buildInsight,
   classTotals,
   confidenceDistribution,
@@ -1440,6 +1446,14 @@ function AreasTab({
                     {((area.area_km2 ?? 0) * 100).toFixed(1)} ha · Sensitivity {toUiPreset(area.preset) ?? area.preset} · min {area.min_patch_ha} ha · classes{" "}
                     {area.classes.join(", ")}
                   </p>
+                  {isCustomDetection(resolveDetectionSettings(area.detection_settings)) && (
+                    <span
+                      className="mt-0.5 inline-block rounded bg-accent-soft px-1 py-0.5 text-[9px] text-accent"
+                      title={"Changed: " + changedDetectionKeys(resolveDetectionSettings(area.detection_settings)).join(", ")}
+                    >
+                      Custom detection settings
+                    </span>
+                  )}
                   {leaseActive && (
                     <p className="mt-0.5 text-[10px] text-accent" role="status">
                       Running since {formatDate(area.running_since)} (stage: {latest?.stage ?? "starting"}),
@@ -1914,6 +1928,12 @@ function EditAreaDialog({
   const [preset, setPreset] = useState<(typeof PRESETS)[number]>(toUiPreset(area.preset) ?? "medium");
   const [minPatchHa, setMinPatchHa] = useState(area.min_patch_ha);
   const [classes, setClasses] = useState<string[]>(area.classes);
+  const [detection, setDetection] = useState(() => resolveDetectionSettings(area.detection_settings));
+  const [preview, setPreview] = useState<{
+    loading: boolean;
+    error: string | null;
+    result: { newCount: number; removedCount: number; stayCount: number; puEstimate: number | null } | null;
+  }>({ loading: false, error: null, result: null });
   const [saving, setSaving] = useState(false);
     const formError = areaFormError({ name, cadenceDays, baselineDays, minPatchHa, classes });
 
@@ -1948,25 +1968,116 @@ function EditAreaDialog({
               <input type="number" min={MONITOR_LIMITS.minPatchMin} max={MONITOR_LIMITS.minPatchMax} step={0.01} value={minPatchHa} onChange={(e) => setMinPatchHa(Number(e.target.value))} className="h-7 rounded border border-border bg-surface px-2 text-xs text-text" />
             </label>
           </div>
-          <fieldset className="text-[11px] text-muted">
-            <legend className="mb-1">Classes</legend>
-            <div className="flex flex-wrap gap-2">
-              {MONITOR_CLASS_KEYS.map((key) => (
-                <label key={key} className="inline-flex items-center gap-1 text-text">
-                  <input
-                    type="checkbox"
-                    checked={classes.includes(key)}
-                    onChange={(e) =>
-                      setClasses((current) =>
-                        e.target.checked ? [...current, key] : current.filter((item) => item !== key),
-                      )
-                    }
-                  />
-                  {CLASS_LABEL[key] ?? key}
-                </label>
+          <details className="rounded border border-border px-2 py-1 text-[11px]">
+            <summary className="cursor-pointer text-muted">
+              Advanced detection settings
+              {isCustomDetection(detection) ? " · Custom" : ""}
+            </summary>
+            <div className="mt-1 flex flex-wrap gap-1">
+              {(["conservative", "balanced", "sensitive"] as const).map((name) => (
+                <Button key={name} size="sm" className="h-5 px-1 text-[10px]" onClick={() => setDetection(presetDetectionSettings(name))}>
+                  {name}
+                </Button>
               ))}
+              <Button size="sm" className="h-5 px-1 text-[10px]" onClick={() => setDetection(resolveDetectionSettings({}))}>
+                Reset
+              </Button>
             </div>
-          </fieldset>
+            <fieldset className="mt-1 text-[11px] text-muted">
+              <legend className="mb-0.5">Classes</legend>
+              <div className="flex flex-wrap gap-2">
+                {MONITOR_CLASS_KEYS.map((key) => (
+                  <label key={key} className="inline-flex items-center gap-1 text-text">
+                    <input
+                      type="checkbox"
+                      checked={classes.includes(key)}
+                      onChange={(e) =>
+                        setClasses((current) =>
+                          e.target.checked
+                            ? [...current, key]
+                            : current.filter((item) => item !== key),
+                        )
+                      }
+                    />
+                    {CLASS_LABEL[key] ?? key}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <div className="mt-1 grid grid-cols-2 gap-1.5">
+              <label className="flex flex-col gap-0.5 text-muted">
+                Max scene cloud (%)
+                <input type="number" min={5} max={40} value={detection.maxCloud} onChange={(e) => setDetection((d) => ({ ...d, maxCloud: Number(e.target.value) }))} className="h-6 rounded border border-border bg-surface px-1 text-[11px] text-text" />
+              </label>
+              <label className="flex flex-col gap-0.5 text-muted">
+                Min valid data (%)
+                <input type="number" min={50} max={95} value={detection.minValidPct} onChange={(e) => setDetection((d) => ({ ...d, minValidPct: Number(e.target.value) }))} className="h-6 rounded border border-border bg-surface px-1 text-[11px] text-text" />
+              </label>
+              <label className="flex flex-col gap-0.5 text-muted">
+                Min confidence to store
+                <input type="number" min={0} max={100} value={detection.minConfidence} onChange={(e) => setDetection((d) => ({ ...d, minConfidence: Number(e.target.value) }))} className="h-6 rounded border border-border bg-surface px-1 text-[11px] text-text" />
+              </label>
+              <label className="flex flex-col gap-0.5 text-muted">
+                Min event size (ha)
+                <input type="number" min={0.01} max={100} step={0.01} value={detection.minEventHa} onChange={(e) => setDetection((d) => ({ ...d, minEventHa: Number(e.target.value) }))} className="h-6 rounded border border-border bg-surface px-1 text-[11px] text-text" />
+              </label>
+            </div>
+            <label className="mt-1 flex items-center gap-1 text-text">
+              <input type="checkbox" checked={detection.requirePersistence} onChange={(e) => setDetection((d) => ({ ...d, requirePersistence: e.target.checked }))} />
+              Store only events seen in 2 or more checks
+            </label>
+            <p className="mt-1 text-[10px] text-muted">
+              Weights: NDBI {detection.weights?.ndbiRise ?? 25} · NDVI {detection.weights?.ndviDrop ?? 20} · brightness {detection.weights?.brightnessRise ?? 15} · shape {detection.weights?.shape ?? 10} · radar {detection.weights?.radarRise ?? 15} · seen {detection.weights?.seenTwice ?? 10}
+            </p>
+            <p className="text-[10px] text-muted">
+              Changed: {isCustomDetection(detection) ? changedDetectionKeys(detection).join(", ") : "defaults"} · changing settings never rewrites old events.
+            </p>
+          </details>
+          <div className="rounded border border-border bg-surface-2 px-2 py-1 text-[10px]">
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                className="h-6 px-2 text-[10px]"
+                disabled={preview.loading}
+                onClick={() => {
+                  setPreview({ loading: true, error: null, result: null });
+                  fetch("/api/monitor/areas/" + area.id + "/preview-settings", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    credentials: "same-origin",
+                    body: JSON.stringify({ detectionSettings: detection }),
+                  })
+                    .then(async (response) => {
+                      const body = await response.json().catch(() => null);
+                      if (!response.ok) throw new Error(body?.message ?? "Preview failed.");
+                      setPreview({ loading: false, error: null, result: body });
+                    })
+                    .catch((error) => {
+                      setPreview({
+                        loading: false,
+                        error: error instanceof Error ? error.message : "Preview failed.",
+                        result: null,
+                      });
+                    });
+                }}
+              >
+                {preview.loading ? "Previewing…" : "Preview with these settings"}
+              </Button>
+              {preview.result && (
+                <span className="text-text">
+                  {preview.result.newCount} new · {preview.result.removedCount} disappear ·{" "}
+                  {preview.result.stayCount} stay
+                  {preview.result.puEstimate !== null
+                    ? " · ~" + preview.result.puEstimate.toFixed(1) + " PU"
+                    : ""}
+                </span>
+              )}
+              {preview.error && <span className="text-danger">{preview.error}</span>}
+            </div>
+            <p className="mt-0.5 text-muted">
+              Dry run on the last successful date pair; nothing is saved or emailed.
+            </p>
+          </div>
           {formError && (
             <p className="text-[10px] text-danger" role="alert">
               {formError}
@@ -1986,6 +2097,7 @@ function EditAreaDialog({
                 preset,
                 minPatchHa,
                 classes,
+                detectionSettings: detection,
               }).finally(() => setSaving(false));
             }}
           >
