@@ -1,34 +1,80 @@
-/**
- * Shared contract for the high-resolution (NRSC Bhoonidhi) imagery feature:
- * the vhr_scenes row shape as served by GET /api/vhr/scenes, consumed by the
- * Layers card and the map tile source. Pure types — safe to import from both
- * route handlers and client components.
- */
+export type VhrImageStatus = "uploaded" | "validated" | "failed";
+
+export interface VhrImageRow {
+  id: string;
+  area_id: string;
+  name: string;
+  sensor: string | null;
+  acquired_at: string;
+  resolution_m: number | null;
+  band_order: string | null;
+  crs: string | null;
+  min_lng: number | null;
+  min_lat: number | null;
+  max_lng: number | null;
+  max_lat: number | null;
+  width_px: number | null;
+  height_px: number | null;
+  size_bytes: number | null;
+  storage_path: string;
+  preview_path: string | null;
+  status: VhrImageStatus;
+  error: string | null;
+  license_note: string | null;
+  uploaded_by: string | null;
+  created_at: string;
+}
+
+export interface VhrComparisonRow {
+  id: string;
+  area_id: string;
+  image_a: string;
+  image_b: string;
+  status: "running" | "succeeded" | "failed";
+  stage: string | null;
+  settings: Record<string, unknown> | null;
+  stats: Record<string, unknown> | null;
+  events_found: number;
+  error: string | null;
+  created_by: string | null;
+  created_at: string;
+  finished_at: string | null;
+}
+
+export interface VhrEventRow {
+  id: string;
+  area_id: string;
+  class: string;
+  sub_label: string | null;
+  geometry: GeoJSON.Geometry;
+  centroid_lng: number;
+  centroid_lat: number;
+  area_ha: number | null;
+  confidence: number | null;
+  tier: string | null;
+  evidence: Record<string, unknown> | null;
+  source: "vhr";
+  comparison_id: string | null;
+  first_date: string | null;
+  last_date: string | null;
+  created_at: string;
+}
 
 /** XYZ bounding box: [minLng, minLat, maxLng, maxLat] (EPSG:4326). */
 export type VhrBBox = [number, number, number, number];
 
 export interface VhrScene {
-  /** Scene UUID — also the storage folder name and the tile-route id. */
   id: string;
-  /** Friendly sensor/platform label (e.g. "ResourceSat-2 LISS-IV"). */
   sensor: string;
-  /** Acquisition instant, ISO 8601. */
   acquiredAt: string;
-  /** Ground resolution in metres (e.g. 5.8). */
   resolutionM: number;
-  /** Native tile zoom band produced by the ingest pipeline. */
   minZoom: number;
   maxZoom: number;
-  /** Scene footprint bbox — drives "covered area" and the swipe framing. */
   bbox: VhrBBox;
-  /** Band names as ingested (e.g. ["green", "red", "nir"]). */
   bands: string[];
-  /** Licence/attribution line from the ingest metadata (shown in the card). */
   licenseNote: string;
 }
 
-/** Query shape for GET /api/vhr/scenes?bbox=w,s,e,n */
 export interface VhrScenesResponse {
   scenes: VhrScene[];
 }

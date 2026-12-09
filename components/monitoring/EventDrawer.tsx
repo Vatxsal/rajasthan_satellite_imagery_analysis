@@ -104,7 +104,15 @@ function WhyFlagged({ event }: { event: ChangeEventRow }) {
     <section className="rounded border border-border bg-surface-2 p-2 text-[11px]">
       <p className="section-label flex items-center gap-1">
         Why flagged <HelpTip term="confidence" />
+        {event.source === "vhr" && (
+          <span className="rounded bg-accent-soft px-1 text-[9px] text-accent">VHR</span>
+        )}
       </p>
+      {event.source === "vhr" && Boolean(evidence.vhr_cross_check) && (
+        <p className="mt-1 rounded border border-border bg-surface px-1.5 py-1 text-[10px] text-muted">
+          {String((evidence.vhr_cross_check as { status?: string }).status ?? "")}
+        </p>
+      )}
       <p className="mt-0.5 text-muted">
         {readableDate(before)} → {readableDate(after)} · patch{" "}
         {number("patchHa")?.toFixed(2) ?? event.area_ha?.toFixed(2) ?? "—"} ha (

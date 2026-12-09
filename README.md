@@ -349,6 +349,8 @@ Exactly two roles exist: **guest** and **sso**. Every SSO session has full acces
 | Scene search | ✅ | ✅ |
 | View comparisons | ✅ | ✅ |
 | Run comparisons | ✅ | ✅ |
+| Upload high-resolution imagery | 🔒 | ✅ |
+| High-resolution change comparison | 🔒 | ✅ |
 | District-level compare | 🔒 | ✅ |
 | Adjust sensitivity | 🔒 | ✅ |
 | Adjust minimum patch | 🔒 | ✅ |
@@ -603,3 +605,13 @@ To use client boundaries, run the official-layer importer above or replace the G
 Released under the [MIT License](LICENSE) © Vatsal Mishra
 
 <div align="center"><sub>Built with Next.js, MapLibre and Copernicus Sentinel-2 data · Made for Rajasthan 🇮🇳</sub></div>
+
+## High-resolution change detection (VHR)
+
+Monitoring -> **High-resolution** (SSO, `vhr.upload` / `vhr.compare`) uploads GeoTIFFs (max 50 MB, 12 per area, 20 uploads/day) directly to the private `vhr-uploads` bucket with a short-lived signed URL. The server creates the bucket if missing; the browser never receives the service key. Validation reads the TIFF header, requires a CRS and at least 50% overlap with the watch area, and stores a <=2048 px PNG preview. Failures are plain language: Not georeferenced, Area not covered, Too large.
+
+**Method.** Two images are resampled to the area UTM grid (EPSG:32642/32643, area plus 50 m; resolution = coarser native, capped at 36 MP). Co-registration searches integer shifts up to 3 working pixels (fail: "Images do not align (about X m); use orthorectified products"). B is normalised to A per band by linear regression on pseudo-invariant pixels (brightness change below the 40th percentile, not vegetation/shadow). Features: Br=(R+G+B)/3, S=1-min/max, greyness=1-S, ExG=2G-R-B, NDVI when NIR exists, VARI=(G-R)/(G+R-B), 5x5 brightness standard deviation, 5x5 Sobel mean, shadow = low Br + low ExG in both images. Thresholds t=max(floor, 3 x 1.4826 x MAD) with floors ExG 0.04, brightness 0.05, greyness 0.05, texture 0.02, edge 0.03, multiplied by Low 1.5 / Medium 1 / High 0.7. Rules (fixed precedence, outside shadows): built-up = dExG <= -t AND (brightness or greyness rises) AND (texture or edge rises); vegetation loss = dExG <= -t without the built-up evidence; vegetation gain = dExG >= +t. RGB-only images have no water class.
+
+**Cleanup and confidence.** 3x3 majority, radius-1 opening, minimum patch max(user, 16 working pixels), polygonise and score 0-100 from feature magnitude, edge/texture, compactness, size, shadow and registration residual; high >=75, medium >=55. Evidence stores deltas, thresholds, shift, normalisation fit, image ids/dates/resolutions; series pairs link at IoU >=0.4. Sentinel-2 events inside VHR coverage receive **Confirmed by high-resolution imagery** (>=40% flagged built-up) or **Not seen in high-resolution imagery**. Comparison settings/stats are kept in `vhr_comparisons`; comparisons are limited to 10/day with a 240 s deadline and area lease.
+
+**Limits.** Candidates only. Off-nadir lean, different sun angle or season, shadows and paint colour cause false positives; verify on the ground. Exports: GeoJSON, zipped Shapefile (one shapefile per event inside the ZIP) and CSV. A 36 MP pair needs roughly 300-600 MB transient memory (two grids plus feature stacks) and may take 1-4 minutes depending on Storage download speed.

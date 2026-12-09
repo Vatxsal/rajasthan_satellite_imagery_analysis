@@ -18,6 +18,7 @@ import EventDrawer from "./EventDrawer";
 import HelpTip from "./HelpTip";
 import MonitoringExplainer from "./MonitoringExplainer";
 import ReviewMode from "./ReviewMode";
+import HighResTab from "./HighResTab";
 import MapFrame from "./MapFrame";
 import { plainClassKey } from "@/lib/monitor/plan";
 import {
@@ -122,6 +123,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 export default function MonitoringDashboard() {
   const canView = useCan("monitor.view");
   const canManage = useCan("monitor.manage");
+  const canUploadVhr = useCan("vhr.upload");
   const sessionStatus = useSession((state) => state.status);
   const fetchSession = useSession((state) => state.fetchSession);
 
@@ -135,7 +137,7 @@ export default function MonitoringDashboard() {
   const [recipients, setRecipients] = useState<AlertRecipient[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<"overview" | "areas" | "runs" | "settings">("overview");
+  const [tab, setTab] = useState<"overview" | "areas" | "vhr" | "runs" | "settings">("overview");
   const [explainerOpen, setExplainerOpen] = useState(false);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -153,6 +155,7 @@ export default function MonitoringDashboard() {
     classKey: "",
     minConfidence: "55",
     minArea: "0.1",
+    source: "",
     from: "",
     to: "",
   });
@@ -268,7 +271,8 @@ export default function MonitoringDashboard() {
       targets.map(async (areaId) => {
         const params = new URLSearchParams({ areaId });
         if (filters.minConfidence) params.set("minConfidence", filters.minConfidence);
-        if (filters.minArea && filters.minArea !== "0") params.set("minArea", filters.minArea);
+    if (filters.minArea && filters.minArea !== "0") params.set("minArea", filters.minArea);
+    if (filters.source) params.set("source", filters.source);
         return api<{ clusters: EventCluster[]; events: ChangeEventRow[] }>(
           `/api/monitor/clusters?${params.toString()}`,
         );
@@ -426,6 +430,7 @@ export default function MonitoringDashboard() {
               {([
                 ["overview", "Dashboard"],
                 ["areas", "Areas"],
+                ["vhr", "High-resolution"],
                 ["runs", "History"],
                 ["settings", "Settings"],
               ] as const).map(([item, label]) => (
@@ -830,6 +835,21 @@ export default function MonitoringDashboard() {
                     </select>
                   </label>
                   <label className="flex flex-col gap-0.5 text-[10px] text-muted">
+                    Source
+                    <select
+                      value={filters.source}
+                      onChange={(e) => {
+                        setFilters((f) => ({ ...f, source: e.target.value }));
+                        setPage(0);
+                      }}
+                      className="h-6 rounded border border-border bg-surface px-1 text-[11px] text-text"
+                    >
+                      <option value="">All sources</option>
+                      <option value="sentinel2">Sentinel-2</option>
+                      <option value="vhr">High-resolution</option>
+                    </select>
+                  </label>
+                  <label className="flex flex-col gap-0.5 text-[10px] text-muted">
                     Status
                     <select
                       value={filters.status}
@@ -1054,6 +1074,10 @@ export default function MonitoringDashboard() {
         )}
 
         {summary && tab === "runs" && <RunsTab runs={summary.runs} areas={areaById} />}
+
+        {summary && tab === "vhr" && (
+          <HighResTab areas={summary.areas} canUpload={canUploadVhr} />
+        )}
 
         {summary && tab === "settings" && (
           <SettingsTab

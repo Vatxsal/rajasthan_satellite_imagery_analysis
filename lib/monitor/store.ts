@@ -180,6 +180,7 @@ export interface EventFilters {
   areaId?: string;
   status?: string;
   classKey?: string;
+  source?: string;
   tier?: string;
   minConfidence?: number;
   minAreaHa?: number;
@@ -600,6 +601,7 @@ export function createMonitorStore(
       if (filters.areaId) query.area_id = `eq.${filters.areaId}`;
       if (filters.status) query.status = `eq.${filters.status}`;
       if (filters.classKey) query.class = `eq.${filters.classKey}`;
+      if (filters.source) query.source = `eq.${filters.source}`;
       if (filters.tier) query.tier = `eq.${filters.tier}`;
       if (filters.minConfidence !== undefined) {
         query.confidence = `gte.${filters.minConfidence}`;
