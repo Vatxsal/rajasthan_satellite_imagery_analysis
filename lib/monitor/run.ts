@@ -455,7 +455,7 @@ export async function runMonitorArea(
 
     const candidates = candidatesFromArtifact(analysis.artifact, area.classes).filter(
       (candidate) =>
-        candidate.areaHa >= detection.minEventHa &&
+        candidate.areaHa >= Math.max(detection.minEventHa, 0.04) &&
         (candidate.confidence ?? 0) >= detection.minConfidence,
     );
     const batch = await writeAreaEvents({

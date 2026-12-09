@@ -773,7 +773,7 @@ export function processCompare(
   // hole fill and the MMU cut (confidence- and magnitude-aware escapes).
   // Phase 0: class counts snapshotted at each stage (raw → despeckle → min patch).
   const stageRaw = countClasses(classGrid);
-  const minPixels = minPatchPixels(minPatchHa, grid.metersX, grid.metersY);
+  const minPixels = Math.max(4, minPatchPixels(minPatchHa, grid.metersX, grid.metersY));
   // Denoise must never resurrect the 1-px eroded boundary ring: skip masked
   // AND non-eroded-inside pixels (ring pixels keep their outside class).
   const denoiseValid = new Uint8Array(valid.length);

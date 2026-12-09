@@ -152,7 +152,7 @@ export default function MonitoringDashboard() {
     status: "",
     classKey: "",
     minConfidence: "55",
-    minArea: "0",
+    minArea: "0.1",
     from: "",
     to: "",
   });
@@ -221,6 +221,10 @@ export default function MonitoringDashboard() {
   useEffect(() => {
     if (canView && tab === "overview") void loadEvents();
   }, [canView, tab, loadEvents]);
+
+  useEffect(() => {
+    setSelectedAreaId(filters.areaId || null);
+  }, [filters.areaId]);
 
   const pageCount = Math.max(1, Math.ceil(eventTotal / pageSize));
   const currentPage = Math.min(page, pageCount - 1);
@@ -887,6 +891,7 @@ export default function MonitoringDashboard() {
                       className="h-6 rounded border border-border bg-surface px-1 text-[11px] text-text"
                     >
                       <option value="0">Any</option>
+                      <option value="0.1">0.1 ha (recommended)</option>
                       <option value="0.25">0.25 ha</option>
                       <option value="0.5">0.5 ha</option>
                       <option value="1">1 ha</option>
@@ -1850,7 +1855,7 @@ function AreaDialog({
                     onChange={(e) => setMinPatchHa(Number(e.target.value))}
                     className="h-7 rounded border border-border bg-surface px-2 text-xs text-text"
                   />
-                  <span className="text-[10px]">0.25 ha is recommended.</span>
+                  <span className="text-[10px]">0.25 ha is recommended. Under 0.1 ha is a few pixels and mostly noise.</span>
                 </label>
               </details>
             </>

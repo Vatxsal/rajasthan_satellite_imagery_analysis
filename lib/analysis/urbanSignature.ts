@@ -40,6 +40,10 @@ export interface UrbanSignatureConfig {
 }
 
 /** Commented defaults: weights sum to 100 (radar is redistributed when absent). */
+export const MONITORING_MIN_PATCH_HA = 0.04;
+export const MONITORING_CONFIDENCE_CAP_SMALL = 55;
+export const MONITORING_CONFIDENCE_CAP_TINY = 40;
+
 export const URBAN_SIGNATURE_DEFAULTS: UrbanSignatureConfig = {
   weights: {
     ndbiRise: 25,

@@ -64,6 +64,7 @@ export function candidatesFromArtifact(
     const centroid = Array.isArray(props.centroid) ? (props.centroid as number[]) : null;
     const bbox = Array.isArray(props.bbox) ? (props.bbox as number[]) : null;
     if (!centroid || centroid.length < 2 || !bbox || bbox.length < 4) continue;
+    const areaHaValue = Number(props.areaHa) || 0;
     const confidencePct =
       typeof props.confidencePct === "number" && Number.isFinite(props.confidencePct)
         ? Math.round(props.confidencePct)
@@ -72,13 +73,18 @@ export function candidatesFromArtifact(
       (typeof props.confidence === "string" ? props.confidence : null) as ConfidenceTier | null;
     out.push({
       classKey,
-      confidence: confidencePct,
+      confidence: areaHaValue < 0.1 ? Math.min(confidencePct ?? 100, areaHaValue < 0.05 ? 40 : 55) : confidencePct,
       tier: tier ?? tierFromConfidence(confidencePct),
       geometry,
       centroid: [Number(centroid[0]), Number(centroid[1])],
       bbox: [Number(bbox[0]), Number(bbox[1]), Number(bbox[2]), Number(bbox[3])],
       areaHa: Number(props.areaHa) || 0,
-      signature: (props.signature as Record<string, unknown> | undefined) ?? null,
+      signature: props.signature
+        ? {
+            ...(props.signature as Record<string, unknown>),
+            confidenceCap: areaHaValue < 0.1 ? (areaHaValue < 0.05 ? 40 : 55) : null,
+          }
+        : { confidenceCap: areaHaValue < 0.1 ? (areaHaValue < 0.05 ? 40 : 55) : null },
     });
   }
   return out;
@@ -103,7 +109,7 @@ export async function runMonitorAnalysis(
       areaLevel: area.district ? "district" : "tehsil",
       areaId: area.id,
       sensitivity: (toUiPreset(area.preset) ?? "medium") as Sensitivity,
-      minPatchHa: area.min_patch_ha,
+      minPatchHa: Math.max(area.min_patch_ha, 0.04),
       speckle,
       zones: null,
       engine,

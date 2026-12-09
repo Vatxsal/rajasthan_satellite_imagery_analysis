@@ -590,6 +590,26 @@ export default function MonitorMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !map.isStyleLoaded()) return;
+    if (!map.getSource(SRC.satellite)) {
+      map.addSource(SRC.satellite, {
+        type: "raster",
+        tiles: [...SATELLITE_BASEMAP.tiles],
+        tileSize: 256,
+        maxzoom: SATELLITE_BASEMAP.maxzoom,
+      });
+    }
+    if (!map.getLayer(LAYER.satellite)) {
+      map.addLayer(
+        {
+          id: LAYER.satellite,
+          type: "raster",
+          source: SRC.satellite,
+          layout: { visibility: "none" },
+          paint: { "raster-opacity": 1 },
+        },
+        map.getLayer(LAYER.eventsFill) ? LAYER.eventsFill : undefined,
+      );
+    }
     map.setLayoutProperty(LAYER.satellite, "visibility", basemap === "satellite" ? "visible" : "none");
   }, [basemap]);
 
