@@ -57,7 +57,7 @@ create table if not exists public.watch_areas (
   ),
   constraint watch_areas_cadence_check check (cadence_days between 3 and 90),
   constraint watch_areas_baseline_check check (baseline_days between 14 and 365),
-  constraint watch_areas_min_patch_check check (min_patch_ha between 0.01 and 100)
+  constraint watch_areas_min_patch_check check (min_patch_ha between 0.05 and 100)
 );
 
 create index if not exists watch_areas_due_idx on public.watch_areas (next_run_at) where enabled;

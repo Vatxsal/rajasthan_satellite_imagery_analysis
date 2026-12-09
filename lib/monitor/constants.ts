@@ -57,7 +57,7 @@ export const MONITOR_LIMITS = {
   cadenceMax: 90,
   baselineMin: 14,
   baselineMax: 365,
-  minPatchMin: 0.01,
+  minPatchMin: 0.05,
   minPatchMax: 100,
   maxAreaKm2: 100,
   maxBboxKm: 25,

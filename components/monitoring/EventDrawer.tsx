@@ -115,6 +115,11 @@ function WhyFlagged({ event }: { event: ChangeEventRow }) {
           <div className="mt-1 flex items-center gap-2">
             <span className="text-xs font-semibold text-text">Urban signature {score}/100</span>
             <span className="text-[10px] text-muted">{String(evidence.subLabel ?? "")}</span>
+            {typeof evidence.confidenceCap === "number" && (
+              <span className="rounded bg-warning/10 px-1 text-[10px] text-warning">
+                Confidence capped at {evidence.confidenceCap}% (small patch)
+              </span>
+            )}
           </div>
           <div className="mt-1 flex flex-col gap-0.5">
             {factors.map((factor) => (
@@ -327,7 +332,7 @@ export default function EventDrawer({
   if (!event) {
     return (
       <>
-        <div className="fixed inset-0 z-[60] bg-black/30" onClick={onClose} />
+        <div className="pointer-events-none fixed inset-0 z-[60]" aria-hidden />
         <aside className="fixed right-0 top-0 z-[61] flex h-full w-full max-w-md flex-col border-l border-border bg-surface p-4 shadow-float">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-text">Event</h2>
@@ -373,7 +378,7 @@ export default function EventDrawer({
 
   return (
     <>
-      <div className="fixed inset-0 z-[60] bg-black/30" onClick={onClose} />
+      <div className="pointer-events-none fixed inset-0 z-[60]" aria-hidden />
       <aside className="fixed right-0 top-0 z-[61] flex h-full w-full max-w-md flex-col overflow-y-auto border-l border-border bg-surface shadow-float">
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-surface px-4 py-3">
           <div>
@@ -381,6 +386,23 @@ export default function EventDrawer({
             <p className="text-[11px] text-muted">
               {area?.name ?? "Watch area"} · {STATUS_LABEL[event.status] ?? event.status}
             </p>
+            <details className="mt-0.5 text-[10px] text-muted">
+              <summary className="cursor-pointer text-accent">
+                Compared {readableDate(
+                  ((event.evidence ?? {}) as { before_date?: string }).before_date ?? event.first_date,
+                )}{" "}
+                →{" "}
+                {readableDate(
+                  ((event.evidence ?? {}) as { after_date?: string }).after_date ?? event.last_date,
+                )}
+              </summary>
+              <p className="mt-0.5">
+                Scene A {readableDate(event.first_date)} · Scene B {readableDate(event.last_date)} ·
+                confidence {event.confidence ?? "—"}% ({event.tier ?? "—"}) · times seen{" "}
+                {event.observations} · persisted {event.persisted ? "yes" : "no"}
+              </p>
+              <p>Run {event.last_run_id ?? "—"} · analysed at 10 m per pixel</p>
+            </details>
           </div>
           <Button variant="ghost" size="icon" aria-label="Close event" onClick={onClose}>
             <X size={14} />

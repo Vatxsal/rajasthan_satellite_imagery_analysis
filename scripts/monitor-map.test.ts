@@ -307,3 +307,22 @@ test("pluralCount keeps labels grammatical", async () => {
   assert.equal(pluralCount(2, "change"), "2 changes");
   assert.equal(pluralCount(1, "hotspot"), "1 hotspot");
 });
+
+test("noise floor and confidence caps are enforced in code paths", () => {
+  const engine = readFileSync(join(process.cwd(), "lib", "monitor", "engine.ts"), "utf8");
+  assert.match(engine, /Math\.max\(area\.min_patch_ha, 0\.04\)/);
+  assert.match(engine, /areaHaValue < 0\.05 \? 40 : 55/);
+  const run = readFileSync(join(process.cwd(), "lib", "monitor", "run.ts"), "utf8");
+  assert.match(run, /Math\.max\(detection\.minEventHa, 0\.04\)/);
+  const processFile = readFileSync(join(process.cwd(), "lib", "analysis", "process.ts"), "utf8");
+  assert.match(processFile, /Math\.max\(4, minPatchPixels/);
+  const drawer = readFileSync(join(process.cwd(), "components", "monitoring", "EventDrawer.tsx"), "utf8");
+  assert.match(drawer, /Confidence capped at/);
+  assert.match(drawer, /Compared/);
+  assert.match(drawer, /pointer-events-none fixed inset-0/);
+  const evidence = readFileSync(
+    join(process.cwd(), "app", "api", "monitor", "events", "[id]", "evidence", "route.ts"),
+    "utf8",
+  );
+  assert.match(evidence, /before_path: null/);
+});

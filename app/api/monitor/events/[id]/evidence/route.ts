@@ -133,6 +133,9 @@ export async function POST(
       );
     }
 
+    if (event.before_path || event.after_path) {
+      await access.store.updateEvent(event.id, { before_path: null, after_path: null });
+    }
     const bbox = bboxFromGeometry(event.geometry);
     if (!bbox) {
       return NextResponse.json({ status: "failed", reason: "The event has no geometry." });
