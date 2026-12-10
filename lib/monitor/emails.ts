@@ -33,8 +33,8 @@ export interface DigestResult {
 function dashboardUrl(env: Env, eventId?: string): string {
   const origin = siteUrl(env as ServerEnv) ?? "https://example.invalid";
   return eventId
-    ? `${origin}/monitoring?event=${encodeURIComponent(eventId)}`
-    : `${origin}/monitoring`;
+    ? `${origin}/?panel=monitoring&event=${encodeURIComponent(eventId)}`
+    : `${origin}/?panel=monitoring`;
 }
 
 function eventRows(events: readonly ChangeEventRow[], env: Env): MonitoringDigestEvent[] {
@@ -263,10 +263,10 @@ export async function sendFailureNotice(args: {
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;color:#0f172a;line-height:1.5;">
 <p><strong>Urban monitoring for ${escapeText(area.name)} was disabled after 5 consecutive failures.</strong></p>
 <p>Last error: ${escapeText(message)}</p>
-<p><a href="${origin}/monitoring">Open the monitoring dashboard</a> to review and re-enable the area.</p>
+<p><a href="${origin}/?panel=monitoring">Open Urban monitoring</a> to review and re-enable the area.</p>
 <p style="color:#475569;font-size:12px;">${MONITOR_DISCLAIMER}</p>
 </div>`;
-  const text = `Monitoring disabled - ${area.name}\n\nAfter 5 consecutive failures.\nLast error: ${message}\n\n${origin}/monitoring\n\n${MONITOR_DISCLAIMER}\n`;
+  const text = `Monitoring disabled - ${area.name}\n\nAfter 5 consecutive failures.\nLast error: ${message}\n\n${origin}/?panel=monitoring\n\n${MONITOR_DISCLAIMER}\n`;
   try {
     const provider = getEmailProvider(env as ServerEnv);
     await provider.send({ to: recipient, subject, html, text });

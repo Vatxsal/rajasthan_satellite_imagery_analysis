@@ -22,7 +22,8 @@
     "sharpen:measure": "tsc -p tsconfig.test.json && node .test-build/scripts/sharpen-measure.js",
     "auth:hash": "tsc -p tsconfig.test.json && node .test-build/scripts/auth-hash.js",
     "auth:new-user": "tsc -p tsconfig.test.json && node .test-build/scripts/auth-new-user.js",
-    "docs:permissions": "tsc -p tsconfig.test.json && node .test-build/scripts/docs-permissions.js"
+    "docs:permissions": "tsc -p tsconfig.test.json && node .test-build/scripts/docs-permissions.js",
+    "test:responsive": "node scripts/responsive.browser.cjs"
   },
   "engines": {
     "node": ">=20.9.0"

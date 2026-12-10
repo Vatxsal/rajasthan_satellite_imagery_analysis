@@ -305,7 +305,7 @@ export async function runMonitorArea(
   trigger: "cron" | "manual",
   deps: MonitorDeps,
   settings: MonitorSettings,
-  options: { deadlineAt?: number } = {},
+  options: { deadlineAt?: number; dateA?: string; dateB?: string } = {},
 ): Promise<MonitorAreaResult> {
   const { store, env } = deps;
   const detection = resolveDetectionSettings(area.detection_settings);
@@ -376,37 +376,64 @@ export async function runMonitorArea(
   try {
     assertDeadline(deadlineAt, "search", deps.now().getTime());
     const searchFrom = addDays(isoDate(now), -(area.cadence_days + 10));
-    const hits = await withUpstreamTimeout(
-      search({
-        bbox: bboxOfArea(area),
-        from: searchFrom,
-        to: isoDate(now),
-        maxCloud: detection.maxCloud,
-        limit: 100,
-      }),
-      "search",
-    );
-    const sceneB = latestScene(hits, area.last_scene_date);
-    if (!sceneB) {
-      return await finishSkip("NO_NEW_SCENE", nextSkipAt(now, "NO_NEW_SCENE"));
+    type SceneHit = Awaited<ReturnType<typeof search>>[number];
+    let sceneB: SceneHit | null = null;
+    let baseline: SceneHit | null = null;
+    if (options.dateA && options.dateB) {
+      const chosen = await withUpstreamTimeout(
+        search({
+          bbox: bboxOfArea(area),
+          from: addDays(options.dateA, -2),
+          to: addDays(options.dateB, 2),
+          maxCloud: detection.maxCloud,
+          limit: 100,
+        }),
+        "search",
+      );
+      const pick = (date: string): SceneHit | null =>
+        chosen
+          .filter((hit) => hit.date === date)
+          .sort((left, right) => left.cloudCover - right.cloudCover)[0] ?? null;
+      baseline = pick(options.dateA);
+      sceneB = pick(options.dateB);
+      if (!sceneB || !baseline) {
+        return await finishSkip("DATE_NOT_AVAILABLE", nextSkipAt(now, "DATE_NOT_AVAILABLE"));
+      }
+    } else {
+      const hits = await withUpstreamTimeout(
+        search({
+          bbox: bboxOfArea(area),
+          from: searchFrom,
+          to: isoDate(now),
+          maxCloud: detection.maxCloud,
+          limit: 100,
+        }),
+        "search",
+      );
+      sceneB = latestScene(hits, area.last_scene_date);
+      if (!sceneB) {
+        return await finishSkip("NO_NEW_SCENE", nextSkipAt(now, "NO_NEW_SCENE"));
+      }
     }
     ctx.dateB = sceneB.date;
 
     ctx.stage = "baseline";
     assertDeadline(deadlineAt, "baseline", deps.now().getTime());
     await store.updateRun(run.id, { stage: "baseline" });
-    const target = addDays(sceneB.date, -area.baseline_days);
-    const baselineHits = await withUpstreamTimeout(
-      search({
-        bbox: bboxOfArea(area),
-        from: addDays(target, -MONITOR_BASELINE_TOLERANCE_DAYS),
-        to: sceneB.date,
-        maxCloud: detection.maxCloud,
-        limit: 100,
-      }),
-      "baseline",
-    );
-    const baseline = selectBaseline(baselineHits, sceneB.date, area.baseline_days);
+    if (!baseline) {
+      const target = addDays(sceneB.date, -area.baseline_days);
+      const baselineHits = await withUpstreamTimeout(
+        search({
+          bbox: bboxOfArea(area),
+          from: addDays(target, -MONITOR_BASELINE_TOLERANCE_DAYS),
+          to: sceneB.date,
+          maxCloud: detection.maxCloud,
+          limit: 100,
+        }),
+        "baseline",
+      );
+      baseline = selectBaseline(baselineHits, sceneB.date, area.baseline_days);
+    }
     if (!baseline) {
       return await finishSkip("NO_BASELINE", nextSkipAt(now, "NO_BASELINE"));
     }
@@ -502,7 +529,7 @@ export async function runMonitorArea(
     });
     await store.updateArea(area.id, {
       last_run_at: finished,
-      last_scene_date: sceneB.date,
+      ...(options.dateA ? {} : { last_scene_date: sceneB.date }),
       running_since: null,
       // Only the cron path advances the schedule / resets the counter.
       ...(trigger === "cron"

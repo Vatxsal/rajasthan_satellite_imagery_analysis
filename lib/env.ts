@@ -208,6 +208,7 @@ const baseSchema = z.object({
   CRON_SECRET: optionalString,
   /** Global kill switch for the monitoring cron (defaults on). */
   MONITOR_ENABLED: boolEnvDefault(true),
+  MONITOR_UNLOCK_MODE: z.enum(["after_compare", "always"]).default("after_compare"),
   /** Wall-clock budget per cron invocation; stops before the next area. */
   MONITOR_TIME_BUDGET_SECONDS: z.coerce.number().int().min(10).max(290).default(240),
   /** Areas claimed (and run) per invocation. */
@@ -298,6 +299,7 @@ export interface ServerEnv {
   SUPABASE_SERVICE_ROLE_KEY?: string;
   CRON_SECRET?: string;
   MONITOR_ENABLED: boolean;
+  MONITOR_UNLOCK_MODE?: "after_compare" | "always";
   MONITOR_TIME_BUDGET_SECONDS: number;
   MONITOR_MAX_AREAS_PER_INVOCATION: number;
   MONITOR_EMAIL_DAILY_CAP: number;

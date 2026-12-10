@@ -1,10 +1,11 @@
 "use client";
 
-import { Columns2, Images, Layers, SlidersHorizontal } from "lucide-react";
+import { Columns2, Images, Layers, Radar, SlidersHorizontal } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { openSheet, toggleSheet } from "@/lib/sheets";
 import { useAppStore, type SheetKey } from "@/store/useAppStore";
 import { useCompareStore } from "@/store/useCompareStore";
+import { useCan } from "@/store/useSession";
 import { cn } from "@/components/ui/cn";
 
 interface TabDef {
@@ -16,6 +17,7 @@ interface TabDef {
 const TABS: TabDef[] = [
   { key: "panel", label: "Filters", Icon: SlidersHorizontal },
   { key: "panel", label: "Layers", Icon: Layers }, // same sheet, different tab
+  { key: "panel", label: "Monitoring", Icon: Radar },
   { key: "results", label: "Results", Icon: Images },
   { key: "compare", label: "Compare", Icon: Columns2 },
 ];
@@ -33,12 +35,17 @@ export default function BottomTabBar() {
   const resultsOpen = useAppStore((s) => s.resultsOpen);
   const compareOpen = useCompareStore((s) => s.drawerOpen);
   const compareReady = useCompareStore((s) => s.result !== null);
+  const canMonitor = useCan("monitor.view");
+  const monitorUnlocked = useAppStore((s) => s.monitoringUnlocked);
+  const newEvents = useAppStore((s) => s.monitoringNewEvents);
+  const pushToast = useAppStore((s) => s.pushToast);
 
   const isActive = (tab: TabDef): boolean => {
     if (tab.key === "panel") {
-      // Filters + Layers share the panel sheet; active = open on that tab.
       if (!sidebarOpen) return false;
-      return tab.label === "Layers" ? sidebarTab === "layers" : sidebarTab !== "layers";
+      if (tab.label === "Layers") return sidebarTab === "layers";
+      if (tab.label === "Monitoring") return sidebarTab === "monitoring";
+      return sidebarTab !== "layers" && sidebarTab !== "monitoring";
     }
     if (tab.key === "results") return resultsOpen;
     return compareOpen;
@@ -46,8 +53,18 @@ export default function BottomTabBar() {
 
   const onSelect = (tab: TabDef): void => {
     if (tab.key === "panel") {
-      // Filters covers every non-Layers panel tab; Layers jumps to that tab.
-      const wantTab = tab.label === "Layers" ? "layers" : "filters";
+      const wantTab =
+        tab.label === "Layers" ? "layers" : tab.label === "Monitoring" ? "monitoring" : "filters";
+      if (tab.label === "Monitoring" && (!canMonitor || !monitorUnlocked)) {
+        pushToast({
+          tone: "info",
+          message: canMonitor
+            ? "Compare two dates to unlock urban monitoring."
+            : "Urban monitoring is available with an SSO ID.",
+          duration: 5000,
+        });
+        return;
+      }
       if (sidebarOpen && sidebarTab === wantTab) {
         toggleSheet("panel");
         return;
@@ -64,10 +81,10 @@ export default function BottomTabBar() {
       aria-label="Sections"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
     >
-      <div className="grid h-14 grid-cols-4">
+      <div className="grid h-14 grid-cols-5">
         {TABS.map((tab) => {
           const active = isActive(tab);
-          const disabled = tab.key === "compare" && !compareReady;
+          const disabled = (tab.key === "compare" && !compareReady) || (tab.label === "Monitoring" && (!canMonitor || !monitorUnlocked));
           const Icon = tab.Icon;
           return (
             <button
@@ -75,6 +92,13 @@ export default function BottomTabBar() {
               type="button"
               aria-current={active ? "page" : undefined}
               aria-disabled={disabled || undefined}
+              title={
+                tab.label === "Monitoring" && disabled
+                  ? canMonitor
+                    ? "Compare two dates to unlock urban monitoring"
+                    : "Available with an SSO ID"
+                  : undefined
+              }
               onClick={() => {
                 if (disabled) return;
                 onSelect(tab);
@@ -87,6 +111,11 @@ export default function BottomTabBar() {
             >
               <Icon size={18} strokeWidth={1.8} aria-hidden />
               <span className="truncate">{tab.label}</span>
+              {tab.label === "Monitoring" && monitorUnlocked && newEvents > 0 && (
+                <span className="absolute right-3 top-1.5 min-w-3.5 rounded-full bg-accent px-0.5 text-[9px] leading-3.5 text-white">
+                  {newEvents > 99 ? "99+" : newEvents}
+                </span>
+              )}
             </button>
           );
         })}

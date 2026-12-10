@@ -69,6 +69,7 @@ export async function GET(request: Request): Promise<Response> {
           issuedAt,
           expiresAt,
           capabilities: PERMISSIONS[role].capabilities,
+          monitorUnlockMode: env.MONITOR_UNLOCK_MODE,
           limits,
           usageToday,
         },

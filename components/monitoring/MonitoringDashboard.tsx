@@ -13,6 +13,10 @@ import {
 import { cn } from "@/components/ui/cn";
 import { useCan, useSession } from "@/store/useSession";
 import { useDrawStore } from "@/store/useDrawStore";
+import { useAppStore } from "@/store/useAppStore";
+import { useCompareStore } from "@/store/useCompareStore";
+import * as turf from "@turf/turf";
+import { suggestWindows, type SuggestedWindow } from "@/lib/monitor/suggestWindows";
 import MonitorMap from "./MonitorMap";
 import EventDrawer from "./EventDrawer";
 import HelpTip from "./HelpTip";
@@ -120,10 +124,36 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-export default function MonitoringDashboard() {
+export default function MonitoringDashboard({ embedded = false }: { embedded?: boolean }) {
   const canView = useCan("monitor.view");
   const canManage = useCan("monitor.manage");
   const canUploadVhr = useCan("vhr.upload");
+  const compareResult = useCompareStore((state) => state.result);
+  const globalEventId = useAppStore((state) => state.monitoringEventId);
+  const districtSel = useAppStore((state) => state.districtSel);
+  const tehsilSel = useAppStore((state) => state.tehsilSel);
+  const ilrSel = useAppStore((state) => state.ilrSel);
+  const [contextBusy, setContextBusy] = useState<string | null>(null);
+  const [contextNote, setContextNote] = useState<string | null>(null);
+  const [suggestions, setSuggestions] = useState<SuggestedWindow[]>([]);
+  const [addedAreaId, setAddedAreaId] = useState<string | null>(null);
+  const compareGeometry = useMemo<GeoJSON.Polygon | null>(() => {
+    if (!compareResult) return null;
+    const selected = ilrSel ?? tehsilSel ?? districtSel;
+    if (selected?.geometry && selected.geometry.type === "Polygon") return selected.geometry;
+    return turf.bboxPolygon(compareResult.bbox).geometry;
+  }, [compareResult, districtSel, tehsilSel, ilrSel]);
+  const comparisonKm2 = compareGeometry ? turf.area(turf.feature(compareGeometry)) / 1_000_000 : null;
+  const comparisonMaxSide = compareGeometry
+    ? (() => {
+        const box = turf.bbox(compareGeometry);
+        const midLat = ((box[1] + box[3]) / 2) * Math.PI / 180;
+        return Math.max(
+          ((box[2] - box[0]) * 111.32 * Math.cos(midLat)),
+          (box[3] - box[1]) * 110.57,
+        );
+      })()
+    : null;
   const sessionStatus = useSession((state) => state.status);
   const fetchSession = useSession((state) => state.fetchSession);
 
@@ -224,6 +254,10 @@ export default function MonitoringDashboard() {
   useEffect(() => {
     if (canView && tab === "overview") void loadEvents();
   }, [canView, tab, loadEvents]);
+
+  useEffect(() => {
+    if (globalEventId) setSelected(globalEventId);
+  }, [globalEventId]);
 
   useEffect(() => {
     setSelectedAreaId(filters.areaId || null);
@@ -380,11 +414,97 @@ export default function MonitoringDashboard() {
     }
   };
 
+  async function addWatchArea(geometry: GeoJSON.Polygon, name: string): Promise<string | null> {
+    setContextBusy("add");
+    setContextNote(null);
+    try {
+      const body = await api<{ item?: { id?: string }; id?: string }>("/api/monitor/areas", {
+        method: "POST",
+        body: JSON.stringify({
+          name,
+          geometry,
+          classes: ["builtup_increase", "veg_loss"],
+          preset: "medium",
+          minPatchHa: 0.05,
+          enabled: true,
+        }),
+      });
+      const id = body.item?.id ?? body.id ?? null;
+      setAddedAreaId(id);
+      setContextNote(`Added ${name}.`);
+      await load();
+      return id;
+    } catch (caught) {
+      setContextNote(caught instanceof Error ? caught.message : "Could not add the watch area.");
+      return null;
+    } finally {
+      setContextBusy(null);
+    }
+  }
+
+  async function watchComparison(): Promise<void> {
+    if (!compareGeometry) return;
+    await addWatchArea(compareGeometry, `${compareResult?.stats.metadata.areaName ?? "Compared area"} watch`);
+  }
+
+  function buildSuggestions(): void {
+    if (!compareGeometry || !compareResult) return;
+    const events = compareResult.events
+      .map((feature) => {
+        const props = (feature.properties ?? {}) as Record<string, unknown>;
+        const centroid = props.centroid as [number, number] | undefined;
+        if (!centroid) return null;
+        return {
+          id: String(props.id ?? ""),
+          class: String(props.class ?? ""),
+          areaHa: Number(props.areaHa ?? props.area_ha ?? 0),
+          confidence: Number(props.confidence ?? 55),
+          centroid,
+        };
+      })
+      .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
+    if (!events.length) {
+      setContextNote("This comparison has no built-up or vegetation-loss events to score windows.");
+      setSuggestions([]);
+      return;
+    }
+    setSuggestions(suggestWindows(compareGeometry, events, summary?.areas ?? [], 10));
+  }
+
+  async function addTopSuggestions(count: number): Promise<void> {
+    for (const window of suggestions.slice(0, count)) {
+      if (window.alreadyWatched) continue;
+      await addWatchArea(window.geometry, `Suggested window ${window.id}`);
+    }
+  }
+
+  async function analyseWithDates(): Promise<void> {
+    if (!addedAreaId || !compareResult) return;
+    setContextBusy("run");
+    setContextNote(null);
+    try {
+      await api(`/api/monitor/areas/${addedAreaId}/run`, {
+        method: "POST",
+        body: JSON.stringify({
+          dateA: compareResult.stats.metadata.dateA,
+          dateB: compareResult.stats.metadata.dateB,
+        }),
+      });
+      setContextNote("Manual analysis started with the compared dates. Automatic checks are unchanged.");
+      await load();
+    } catch (caught) {
+      setContextNote(caught instanceof Error ? caught.message : "Could not start the analysis.");
+    } finally {
+      setContextBusy(null);
+    }
+  }
+
 
   return (
-    <main className="min-h-screen bg-bg text-text">
-      <header className="border-b border-border bg-surface">
-        <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-2 px-3 py-2">
+    <main className={embedded ? "flex min-h-0 flex-col bg-bg text-text" : "min-h-screen bg-bg text-text"}>
+      <header className={embedded ? "border-b border-border bg-surface" : "border-b border-border bg-surface"}>
+        <div className={embedded ? "flex flex-wrap items-center gap-1.5 px-2 py-1.5" : "mx-auto flex max-w-[1400px] flex-wrap items-center gap-2 px-3 py-2"}>
+          {!embedded && (
           <Link
             href="/"
             aria-label="Back to the map"
@@ -392,13 +512,16 @@ export default function MonitoringDashboard() {
           >
             <ArrowLeft size={14} />
           </Link>
+          )}
           <h1 className="flex items-center gap-1.5 text-sm font-semibold">
-            <Radar size={15} className="text-accent" /> Urban change monitoring
+            <Radar size={15} className="text-accent" /> Urban monitoring
           </h1>
+          {!embedded && (
           <span className="text-[11px] text-muted">
             Last cron {formatDate(summary?.lastCronAt)}
-            {summary?.lastCronStatus ? ` · ${summary.lastCronStatus}` : ""}
+            {summary?.lastCronStatus ? ` A� ${summary.lastCronStatus}` : ""}
           </span>
+          )}
           <div className="ml-auto flex items-center gap-2">
             <Button
               type="button"
@@ -418,6 +541,7 @@ export default function MonitoringDashboard() {
             >
               Glossary
             </Button>
+            {!embedded && (
             <label className="flex items-center gap-1 text-[10px] text-muted">
               <input
                 type="checkbox"
@@ -426,14 +550,15 @@ export default function MonitoringDashboard() {
               />
               Dock events beside the map
             </label>
+            )}
             <nav aria-label="Monitoring tabs" className="flex rounded border border-border">
               {([
-                ["overview", "Dashboard"],
+                ["overview", embedded ? "Overview" : "Dashboard"],
                 ["areas", "Areas"],
                 ["vhr", "High-resolution"],
-                ["runs", "History"],
+                ["runs", embedded ? "Runs" : "History"],
                 ["settings", "Settings"],
-              ] as const).map(([item, label]) => (
+              ] as const).filter(([item]) => !embedded || item !== "vhr").map(([item, label]) => (
                 <button
                   key={item}
                   type="button"
@@ -462,7 +587,82 @@ export default function MonitoringDashboard() {
         </div>
       </header>
 
-      <div className="mx-auto flex max-w-[1400px] flex-col gap-3 p-3">
+      <div className={embedded ? "flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2" : "mx-auto flex max-w-[1400px] flex-col gap-3 p-3"}>
+        {embedded && (
+          <section className="rounded border border-border bg-surface px-2 py-1.5 text-[11px]">
+            <p className="section-label">Current comparison</p>
+            {compareResult ? (
+              <p className="mt-0.5 text-text">
+                {compareResult.stats.metadata.areaName} - {formatDate(compareResult.stats.metadata.dateA)} → {formatDate(compareResult.stats.metadata.dateB)}
+              </p>
+            ) : (
+              <p className="mt-0.5 text-muted">Compare two dates to create a current comparison.</p>
+            )}
+            {compareResult && compareGeometry && (
+              <div className="mt-2 flex flex-col gap-1.5">
+                {comparisonKm2 !== null && comparisonKm2 <= 100 && comparisonMaxSide !== null && comparisonMaxSide <= 25 ? (
+                  <Button
+                    size="sm"
+                    className="h-7 justify-center text-[10px]"
+                    disabled={Boolean(contextBusy)}
+                    onClick={() => void watchComparison()}
+                  >
+                    Watch this area
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    className="h-7 justify-center text-[10px]"
+                    disabled={Boolean(contextBusy)}
+                    onClick={buildSuggestions}
+                  >
+                    Suggest watch windows
+                  </Button>
+                )}
+                {suggestions.length > 0 && (
+                  <div className="max-h-44 overflow-y-auto rounded border border-border">
+                    {suggestions.map((window) => (
+                      <div key={window.id} className="flex items-center gap-1 border-b border-border px-1.5 py-1 last:border-0">
+                        <span className="min-w-0 flex-1 truncate">
+                          {window.count} events · {window.totalHa.toFixed(1)} ha · score {window.score}
+                          {window.alreadyWatched ? " · already watched" : ""}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={window.alreadyWatched}
+                          onClick={() => void addWatchArea(window.geometry, `Suggested window ${window.id}`)}
+                          className="rounded border border-border px-1 text-[9px] disabled:opacity-40"
+                        >
+                          Add
+                        </button>
+                      </div>
+                    ))}
+                    <div className="flex gap-1 p-1">
+                      <Button size="sm" className="h-6 flex-1 text-[9px]" onClick={() => void addTopSuggestions(5)}>
+                        Add top 5
+                      </Button>
+                      <Button size="sm" variant="ghost" className="h-6 flex-1 text-[9px]" onClick={() => setSuggestions([])}>
+                        Close
+                      </Button>
+                    </div>
+                  </div>
+                )}
+                {addedAreaId && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="h-7 justify-center text-[10px]"
+                    disabled={Boolean(contextBusy)}
+                    onClick={() => void analyseWithDates()}
+                  >
+                    Analyse now with these dates
+                  </Button>
+                )}
+                {contextNote && <p className="text-[10px] text-muted">{contextNote}</p>}
+              </div>
+            )}
+          </section>
+        )}
         {error && (
           <p role="alert" className="flex items-center gap-1.5 rounded border border-danger/30 bg-danger/10 px-2 py-1.5 text-[11px] text-danger">
             <AlertTriangle size={13} /> {error}
@@ -472,7 +672,7 @@ export default function MonitoringDashboard() {
         {loading && !summary && <p className="text-xs text-muted">Loading monitoring data…</p>}
 
         {summary && tab === "overview" && (
-          <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] lg:items-start">
+          <div className={embedded ? "flex flex-col gap-2" : "flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] lg:items-start"}>
             <div className="order-2 flex rounded border border-border bg-surface p-0.5 text-[11px] lg:hidden">
               {(["insights", "events"] as const).map((item) => (
                 <button
@@ -685,6 +885,7 @@ export default function MonitoringDashboard() {
             )}
 
             <section className="contents">
+              {!embedded && (
               <div className="order-1 lg:col-span-2 lg:row-start-1">
                 <MapFrame>
                 <MonitorMap
@@ -712,8 +913,9 @@ export default function MonitoringDashboard() {
                   <SceneTimeline area={selectedArea} dateA={latestAreaRun.date_a} dateB={latestAreaRun.date_b} />
                 )}
               </div>
+              )}
 
-              <div className={`order-6 min-w-0 rounded border border-border bg-surface lg:col-start-2 lg:row-span-4 lg:row-start-2 ${dockEvents ? "lg:sticky lg:top-2 lg:max-h-[calc(100vh-1rem)]" : ""} lg:overflow-y-auto ${mobilePanel === "insights" ? "hidden lg:block" : ""}`}>
+              <div className={`order-6 min-w-0 rounded border border-border bg-surface ${embedded ? "" : "lg:col-start-2 lg:row-span-4 lg:row-start-2"} ${dockEvents && !embedded ? "lg:sticky lg:top-2 lg:max-h-[calc(100vh-1rem)]" : ""} ${embedded ? "" : "lg:overflow-y-auto"} ${!embedded && mobilePanel === "insights" ? "hidden lg:block" : ""}`}>
                 {grouping && clusters.length > 0 && (
                   <div className="border-b border-border px-2 py-1.5 text-[11px]">
                     <p className="section-label mb-1">Change clusters</p>
@@ -738,7 +940,8 @@ export default function MonitoringDashboard() {
                               {cluster.eventIds.map((eventId) => {
                                 const event = clusterEvents.find((row) => row.id === eventId);
                                 if (!event) return null;
-                                return (
+
+  return (
                                   <li key={eventId}>
                                     <button
                                       type="button"
@@ -2341,7 +2544,53 @@ function SettingsTab({
             disabled={checking || !checkAreaId}
             onClick={() => void runConnectionCheck()}
           >
-            {checking ? "Checking…" : "Check connection"}
+            {checking ? "Checking�?�" : "Check connection"}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 px-2 text-[11px]"
+            disabled={checking || !checkAreaId}
+            onClick={async () => {
+              setChecking(true);
+              setCheckResult(null);
+              try {
+                const result = await api<typeof checkResult>("/api/monitor/check", {
+                  method: "POST",
+                  body: JSON.stringify({ areaId: checkAreaId, storage: false }),
+                });
+                setCheckResult(result ? { ...result, storage: null } : null);
+              } catch (err) {
+                setCheckResult({ catalogue: { ok: false, stage: "imagery", message: err instanceof Error ? err.message : "failed" } });
+              } finally {
+                setChecking(false);
+              }
+            }}
+          >
+            Check imagery
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 px-2 text-[11px]"
+            disabled={checking || !checkAreaId}
+            onClick={async () => {
+              setChecking(true);
+              setCheckResult(null);
+              try {
+                const result = await api<typeof checkResult>("/api/monitor/check", {
+                  method: "POST",
+                  body: JSON.stringify({ areaId: checkAreaId, storage: true }),
+                });
+                setCheckResult(result);
+              } catch (err) {
+                setCheckResult({ storage: { ok: false, message: err instanceof Error ? err.message : "failed" } });
+              } finally {
+                setChecking(false);
+              }
+            }}
+          >
+            Check evidence
           </Button>
           <span className="text-[10px] text-muted">
             Catalogue-only search (no processing units) plus a temporary storage write/delete.

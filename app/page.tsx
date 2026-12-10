@@ -15,6 +15,8 @@ import DrawMapController from "@/components/draw/DrawMapController";
 import DownloadDialog from "@/components/scenes/DownloadDialog";
 import SaveQueryDialog from "@/components/filters/SaveQueryDialog";
 import ShareLinkLoader from "@/components/ShareLinkLoader";
+import MonitoringUnlockSync from "@/components/MonitoringUnlockSync";
+import MonitoringMapController from "@/components/monitoring/MonitoringMapController";
 import ToastStack from "@/components/ui/ToastStack";
 import { useIsDesktop } from "@/lib/hooks/useMediaQuery";
 
@@ -30,6 +32,7 @@ export default function Page() {
         <main className="relative min-h-0 min-w-0 flex-1">
           <MapCanvas />
           <CompareMapController />
+          <MonitoringMapController />
           <VhrSwipeOverlay />
           <FieldsMapController />
           <DrawMapController />
@@ -51,6 +54,7 @@ export default function Page() {
       <SaveQueryDialog />
       {/* Renders null: reopens an emailed report from ?a=&l=&A=&B=… links. */}
       <ShareLinkLoader />
+      <MonitoringUnlockSync />
     </div>
   );
 }
