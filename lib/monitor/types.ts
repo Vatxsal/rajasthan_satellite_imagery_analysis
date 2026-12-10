@@ -114,6 +114,8 @@ export interface ChangeEventRow {
   after_path: string | null;
   created_at: string;
   updated_at: string;
+  source?: "sentinel2" | "vhr";
+  comparison_id?: string | null;
 }
 
 export interface EventObservation {

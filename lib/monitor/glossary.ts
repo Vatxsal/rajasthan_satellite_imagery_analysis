@@ -126,6 +126,21 @@ export const GLOSSARY: Record<string, GlossaryEntry> = {
     short: "Land cover before the change",
     detail: "Cropland plus a harvest month is treated as seasonal change, not construction.",
   },
+  vhr: {
+    term: "High-resolution comparison",
+    short: "Two uploaded GeoTIFFs compared pixel by pixel",
+    detail: "Images are aligned, brightness-normalised and screened for new roofs, vegetation loss or vegetation gain. Results are candidates, not legal findings.",
+  },
+  vhrAlignment: {
+    term: "Image alignment",
+    short: "How far the two images had to move",
+    detail: "A shift above 3 working pixels is rejected; use orthorectified products so roofs do not appear shifted.",
+  },
+  vhrThreshold: {
+    term: "Change threshold",
+    short: "How large a feature change must be",
+    detail: "Automatic threshold = max(floor, 3 x 1.4826 x MAD), scaled by Low 1.5, Medium 1 or High 0.7.",
+  },
   shape: {
     term: "Shape",
     short: "Compactness and size of the patch",

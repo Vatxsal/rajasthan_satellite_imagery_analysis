@@ -42,6 +42,10 @@ export const CAPABILITIES = [
   "compare.view",
   /** Run a new comparison (consumes the daily compare quota). */
   "compare.analyses",
+  /** Upload GeoTIFFs for high-resolution comparison (SSO only). */
+  "vhr.upload",
+  /** Run a high-resolution before/after comparison (SSO only). */
+  "vhr.compare",
   /** Compare at district level (tehsil/ILR are open to every role). */
   "compare.district",
   /** Change detection sensitivity away from the default. */
@@ -99,6 +103,8 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   "scenes.search": "Scene search",
   "compare.view": "View comparisons",
   "compare.analyses": "Run comparisons",
+  "vhr.upload": "Upload high-resolution imagery",
+  "vhr.compare": "High-resolution change comparison",
   "compare.district": "District-level compare",
   "compare.adjust-sensitivity": "Adjust sensitivity",
   "compare.adjust-min-patch": "Adjust minimum patch",
@@ -143,6 +149,10 @@ export interface RoleLimits {
   savedQueriesMax: number;
   /** NDVI spot samples per UTC day (per session AND per IP). */
   inspectSamplesPerDay: number;
+  /** VHR uploads per UTC day (SSO). */
+  vhrUploadsPerDay: number;
+  /** VHR comparisons per UTC day (SSO). */
+  vhrComparesPerDay: number;
 }
 
 export interface RolePolicy {
@@ -168,6 +178,8 @@ export const PERMISSIONS: Readonly<Record<Role, RolePolicy>> = {
       "scenes.search": true,
       "compare.view": true,
       "compare.analyses": true,
+      "vhr.upload": false,
+      "vhr.compare": false,
       "compare.district": false,
       "compare.adjust-sensitivity": false,
       "compare.adjust-min-patch": false,
@@ -209,6 +221,8 @@ export const PERMISSIONS: Readonly<Record<Role, RolePolicy>> = {
       downloadMaxPx: 1024,
       savedQueriesMax: 5,
       inspectSamplesPerDay: 10,
+      vhrUploadsPerDay: 0,
+      vhrComparesPerDay: 0,
     },
   },
   sso: {
@@ -218,6 +232,8 @@ export const PERMISSIONS: Readonly<Record<Role, RolePolicy>> = {
       "scenes.search": true,
       "compare.view": true,
       "compare.analyses": true,
+      "vhr.upload": true,
+      "vhr.compare": true,
       "compare.district": true,
       "compare.adjust-sensitivity": true,
       "compare.adjust-min-patch": true,
@@ -253,6 +269,8 @@ export const PERMISSIONS: Readonly<Record<Role, RolePolicy>> = {
       downloadMaxPx: 2500,
       savedQueriesMax: 50,
       inspectSamplesPerDay: 100,
+      vhrUploadsPerDay: 20,
+      vhrComparesPerDay: 10,
     },
   },
 };
