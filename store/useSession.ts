@@ -33,6 +33,7 @@ export interface SessionInfo {
   capabilities?: Partial<Record<Capability, boolean>>;
   limits?: RoleLimits;
   usageToday?: Partial<Record<QuotaKind, QuotaUsage>>;
+  monitorUnlockMode?: "after_compare" | "always";
 }
 
 interface SessionState {
@@ -46,6 +47,7 @@ interface SessionState {
   capabilities: Partial<Record<Capability, boolean>> | null;
   limits: RoleLimits | null;
   usageToday: Partial<Record<QuotaKind, QuotaUsage>> | null;
+  monitorUnlockMode: "after_compare" | "always";
   fetchSession: () => Promise<void>;
   setSession: (info: SessionInfo) => void;
   clearSession: () => void;
@@ -65,6 +67,7 @@ function applyInfo(
   | "capabilities"
   | "limits"
   | "usageToday"
+  | "monitorUnlockMode"
 > {
   return {
     status: "signed-in",
@@ -76,6 +79,7 @@ function applyInfo(
     capabilities: info.capabilities ?? PERMISSIONS[info.role].capabilities,
     limits: info.limits ?? PERMISSIONS[info.role].limits,
     usageToday: info.usageToday ?? null,
+    monitorUnlockMode: info.monitorUnlockMode ?? "after_compare",
   };
 }
 
@@ -89,6 +93,7 @@ const CLEARED = {
   capabilities: null,
   limits: null,
   usageToday: null,
+  monitorUnlockMode: "after_compare" as const,
 };
 
 /** Preferences + saved-queries subject: the SSO username (fallback: display name), or "guest". */
@@ -121,6 +126,7 @@ export const useSession = create<SessionState>((set) => ({
   capabilities: null,
   limits: null,
   usageToday: null,
+  monitorUnlockMode: "after_compare" as const,
   fetchSession: async () => {
     try {
       const response = await fetch("/api/auth/session", { credentials: "same-origin" });

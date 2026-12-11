@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect } from "react";
-import { Activity, Bookmark, Layers, PanelLeftClose, PenTool, Ruler, SlidersHorizontal, Sprout, X } from "lucide-react";
+import { Activity, Bookmark, Layers, PanelLeftClose, PenTool, Radar, Ruler, SlidersHorizontal, Sprout, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import FiltersPanel from "@/components/filters/FiltersPanel";
 import LayersPanel from "@/components/layers/LayersPanel";
@@ -30,6 +30,10 @@ const SavedQueriesPanel = dynamic(() => import("@/components/filters/SavedQuerie
   ssr: false,
   loading: () => <PanelLoading />,
 });
+const MonitoringPanel = dynamic(() => import("@/components/monitoring/MonitoringPanel"), {
+  ssr: false,
+  loading: () => <PanelLoading />,
+});
 const StatusPanel = dynamic(() => import("@/components/system/StatusPanel"), {
   ssr: false,
   loading: () => <PanelLoading />,
@@ -38,6 +42,7 @@ const StatusPanel = dynamic(() => import("@/components/system/StatusPanel"), {
 const TITLES: Record<SidebarTabId, string> = {
   filters: "Search & filters",
   layers: "Layers",
+  monitoring: "Urban monitoring",
   distance: "Measure",
   draw: "Draw & analyze",
   queries: "Saved queries",
@@ -48,6 +53,7 @@ const TITLES: Record<SidebarTabId, string> = {
 const TAB_ITEMS: { id: SidebarTabId; label: string; Icon: LucideIcon; ssoOnly?: boolean }[] = [
   { id: "filters", label: "Filters", Icon: SlidersHorizontal },
   { id: "layers", label: "Layers", Icon: Layers },
+  { id: "monitoring", label: "Monitoring", Icon: Radar, ssoOnly: true },
   { id: "fields", label: "Fields", Icon: Sprout },
   { id: "distance", label: "Measure", Icon: Ruler },
   { id: "draw", label: "Draw", Icon: PenTool },
@@ -68,6 +74,8 @@ function TabBody() {
   switch (tab) {
     case "layers":
       return <LayersPanel />;
+    case "monitoring":
+      return <MonitoringPanel />;
     case "fields":
       return <FieldsPanel />;
     case "distance":
@@ -94,7 +102,11 @@ function PanelTabs() {
   const tab = useAppStore((s) => s.sidebarTab);
   const setSidebarTab = useAppStore((s) => s.setSidebarTab);
   const canStatus = useCan("system.status");
-  const items = TAB_ITEMS.filter((item) => !item.ssoOnly || canStatus);
+  const canMonitor = useCan("monitor.view");
+  const items = TAB_ITEMS.filter((item) => {
+    if (item.id === "monitoring") return canMonitor;
+    return !item.ssoOnly || canStatus;
+  });
   return (
     <div
       role="tablist"

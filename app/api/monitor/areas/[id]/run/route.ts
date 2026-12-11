@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { apiError, errorResponse } from "@/lib/server/api";
 import { isMonitorError, requireMonitor } from "@/lib/monitor/api";
 import {
@@ -10,6 +11,15 @@ import {
 export const runtime = "nodejs";
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
+
+const bodySchema = z
+  .object({
+    dateA: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    dateB: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  })
+  .refine((value) => Boolean(value.dateA) === Boolean(value.dateB), {
+    message: "Provide both dateA and dateB, or neither.",
+  });
 
 /**
  * POST /api/monitor/areas/[id]/run — run the same job for one area now.
@@ -26,6 +36,7 @@ export async function POST(
   });
   if (isMonitorError(access)) return access;
   try {
+    const body = bodySchema.parse(await request.json().catch(() => ({})));
     await cleanupStaleWork(access.store, new Date());
     const area = await access.store.getArea(params.id);
     if (!area) throw apiError(404, "AREA_NOT_FOUND", "Watch area not found.");
@@ -44,7 +55,11 @@ export async function POST(
     );
     const leased = await access.store.acquireLease(params.id, new Date());
     if (!leased) throw apiError(409, "ALREADY_RUNNING", "This area is already being analysed.");
-    const result = await runMonitorArea(area, "manual", deps, settings, { deadlineAt });
+    const result = await runMonitorArea(area, "manual", deps, settings, {
+      deadlineAt,
+      dateA: body.dateA,
+      dateB: body.dateB,
+    });
     return NextResponse.json(result);
   } catch (error) {
     return errorResponse(error);

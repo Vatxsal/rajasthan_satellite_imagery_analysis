@@ -33,7 +33,7 @@ export interface AreaSelection {
   bbox: BBox;
 }
 
-export type SidebarTabId = "filters" | "layers" | "distance" | "queries" | "fields" | "draw" | "status";
+export type SidebarTabId = "filters" | "layers" | "monitoring" | "distance" | "queries" | "fields" | "draw" | "status";
 
 /** Which bottom sheet owns the phone viewport (exactly one at a time). */
 export type SheetKey = "panel" | "results" | "compare" | "inspector";
@@ -92,6 +92,17 @@ interface AppState {
   toggleResults: () => void;
   setResultsOpen: (value: boolean) => void;
   setSidebarTab: (tab: SidebarTabId) => void;
+  /** Urban monitoring unlocks after a comparison, in always mode, or from a digest link. */
+  monitoringUnlocked: boolean;
+  setMonitoringUnlocked: (value: boolean) => void;
+  monitoringEventId: string | null;
+  setMonitoringEventId: (id: string | null) => void;
+  monitoringNewEvents: number;
+  setMonitoringNewEvents: (count: number) => void;
+  monitoringMapVisible: { events: boolean; areas: boolean };
+  setMonitoringMapLayer: (layer: "events" | "areas", visible: boolean) => void;
+  monitoringColorMode: "class" | "status" | "confidence";
+  setMonitoringColorMode: (mode: "class" | "status" | "confidence") => void;
   /**
    * Currently open bottom sheet + its measured pixel height. Written only by
    * the open sheet (closing clears only its own slot) so map chrome offsets
@@ -268,6 +279,17 @@ export const useAppStore = create<AppState>((set, get) => {
   toggleResults: () => set((s) => ({ resultsOpen: !s.resultsOpen })),
   setResultsOpen: (value) => set({ resultsOpen: value }),
   setSidebarTab: (tab) => set({ sidebarTab: tab, sidebarCollapsed: false, sidebarOpen: true }),
+  monitoringUnlocked: false,
+  setMonitoringUnlocked: (value) => set({ monitoringUnlocked: value }),
+  monitoringEventId: null,
+  setMonitoringEventId: (id) => set({ monitoringEventId: id }),
+  monitoringNewEvents: 0,
+  setMonitoringNewEvents: (count) => set({ monitoringNewEvents: count }),
+  monitoringMapVisible: { events: true, areas: true },
+  setMonitoringMapLayer: (layer, visible) =>
+    set((s) => ({ monitoringMapVisible: { ...s.monitoringMapVisible, [layer]: visible } })),
+  monitoringColorMode: "class",
+  setMonitoringColorMode: (mode) => set({ monitoringColorMode: mode }),
 
   sheet: { key: null, height: 0 },
   setSheetState: (key, height) =>
@@ -394,6 +416,9 @@ export const useAppStore = create<AppState>((set, get) => {
       sidebarTab: "filters",
       sidebarOpen: true,
       sidebarCollapsed: false,
+      monitoringUnlocked: false,
+      monitoringEventId: null,
+      monitoringNewEvents: 0,
       panelSnapReset: s.panelSnapReset + 1,
     }));
     get().requestHome();

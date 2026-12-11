@@ -59,6 +59,11 @@ export default function LayersPanel() {
   const sceneFootprintVisible = useAppStore((s) => s.sceneFootprintVisible);
   const toggleSceneFootprint = useAppStore((s) => s.toggleSceneFootprint);
   const activeScene = useActiveScene();
+  const monitoringUnlocked = useAppStore((s) => s.monitoringUnlocked);
+  const monitoringMapVisible = useAppStore((s) => s.monitoringMapVisible);
+  const setMonitoringMapLayer = useAppStore((s) => s.setMonitoringMapLayer);
+  const monitoringColorMode = useAppStore((s) => s.monitoringColorMode);
+  const setMonitoringColorMode = useAppStore((s) => s.setMonitoringColorMode);
 
   return (
     <div className="space-y-6 p-3">
@@ -151,6 +156,56 @@ export default function LayersPanel() {
         </LayerRow>
 
         <VhrLayerCard />
+        {monitoringUnlocked && (
+          <section className="space-y-2 rounded border border-border bg-surface-2 p-2">
+            <h3 className="section-label">Urban monitoring</h3>
+            <LayerRow
+              label="Monitoring events"
+              description="Clusters and change polygons"
+              checked={monitoringMapVisible.events}
+              onToggle={() => setMonitoringMapLayer("events", !monitoringMapVisible.events)}
+              swatch={<span aria-hidden className="h-3 w-3 rounded-sm bg-[#c026d3]" />}
+            />
+            <LayerRow
+              label="Watch areas"
+              description="Outlines and names"
+              checked={monitoringMapVisible.areas}
+              onToggle={() => setMonitoringMapLayer("areas", !monitoringMapVisible.areas)}
+              swatch={<span aria-hidden className="h-3 w-8 border-t-2 border-dashed border-[#0284c7]" />}
+            />
+            <label className="flex items-center justify-between gap-2 text-[11px] text-muted">
+              Colour by
+              <select
+                value={monitoringColorMode}
+                onChange={(event) =>
+                  setMonitoringColorMode(event.target.value as "class" | "status" | "confidence")
+                }
+                className="h-7 rounded border border-border bg-surface px-1 text-[11px] text-text"
+              >
+                <option value="class">Class</option>
+                <option value="status">Status</option>
+                <option value="confidence">Confidence</option>
+              </select>
+            </label>
+            <details className="rounded border border-border bg-surface px-2 py-1 text-[10px]">
+              <summary className="cursor-pointer text-muted">Legend</summary>
+              <ul className="mt-1 grid grid-cols-2 gap-x-2 gap-y-1">
+                {[
+                  ["Built-up", "#c026d3"],
+                  ["Vegetation loss", "#f97316"],
+                  ["Vegetation gain", "#16a34a"],
+                  ["Water gain", "#2563eb"],
+                  ["Water loss", "#eab308"],
+                ].map(([label, color]) => (
+                  <li key={label} className="flex items-center gap-1">
+                    <span className="h-2 w-2 rounded-sm" style={{ background: color }} />
+                    {label}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </section>
+        )}
       </section>
 
       <section className="space-y-2.5">

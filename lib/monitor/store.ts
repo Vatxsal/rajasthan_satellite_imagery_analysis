@@ -825,13 +825,37 @@ export function createMonitorStore(
     },
 
     async downloadObject(bucket, path) {
-      const { response } = await request(
-        `${storageBase}/object/${bucket}/${path
-          .split("/")
-          .map(encodeURIComponent)
-          .join("/")}`,
-        { method: "GET", headers: { Accept: "image/jpeg" } },
-      );
+      let response: Response;
+      try {
+        response = await fetchImpl(
+          `${storageBase}/object/${bucket}/${path
+            .split("/")
+            .map(encodeURIComponent)
+            .join("/")}`,
+          {
+            method: "GET",
+            headers: {
+              apikey: connection.serviceRoleKey,
+              Authorization: `Bearer ${connection.serviceRoleKey}`,
+              Accept: "image/jpeg",
+            },
+            cache: "no-store",
+          },
+        );
+      } catch {
+        throw new MonitorStoreError(
+          "MONITOR_STORAGE_UNREACHABLE",
+          "Monitoring storage is unreachable. Try again shortly.",
+          503,
+        );
+      }
+      if (response.status === 401 || response.status === 403) {
+        throw new MonitorStoreError(
+          "MONITOR_STORAGE_FORBIDDEN",
+          "Monitoring storage rejected the server credentials.",
+          503,
+        );
+      }
       if (!response.ok) {
         throw new MonitorStoreError("MONITOR_EVIDENCE_MISSING", "Evidence image not found.", 404);
       }

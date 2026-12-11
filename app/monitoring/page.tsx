@@ -1,11 +1,13 @@
-import type { Metadata } from "next";
-import MonitoringDashboard from "@/components/monitoring/MonitoringDashboard";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Urban change monitoring — Rajasthan Imagery Explorer",
-  description: "Automatic satellite watch areas, change candidates and field-verification digests.",
-};
+export const dynamic = "force-dynamic";
 
-export default function MonitoringPage() {
-  return <MonitoringDashboard />;
+/** Legacy full-page monitoring URL → sidebar panel on the main map. */
+export default function MonitoringPage({
+  searchParams,
+}: {
+  searchParams?: { event?: string };
+}) {
+  const event = typeof searchParams?.event === "string" ? searchParams.event : null;
+  redirect(event ? `/?panel=monitoring&event=${encodeURIComponent(event)}` : "/?panel=monitoring");
 }
