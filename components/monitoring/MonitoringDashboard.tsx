@@ -17,6 +17,7 @@ import { useAppStore } from "@/store/useAppStore";
 import { useCompareStore } from "@/store/useCompareStore";
 import * as turf from "@turf/turf";
 import { suggestWindows, type SuggestedWindow } from "@/lib/monitor/suggestWindows";
+import { confidenceTier } from "@/lib/monitor/eventDates";
 import MonitorMap from "./MonitorMap";
 import EventDrawer from "./EventDrawer";
 import HelpTip from "./HelpTip";
@@ -101,6 +102,13 @@ function shortDate(value: string | null | undefined): string {
   return value.slice(0, 10);
 }
 
+function shortDateTime(value: string | null | undefined): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value.slice(0, 10);
+  return date.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
 function StatCard({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
   return (
     <div className="rounded border border-border bg-surface px-3 py-2">
@@ -130,6 +138,7 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
   const canUploadVhr = useCan("vhr.upload");
   const compareResult = useCompareStore((state) => state.result);
   const globalEventId = useAppStore((state) => state.monitoringEventId);
+  const setGlobalEvent = useAppStore((state) => state.setMonitoringEventId);
   const districtSel = useAppStore((state) => state.districtSel);
   const tehsilSel = useAppStore((state) => state.tehsilSel);
   const ilrSel = useAppStore((state) => state.ilrSel);
@@ -167,7 +176,7 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
   const [recipients, setRecipients] = useState<AlertRecipient[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<"overview" | "areas" | "vhr" | "runs" | "settings">("overview");
+  const [tab, setTab] = useState<"overview" | "events" | "areas" | "vhr" | "runs" | "settings">("overview");
   const [explainerOpen, setExplainerOpen] = useState(false);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -252,7 +261,7 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
   }, [filters, page]);
 
   useEffect(() => {
-    if (canView && tab === "overview") void loadEvents();
+    if (canView && (tab === "overview" || tab === "events")) void loadEvents();
   }, [canView, tab, loadEvents]);
 
   useEffect(() => {
@@ -513,16 +522,39 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
             <ArrowLeft size={14} />
           </Link>
           )}
+          {!embedded && (
           <h1 className="flex items-center gap-1.5 text-sm font-semibold">
             <Radar size={15} className="text-accent" /> Urban monitoring
           </h1>
+          )}
           {!embedded && (
           <span className="text-[11px] text-muted">
             Last cron {formatDate(summary?.lastCronAt)}
-            {summary?.lastCronStatus ? ` A� ${summary.lastCronStatus}` : ""}
+            {summary?.lastCronStatus ? `  b7 ${summary.lastCronStatus}` : ""}
           </span>
           )}
-          <div className="ml-auto flex items-center gap-2">
+          <div className={embedded ? "flex w-full flex-col gap-1" : "ml-auto flex items-center gap-2"}>
+            {embedded ? (
+              <div className="flex items-center justify-between gap-1">
+                <details className="relative">
+                  <summary className="grid h-7 w-7 cursor-pointer list-none place-items-center rounded border border-border text-[12px] font-semibold text-muted" aria-label="Monitoring help">
+                    ?
+                  </summary>
+                  <div className="absolute left-0 top-8 z-30 flex w-40 flex-col rounded border border-border bg-surface p-1 shadow-float">
+                    <button type="button" className="rounded px-2 py-1 text-left text-[11px] hover:bg-surface-2" onClick={() => setExplainerOpen(true)}>
+                      What is this?
+                    </button>
+                    <button type="button" className="rounded px-2 py-1 text-left text-[11px] hover:bg-surface-2" onClick={() => setGlossaryOpen(true)}>
+                      Glossary
+                    </button>
+                  </div>
+                </details>
+                <Button type="button" variant="ghost" size="icon" aria-label="Refresh monitoring" disabled={loading} onClick={() => void load()}>
+                  <RefreshCw size={13} className={loading ? "animate-spin" : undefined} />
+                </Button>
+              </div>
+            ) : (
+              <>
             <Button
               type="button"
               variant="ghost"
@@ -551,21 +583,36 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
               Dock events beside the map
             </label>
             )}
-            <nav aria-label="Monitoring tabs" className="flex rounded border border-border">
-              {([
-                ["overview", embedded ? "Overview" : "Dashboard"],
-                ["areas", "Areas"],
-                ["vhr", "High-resolution"],
-                ["runs", embedded ? "Runs" : "History"],
-                ["settings", "Settings"],
-              ] as const).filter(([item]) => !embedded || item !== "vhr").map(([item, label]) => (
+              </>
+            )}
+            <nav
+              aria-label="Monitoring tabs"
+              className={embedded ? "grid w-full grid-cols-5 overflow-hidden rounded border border-border" : "flex rounded border border-border"}
+            >
+              {(embedded
+                ? ([
+                    ["overview", "Overview"],
+                    ["events", "Events"],
+                    ["areas", "Areas"],
+                    ["runs", "Runs"],
+                    ["settings", "Setup"],
+                  ] as const)
+                : ([
+                    ["overview", "Dashboard"],
+                    ["areas", "Areas"],
+                    ["vhr", "High-resolution"],
+                    ["runs", "History"],
+                    ["settings", "Settings"],
+                  ] as const)
+              ).map(([item, label]) => (
                 <button
                   key={item}
                   type="button"
                   onClick={() => setTab(item)}
                   aria-pressed={tab === item}
                   className={cn(
-                    "px-2.5 py-1 text-[11px] transition-colors duration-150",
+                    "min-w-0 px-1 py-1.5 text-[11px] transition-colors duration-150",
+                    embedded ? "truncate border-r border-border last:border-r-0" : "px-2.5 py-1",
                     tab === item ? "bg-accent-soft text-accent" : "text-muted hover:text-text",
                   )}
                 >
@@ -573,6 +620,7 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
                 </button>
               ))}
             </nav>
+            {!embedded && (
             <Button
               type="button"
               variant="ghost"
@@ -583,11 +631,12 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
             >
               <RefreshCw size={14} className={loading ? "animate-spin" : undefined} />
             </Button>
+            )}
           </div>
         </div>
       </header>
 
-      <div className={embedded ? "flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2" : "mx-auto flex max-w-[1400px] flex-col gap-3 p-3"}>
+      <div className={embedded ? "flex flex-col gap-2 p-2" : "mx-auto flex max-w-[1400px] flex-col gap-3 p-3"}>
         {embedded && (
           <section className="rounded border border-border bg-surface px-2 py-1.5 text-[11px]">
             <p className="section-label">Current comparison</p>
@@ -671,7 +720,7 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
 
         {loading && !summary && <p className="text-xs text-muted">Loading monitoring data…</p>}
 
-        {summary && tab === "overview" && (
+        {summary && (tab === "overview" || tab === "events") && (
           <div className={embedded ? "flex flex-col gap-2" : "flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] lg:items-start"}>
             <div className="order-2 flex rounded border border-border bg-surface p-0.5 text-[11px] lg:hidden">
               {(["insights", "events"] as const).map((item) => (
@@ -689,7 +738,7 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
                 </button>
               ))}
             </div>
-            <section className={`order-2 rounded border border-border bg-surface p-3 lg:col-start-1 lg:row-start-2 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-3 ${mobilePanel === "events" ? "hidden lg:grid" : ""}`}>
+            <section className={`order-2 rounded border border-border bg-surface p-3 ${embedded ? "" : "lg:col-start-1 lg:row-start-2 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-3"} ${!embedded && mobilePanel === "events" ? "hidden lg:grid" : ""}`}>
               <div>
                 <p className="section-label">{insight.headline}</p>
                 {insight.sentences.map((sentence) => (
@@ -733,12 +782,12 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
                     }`
                     : "Nothing to review"}
                 </Button>
-                <div className="mt-2 grid grid-cols-4 gap-1 text-center text-[10px]">
+                <div className="mt-2 grid grid-cols-4 gap-1 text-center text-[9px]">
                   {[
-                    ["Detected", stepper.detected],
+                    ["Found", stepper.detected],
                     ["Reviewed", stepper.reviewed],
                     ["Alerted", stepper.alerted],
-                    ["Resolved", stepper.resolved],
+                    ["Done", stepper.resolved],
                   ].map(([label, value]) => (
                     <div key={label} className="rounded border border-border bg-surface px-1 py-0.5">
                       <p className="mono-nums text-sm font-semibold text-text">{value}</p>
@@ -749,15 +798,15 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
               </div>
             </section>
 
-            <section className={`order-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:col-start-1 lg:row-start-3 lg:grid-cols-5 ${mobilePanel === "events" ? "hidden lg:grid" : ""}`}>
+            <section className={`order-3 grid grid-cols-2 gap-2 ${embedded ? "" : "sm:grid-cols-3 lg:col-start-1 lg:row-start-3 lg:grid-cols-5"} ${!embedded && mobilePanel === "events" ? "hidden lg:grid" : ""}`}>
               <StatCard label="Watch areas" value={summary.counts.areas} hint={`${summary.counts.enabledAreas} enabled · ${summary.counts.dueAreas} due`} />
               <StatCard label="New changes" value={summary.counts.newEvents} />
               <StatCard label="Confirmed" value={summary.counts.confirmedEvents} />
               <StatCard label="High confidence" value={summary.counts.highConfidenceEvents} />
-              <StatCard label="Next run" value={summary.nextRunAt ? formatDate(summary.nextRunAt) : "—"} hint={`${pluralCount(summary.counts.failingAreas, "area")} failing`} />
+              <StatCard label="Next run" value={summary.nextRunAt ? shortDateTime(summary.nextRunAt) : "—"} hint={`${pluralCount(summary.counts.failingAreas, "area")} failing`} />
             </section>
 
-            <section className={`order-4 grid gap-3 lg:col-start-1 lg:row-start-4 lg:grid-cols-3 ${mobilePanel === "events" ? "hidden lg:grid" : ""}`}>
+            <section className={`order-4 grid gap-3 ${embedded ? "" : "lg:col-start-1 lg:row-start-4 lg:grid-cols-3"} ${!embedded && mobilePanel === "events" ? "hidden lg:grid" : ""}`}>
               <div className="rounded border border-border bg-surface p-2">
                 <p className="section-label mb-1">Changes by class and area</p>
                 {summary.areas.slice(0, 6).map((area) => {
@@ -1218,7 +1267,7 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
                           </td>
                           <td className="max-w-[9rem] truncate px-2 py-1 text-muted">{areaById.get(event.area_id)?.name ?? "—"}</td>
                           <td className="mono-nums px-2 py-1">{event.area_ha?.toFixed(2) ?? "—"}</td>
-                          <td className="px-2 py-1 capitalize">{event.tier ?? "—"}</td>
+                        <td className="px-2 py-1 capitalize">{confidenceTier(event.confidence)}</td>
                           <td className="mono-nums px-2 py-1 text-muted">{shortDate(event.last_date)}</td>
                         </tr>
                       ))}
@@ -1331,7 +1380,10 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
           settings={settings}
           canManage={canManage}
           authorityConfigured={recipients.some((r) => r.role === "authority" && r.active)}
-          onClose={() => setSelected(null)}
+          onClose={() => {
+            setSelected(null);
+            setGlobalEvent(null);
+          }}
           onChanged={() => void load()}
         />
       )}

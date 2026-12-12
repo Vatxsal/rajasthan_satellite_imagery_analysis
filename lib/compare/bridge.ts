@@ -650,7 +650,7 @@ async function syncHotspotMarkers(map: MapLibreMap): Promise<void> {
   if (markerSig !== nextSig) {
     removeHotspotMarkers();
     markerSig = nextSig;
-    events.forEach((event, index) => {
+    events.slice(0, 20).forEach((event, index) => {
       const rank = index + 1;
       const props = (event.properties ?? {}) as Record<string, unknown>;
       const centroid = props.centroid as number[] | undefined;

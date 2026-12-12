@@ -180,10 +180,10 @@ function DesktopPanel() {
       aria-hidden={collapsed}
       className={cn(
         "hidden h-full shrink-0 overflow-hidden border-r border-border bg-surface transition-[width] duration-150 ease-out lg:block",
-        collapsed ? "w-0 border-r-0" : "w-80",
+        collapsed ? "w-0 border-r-0" : "w-[400px]",
       )}
     >
-        <div className="flex h-full w-80 flex-col">
+        <div className="flex h-full w-[400px] flex-col">
           <header className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
             <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-text">{TITLES[tab]}</h2>
             <div className="flex shrink-0 items-center gap-1.5">

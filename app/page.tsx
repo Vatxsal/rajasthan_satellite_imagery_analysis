@@ -19,12 +19,16 @@ import MonitoringUnlockSync from "@/components/MonitoringUnlockSync";
 import MonitoringMapController from "@/components/monitoring/MonitoringMapController";
 import ToastStack from "@/components/ui/ToastStack";
 import { useIsDesktop } from "@/lib/hooks/useMediaQuery";
+import { useAppStore } from "@/store/useAppStore";
 
 export default function Page() {
   const isDesktop = useIsDesktop();
+  const monitoringEvent = useAppStore((s) => s.monitoringEventId);
+  const sidebarTab = useAppStore((s) => s.sidebarTab);
+  const showCompareDrawer = !(monitoringEvent && sidebarTab === "monitoring");
 
   return (
-    <div className="flex h-dvh flex-col bg-bg text-text">
+    <div className="flex h-dvh flex-col overflow-hidden bg-bg text-text">
       <TopBar />
       <div className="flex min-h-0 flex-1">
         <Rail />
@@ -39,10 +43,10 @@ export default function Page() {
           {isDesktop && <SceneStrip />}
         </main>
         {/* Desktop: resizable right-hand results panel (map keeps the majority of the viewport). */}
-        {isDesktop && <CompareDrawer />}
+        {isDesktop && showCompareDrawer && <CompareDrawer />}
       </div>
       {/* Phone: bottom sheet / tablet: right-edge drawer. */}
-      {!isDesktop && <CompareDrawer />}
+      {!isDesktop && showCompareDrawer && <CompareDrawer />}
       {/* Results outside the desktop docked strip: phone sheet / tablet drawer. */}
       <ResultsSurface />
       {/* Phone-only bottom navigation — last of the z-40 layer so it stays
