@@ -40,6 +40,7 @@ const CODE_BY_CLASS_KEY: Record<string, number> = {
   veg_gain: CLASS.vegGain,
   water_gain: CLASS.waterGain,
   water_loss: CLASS.waterLoss,
+  road_candidate: CLASS.roadCandidate,
 };
 
 /** Engine class code -> monitoring class key. */

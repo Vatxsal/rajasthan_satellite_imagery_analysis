@@ -196,6 +196,7 @@ export default function LayersPanel() {
                   ["Vegetation gain", "#16a34a"],
                   ["Water gain", "#2563eb"],
                   ["Water loss", "#eab308"],
+                  ["Possible new road", "#22d3ee"],
                 ].map(([label, color]) => (
                   <li key={label} className="flex items-center gap-1">
                     <span className="h-2 w-2 rounded-sm" style={{ background: color }} />
