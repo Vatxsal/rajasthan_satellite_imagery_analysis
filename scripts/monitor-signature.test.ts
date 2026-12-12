@@ -131,7 +131,7 @@ test("UI/API expose Why flagged, detection settings and dry-run preview", () => 
   const drawer = read("components", "monitoring", "EventDrawer.tsx");
   assert.match(drawer, /Why flagged/);
   assert.match(drawer, /not a building footprint or a/);
-  assert.match(drawer, /Urban signature/);
+  assert.match(drawer, /Spectral evidence score/);
   const dashboard = read("components", "monitoring", "MonitoringDashboard.tsx");
   assert.match(dashboard, /Advanced detection settings/);
   assert.match(dashboard, /Preview with these settings/);

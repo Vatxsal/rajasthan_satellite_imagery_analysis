@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { X } from "lucide-react";
+import { ArrowLeft, X } from "lucide-react";
 import Button from "@/components/ui/Button";
 import { cn } from "@/components/ui/cn";
 import HelpTip from "./HelpTip";
@@ -11,7 +11,8 @@ import { plainClassKey } from "@/lib/monitor/plan";
 import { chartGeometry } from "@/lib/monitor/chart";
 import { bboxFromGeometry } from "@/lib/cdse/geometry";
 import { ringToPercent } from "@/lib/monitor/evidenceGeometry";
-import { evidenceWindow, readableDate } from "@/lib/monitor/evidenceWindow";
+import { evidenceWindow } from "@/lib/monitor/evidenceWindow";
+import { confidenceTier, eventDateRange, formatMonitorDate } from "@/lib/monitor/eventDates";
 import { districtsFc, tehsilsFc } from "@/lib/data/boundaries";
 import type {
   EventObservation,
@@ -98,8 +99,7 @@ function WhyFlagged({ event }: { event: ChangeEventRow }) {
   const number = (key: string): number | null =>
     typeof evidence[key] === "number" ? (evidence[key] as number) : null;
   const score = number("score");
-  const before = typeof evidence.before_date === "string" ? evidence.before_date : event.first_date;
-  const after = typeof evidence.after_date === "string" ? evidence.after_date : event.last_date;
+  const dates = eventDateRange(event);
   return (
     <section className="rounded border border-border bg-surface-2 p-2 text-[11px]">
       <p className="section-label flex items-center gap-1">
@@ -114,14 +114,21 @@ function WhyFlagged({ event }: { event: ChangeEventRow }) {
         </p>
       )}
       <p className="mt-0.5 text-muted">
-        {readableDate(before)} → {readableDate(after)} · patch{" "}
+        {dates.beforeLabel} → {dates.afterLabel} · patch{" "}
         {number("patchHa")?.toFixed(2) ?? event.area_ha?.toFixed(2) ?? "—"} ha (
         {number("patchPixels") ?? "—"} px)
+      </p>
+      <p className="mt-1 text-[11px] font-semibold text-text">
+        Confidence {confidenceTier(event.confidence)} ({event.confidence ?? "—"}%)
+      </p>
+      <p className="text-[10px] leading-snug text-muted">
+        Spectral evidence score is one factor. Confidence also applies penalties for tiny patches,
+        missing radar and a change seen only once.
       </p>
       {score !== null ? (
         <>
           <div className="mt-1 flex items-center gap-2">
-            <span className="text-xs font-semibold text-text">Urban signature {score}/100</span>
+            <span className="text-xs font-semibold text-text">Spectral evidence score {score}/100</span>
             <span className="text-[10px] text-muted">{String(evidence.subLabel ?? "")}</span>
             {typeof evidence.confidenceCap === "number" && (
               <span className="rounded bg-warning/10 px-1 text-[10px] text-warning">
@@ -372,8 +379,9 @@ export default function EventDrawer({
     }
     return null;
   })();
-  const evidenceBeforeDate = evidence?.beforeDate ?? event.first_date;
-  const evidenceAfterDate = evidence?.afterDate ?? event.last_date;
+  const dates = eventDateRange(event);
+  const evidenceBeforeDate = dates.before;
+  const evidenceAfterDate = dates.after;
   const sameDate =
     Boolean(evidenceBeforeDate) &&
     Boolean(evidenceAfterDate) &&
@@ -396,24 +404,18 @@ export default function EventDrawer({
             </p>
             <details className="mt-0.5 text-[10px] text-muted">
               <summary className="cursor-pointer text-accent">
-                Compared {readableDate(
-                  ((event.evidence ?? {}) as { before_date?: string }).before_date ?? event.first_date,
-                )}{" "}
-                →{" "}
-                {readableDate(
-                  ((event.evidence ?? {}) as { after_date?: string }).after_date ?? event.last_date,
-                )}
+                Compared {dates.beforeLabel} → {dates.afterLabel}
               </summary>
               <p className="mt-0.5">
-                Scene A {readableDate(event.first_date)} · Scene B {readableDate(event.last_date)} ·
-                confidence {event.confidence ?? "—"}% ({event.tier ?? "—"}) · times seen{" "}
+                Scene A {dates.beforeLabel} · Scene B {dates.afterLabel} ·
+                confidence {event.confidence ?? "—"}% ({confidenceTier(event.confidence)}) · times seen{" "}
                 {event.observations} · persisted {event.persisted ? "yes" : "no"}
               </p>
               <p>Run {event.last_run_id ?? "—"} · analysed at 10 m per pixel</p>
             </details>
           </div>
-          <Button variant="ghost" size="icon" aria-label="Close event" onClick={onClose}>
-            <X size={14} />
+          <Button variant="ghost" size="sm" aria-label="Back" onClick={onClose} className="gap-1">
+            <ArrowLeft size={14} /> Back
           </Button>
         </div>
 
@@ -426,13 +428,13 @@ export default function EventDrawer({
             <div className="relative overflow-hidden rounded border border-border">
               <img
                 src={evidence.afterUrl}
-                alt={"After " + readableDate(evidence.afterDate)}
+                alt={"After " + dates.afterLabel}
                 className="h-48 w-full object-cover"
                 onError={() => setImageFailed(true)}
               />
               <img
                 src={evidence.beforeUrl}
-                alt={"Before " + readableDate(evidence.beforeDate)}
+                alt={"Before " + dates.beforeLabel}
                 className="absolute inset-0 h-48 w-full object-cover"
                 style={{ clipPath: "inset(0 " + (100 - split) + "% 0 0)" }}
                 onError={() => setImageFailed(true)}
@@ -456,10 +458,10 @@ export default function EventDrawer({
                 );
               })()}
               <div className="absolute left-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white">
-                Before · {readableDate(evidence.beforeDate)}
+                Before · {dates.beforeLabel}
               </div>
               <div className="absolute right-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white">
-                After · {readableDate(evidence.afterDate)}
+                After · {dates.afterLabel}
               </div>
               <input
                 type="range"
@@ -535,17 +537,17 @@ export default function EventDrawer({
                 Confidence <HelpTip term="confidence" />
               </p>
               <p className="text-text">
-                {event.tier ?? "—"}
+                {confidenceTier(event.confidence)}
                 {event.confidence !== null ? ` (${event.confidence}%)` : ""}
               </p>
             </div>
             <div className="rounded border border-border px-2 py-1">
               <p className="text-[10px] uppercase tracking-wide text-muted">First detected</p>
-              <p className="text-text">{event.first_date ?? event.first_detected_at.slice(0, 10)}</p>
+              <p className="text-text">{formatMonitorDate(event.first_date)}</p>
             </div>
             <div className="rounded border border-border px-2 py-1">
               <p className="text-[10px] uppercase tracking-wide text-muted">Last seen</p>
-              <p className="text-text">{event.last_date ?? "—"}</p>
+              <p className="text-text">{formatMonitorDate(event.last_date)}</p>
             </div>
             <div className="rounded border border-border px-2 py-1">
               <p className="flex items-center text-[10px] uppercase tracking-wide text-muted">

@@ -33,7 +33,12 @@ const OUT = "docs/screenshots/mobile";
     if (await got.count()) await got.click();
     else await page.keyboard.press("Escape");
     await page.waitForTimeout(500);
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    const overflow = await page.evaluate(() => Math.max(document.documentElement.scrollWidth - window.innerWidth, document.body.scrollWidth - window.innerWidth));
+    const docScroll = await page.evaluate(() => document.scrollingElement ? document.scrollingElement.scrollTop : 0);
+    if (docScroll > 0) {
+      console.log("DOCUMENT SCROLL", width, height, docScroll);
+      failures++;
+    }
     if (overflow > 1) {
       console.log("OVERFLOW", width, height, overflow);
       failures++;
