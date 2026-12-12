@@ -96,6 +96,7 @@ import { sharpenSwir } from "./sharpen";
 import type { WorldCoverPrior } from "./prior";
 import type { TerrainGrids } from "./terrain";
 import { buildPatchVectors, computeStats, type ZoneMeta } from "./stats";
+import { detectRoadCandidates } from "./roads";
 import {
   adaptiveThresholds,
   applyShift,
@@ -135,6 +136,8 @@ export interface RunCompareInput {
    *  cache-backed routes can rebuild this input and recompute statelessly. */
   areaId: string;
   sensitivity: Sensitivity;
+  /** Road-candidate preset (default balanced). */ 
+  roadPreset?: "conservative" | "balanced" | "sensitive";
   minPatchHa?: number;
   /** Phase 2 despeckle: gentle (default) = magnitude-aware component removal,
    *  legacy = the pre-Phase-2 3×3 majority passes. */
@@ -879,6 +882,62 @@ export function processCompare(
     zones,
     zoneMeta,
   );
+
+  // Road candidates: thin connected bare/built-up + vegetation-loss corridors.
+  // Uses the already-derived grids — no extra render or fetch.
+  {
+    const changeMask = new Uint8Array(classGrid.length);
+    for (let i = 0; i < classGrid.length; i++) {
+      const code = classGrid[i];
+      if (code === CLASS.bareBuilt || code === CLASS.vegLoss) changeMask[i] = 1;
+    }
+    const a = idxA as unknown as { brightness?: Float32Array; bsi?: Float32Array } | null;
+    const b = idxB as unknown as { brightness?: Float32Array; bsi?: Float32Array } | null;
+    const deltaBrightness = a?.brightness && b?.brightness
+      ? Float32Array.from(a.brightness, (value, i) => (b.brightness![i] ?? 0) - value)
+      : null;
+    const deltaBsi = a?.bsi && b?.bsi
+      ? Float32Array.from(a.bsi, (value, i) => (b.bsi![i] ?? 0) - value)
+      : null;
+    const roads = detectRoadCandidates({
+      width,
+      height,
+      changeMask,
+      deltaBrightness,
+      deltaBsi,
+      pixelSizeM: grid.metersPerPixel,
+      bbox,
+    });
+    for (const road of roads) {
+      const coords = road.polygon.coordinates.flat(2) as unknown as [number, number][];
+      const xs = coords.map((c) => c[0] ?? 0);
+      const ys = coords.map((c) => c[1] ?? 0);
+      const bboxRoad: [number, number, number, number] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      patchVectors.features.push({
+        type: "Feature",
+        geometry: road.polygon,
+        properties: {
+          classCode: CLASS.roadCandidate,
+          label: 0,
+          centroid: road.center,
+          bbox: bboxRoad,
+          areaHa: road.areaHa,
+          confidence: road.confidence >= 75 ? "high" : road.confidence >= 55 ? "medium" : "low",
+          confidencePct: road.confidence,
+          subLabel: road.contextLabel,
+          road: {
+            length_m: road.lengthM,
+            mean_width_m: road.meanWidthM,
+            elongation: road.elongation,
+            straightness: road.straightness,
+            junctions_per_500m: road.junctionsPer500m,
+            context: road.context,
+            centerline: road.centerline,
+          },
+        },
+      });
+    }
+  }
   // Explainable urban-signature metrics per kept patch (default weights here;
   // the monitoring pipeline can rescore with per-area weights).
   if (signatureBands) {

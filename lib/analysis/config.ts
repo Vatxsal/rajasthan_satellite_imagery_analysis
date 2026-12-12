@@ -207,6 +207,7 @@ export const CLASS = {
   waterGain: 4,
   waterLoss: 5,
   masked: 6,
+  roadCandidate: 7,
   /** Outside the selected polygon — transparent, never counted. */
   outside: 255,
 } as const;
@@ -229,6 +230,7 @@ export const CLASS_DEFS: readonly ClassDef[] = [
   { code: CLASS.bareBuilt, label: "Bare / built-up increase", color: [170, 70, 190], change: true },
   { code: CLASS.noChange, label: "No change", color: [0, 0, 0], change: false },
   { code: CLASS.masked, label: "Masked (clouds / no data)", color: [165, 165, 165], change: false },
+  { code: CLASS.roadCandidate, label: "Possible new road", color: [34, 211, 238], change: true },
 ];
 
 export const CLASS_BY_CODE: Record<number, ClassDef> = Object.fromEntries(

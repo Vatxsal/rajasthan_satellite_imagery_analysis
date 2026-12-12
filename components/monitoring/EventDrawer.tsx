@@ -91,6 +91,30 @@ const FACTOR_HELP: Record<string, keyof typeof GLOSSARY> = {
   seen: "timesSeen",
 };
 
+function RoadEvidence({ event }: { event: ChangeEventRow }) {
+  const road = (event.evidence ?? {}).road as Record<string, unknown> | undefined;
+  if (!road) return null;
+  const n = (key: string) => Number(road[key] ?? 0);
+  return (
+    <section className="rounded border border-border bg-surface-2 p-2 text-[11px]">
+      <p className="section-label">Road evidence</p>
+      <div className="mt-1 grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px] text-muted">
+        <span>Length <b className="text-text">{(n("length_m") / 1000).toFixed(2)} km</b></span>
+        <span>Mean width <b className="text-text">{n("mean_width_m").toFixed(1)} m</b></span>
+        <span>Straightness <b className="text-text">{n("straightness").toFixed(2)}</b></span>
+        <span>Junctions / 500 m <b className="text-text">{n("junctions_per_500m").toFixed(1)}</b></span>
+        <span>Elongation <b className="text-text">{n("elongation").toFixed(1)}</b></span>
+        <span>Context <b className="text-text">{String(road.context ?? "unavailable")}</b></span>
+      </div>
+      <p className="mt-1 text-[10px] text-muted">
+        Context compares the centreline with OpenStreetMap roads, canals and railways. A match
+        means widening/resurfacing; canals/rail are excluded. At 10 m narrow village roads are
+        invisible and tracks or field boundaries can look similar. Context (c) OpenStreetMap contributors (ODbL).
+      </p>
+    </section>
+  );
+}
+
 function WhyFlagged({ event }: { event: ChangeEventRow }) {
   const evidence = (event.evidence ?? {}) as Record<string, unknown>;
   const factors = Array.isArray(evidence.factors)
@@ -422,6 +446,7 @@ export default function EventDrawer({
         <div className="flex flex-col gap-4 p-4">
           {error && <p className="rounded border border-danger/30 bg-danger/10 px-2 py-1 text-[11px] text-danger">{error}</p>}
 
+          <RoadEvidence event={event} />
           <WhyFlagged event={event} />
 
           {evidence && !imageFailed && !sameDate ? (
