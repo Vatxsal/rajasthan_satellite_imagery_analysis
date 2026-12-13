@@ -14,6 +14,7 @@ import { cn } from "@/components/ui/cn";
 import { useCan, useSession } from "@/store/useSession";
 import { useDrawStore } from "@/store/useDrawStore";
 import { useAppStore } from "@/store/useAppStore";
+import { usePathname } from "next/navigation";
 import { useCompareStore } from "@/store/useCompareStore";
 import * as turf from "@turf/turf";
 import { suggestWindows, type SuggestedWindow } from "@/lib/monitor/suggestWindows";
@@ -133,6 +134,8 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export default function MonitoringDashboard({ embedded = false }: { embedded?: boolean }) {
+  const pathname = usePathname();
+  const urbanOnly = Boolean(pathname?.startsWith("/urban"));
   const canView = useCan("monitor.view");
   const canManage = useCan("monitor.manage");
   const canUploadVhr = useCan("vhr.upload");
@@ -235,7 +238,7 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
         api<Summary>("/api/monitor/summary"),
         api<{ items: AlertRecipient[] }>("/api/monitor/recipients"),
       ]);
-      setSummary(summaryBody);
+      setSummary(urbanOnly ? { ...summaryBody, events: summaryBody.events.filter((event) => event.class === "builtup_increase" || event.class === "road_candidate") } : summaryBody);
       setRecipients(recipientBody.items);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't load monitoring data.");

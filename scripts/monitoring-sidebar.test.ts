@@ -35,12 +35,12 @@ test("monitoring class colours and unlock/routing contracts are present", () => 
   assert.equal(CLASS_COLORS.builtup_increase, "#c026d3");
   assert.equal(CLASS_COLORS.veg_loss, "#f97316");
   const rail = readFileSync(join(process.cwd(), "components", "shell", "Rail.tsx"), "utf8");
-  assert.match(rail, /Compare two dates to unlock urban monitoring/);
-  assert.match(rail, /Available with an SSO ID/);
+  assert.match(rail, /Back to main map/);
+  assert.match(rail, /available with an SSO ID/i);
   const page = readFileSync(join(process.cwd(), "app", "monitoring", "page.tsx"), "utf8");
-  assert.match(page, /panel=monitoring/);
+  assert.match(page, /\/urban/);
   const emails = readFileSync(join(process.cwd(), "lib", "monitor", "emails.ts"), "utf8");
-  assert.match(emails, /\/\?panel=monitoring/);
+  assert.match(emails, /\/urban/);
   const run = readFileSync(join(process.cwd(), "lib", "monitor", "run.ts"), "utf8");
   assert.match(run, /options\.dateA \? \{\} : \{ last_scene_date/);
   const engine = readFileSync(join(process.cwd(), "lib", "monitor", "engine.ts"), "utf8");

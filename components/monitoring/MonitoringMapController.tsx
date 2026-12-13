@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { getMainMap } from "@/lib/compare/bridge";
 import { CLASS_COLORS, CONFIDENCE_COLORS, STATUS_COLORS, statusOutline } from "@/lib/monitor/style";
@@ -35,6 +36,8 @@ function eventColor(event: ChangeEventRow, mode: "class" | "status" | "confidenc
 }
 
 export default function MonitoringMapController() {
+  const pathname = usePathname();
+  const urban = Boolean(pathname?.startsWith("/urban"));
   const canView = useCan("monitor.view");
   const unlocked = useAppStore((s) => s.monitoringUnlocked);
   const visible = useAppStore((s) => s.monitoringMapVisible);
@@ -47,7 +50,7 @@ export default function MonitoringMapController() {
   const mapRef = useRef<MapLibreMap | null>(null);
 
   useEffect(() => {
-    if (!canView || !unlocked) return;
+    if (!urban || !canView || !unlocked) return;
     let cancelled = false;
     const load = async () => {
       try {
@@ -55,7 +58,10 @@ export default function MonitoringMapController() {
         if (!response.ok) return;
         const body = (await response.json()) as { events?: ChangeEventRow[]; areas?: WatchArea[]; counts?: { newEvents?: number } };
         if (cancelled) return;
-        dataRef.current = { events: body.events ?? [], areas: body.areas ?? [] };
+        dataRef.current = {
+          events: (body.events ?? []).filter((event) => event.class === "builtup_increase" || event.class === "road_candidate"),
+          areas: (body.areas ?? []).filter((area) => area.kind !== "analysis" || true),
+        };
         setCount(body.counts?.newEvents ?? 0);
         const map = mapRef.current;
         if (map) apply(map);
@@ -69,10 +75,10 @@ export default function MonitoringMapController() {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [canView, unlocked, setCount]);
+  }, [urban, canView, unlocked, setCount]);
 
   useEffect(() => {
-    if (!canView) return;
+    if (!urban || !canView) return;
     let disposed = false;
     const attach = (): void => {
       const map = getMainMap();
@@ -126,7 +132,7 @@ export default function MonitoringMapController() {
       };
     }
     return () => { disposed = true; };
-  }, [canView, setSelected, setTab]);
+  }, [urban, canView, setSelected, setTab]);
 
   useEffect(() => {
     const map = mapRef.current;
