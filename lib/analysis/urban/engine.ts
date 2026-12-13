@@ -1,7 +1,7 @@
 /** Urban-only change engine: new construction and new roads. */
 export interface UrbanBands {
   b02: Float32Array; b03: Float32Array; b04: Float32Array;
-  b08: Float32Array; b11: Float32Array; b12: Float32Array;
+  b08: Float32Array; b11: Float32Array; b12?: Float32Array;
 }
 export interface UrbanPairInput {
   a: UrbanBands; b: UrbanBands;
@@ -37,6 +37,7 @@ export function mndwi(b: UrbanBands, i: number): number {
   return g + s === 0 ? 0 : (g - s) / (g + s);
 }
 export function ui(b: UrbanBands, i: number): number {
+  if (!b.b12) return 0;
   const s = index(b.b12, i), n = index(b.b08, i);
   return s + n === 0 ? 0 : (s - n) / (s + n);
 }
@@ -133,7 +134,7 @@ export function runUrbanEngine(input: UrbanPairInput): UrbanResult {
     dNdvi: Math.max(URBAN_FLOORS.dNdvi, k * 1.4826 * mad(dNdvi)),
     brightnessRise: Math.max(URBAN_FLOORS.brightnessRise, k * 1.4826 * mad(dBright)),
     dBsi: Math.max(URBAN_FLOORS.dBsi, k * 1.4826 * mad(dBsi)),
-    dUi: Math.max(URBAN_FLOORS.dUi, k * 1.4826 * mad(dUi)),
+    dUi: input.a.b12 && input.b.b12 ? Math.max(URBAN_FLOORS.dUi, k * 1.4826 * mad(dUi)) : Number.POSITIVE_INFINITY,
   };
   Object.assign(thresholds, input.thresholds ?? {});
   const excluded = { harvest: 0, receding_water: 0, brightness_drop: 0, still_vegetated: 0 };

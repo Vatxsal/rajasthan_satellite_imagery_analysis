@@ -5,7 +5,7 @@ import * as turf from "@turf/turf";
 import { readJsonBody, errorResponse } from "@/lib/server/api";
 import { isMonitorError, requireMonitor } from "@/lib/monitor/api";
 import { buildProcessRequest, fetchAnalysisRaster } from "@/lib/analysis/fetch";
-import { URBAN_EVALSCRIPT } from "@/lib/analysis/urban/evalscript";
+import { urbanEvalscript } from "@/lib/analysis/urban/evalscript";
 import { runUrbanEngine, type UrbanBands } from "@/lib/analysis/urban/engine";
 import { makeAnalysisGrid, nativeLongSidePx } from "@/lib/analysis/grid";
 import { PROCESS_MAX_OUTPUT_PX } from "@/lib/cdse/geometry";
@@ -27,19 +27,22 @@ const schema = z.object({
   preset: z.enum(["conservative", "balanced", "sensitive"]).default("balanced"),
 });
 
-async function readUrbanRaster(buffer: Buffer, width: number, height: number) {
+async function readUrbanRaster(buffer: Buffer, width: number, height: number, sharpen: boolean) {
   const tiff = await fromArrayBuffer(buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer);
   const image = await tiff.getImage();
   const raw = (await image.readRasters({ interleave: true })) as ArrayLike<number>;
   const bands = image.getSamplesPerPixel();
-  const out = Array.from({ length: 8 }, () => new Float32Array(width * height));
-  for (let i = 0; i < width * height; i++) {
-    for (let band = 0; band < 8; band++) out[band]![i] = Number(raw[i * bands + band] ?? 0);
-  }
+  const n = width * height;
+  const band = (index: number) => Float32Array.from({ length: n }, (_, i) => Number(raw[i * bands + index] ?? 0) / 10000);
+  const scl = Uint8Array.from({ length: n }, (_, i) => Math.round(Number(raw[i * bands + (sharpen ? 6 : 5)] ?? 0)));
+  const valid = Uint8Array.from({ length: n }, (_, i) => (Number(raw[i * bands + (sharpen ? 7 : 6)] ?? 0) > 0 ? 1 : 0));
   return {
-    a: { b02: out[0]!, b03: out[1]!, b04: out[2]!, b08: out[3]!, b11: out[4]!, b12: out[5]! } as UrbanBands,
-    scl: Uint8Array.from(out[6]!, (v) => Math.round(v)),
-    valid: Uint8Array.from(out[7]!, (v) => (v > 0 ? 1 : 0)),
+    a: {
+      b02: band(0), b03: band(1), b04: band(2), b08: band(3), b11: band(4),
+      ...(sharpen ? { b12: band(5) } : {}),
+    } as UrbanBands,
+    scl,
+    valid,
   };
 }
 
@@ -56,27 +59,34 @@ export async function POST(request: Request): Promise<Response> {
     const width = Math.max(1, Math.round(aspect >= 1 ? longSide : longSide * aspect));
     const height = Math.max(1, Math.round(aspect >= 1 ? longSide / aspect : longSide));
     const grid = makeAnalysisGrid(bbox, width, height);
-    if ((area.area_km2 ?? 0) > 100) {
-      return NextResponse.json({ code: "AREA_TOO_LARGE", message: "Urban analysis works on areas up to 100 km2." }, { status: 400 });
+    const maxArea = access.env.URBAN_MAX_AREA_KM2 ?? 300;
+    const sideKm = Math.max(
+      (grid.bbox[2] - grid.bbox[0]) * 111.32 * Math.cos((((grid.bbox[1] + grid.bbox[3]) / 2) * Math.PI) / 180),
+      (grid.bbox[3] - grid.bbox[1]) * 110.57,
+    );
+    if ((area.area_km2 ?? 0) > maxArea || sideKm > 25) {
+      return NextResponse.json({ code: "AREA_TOO_LARGE", message: `Urban analysis works on areas up to ${maxArea} km2 with bbox sides up to 25 km.` }, { status: 400 });
     }
-    const puEstimate = estimateAnalysisPu({ width, height, inputBands: 8, float: true, samples: 1 });
+    const sharpen = access.env.SHARPEN_SWIR;
+    const inputBands = sharpen ? 8 : 7;
+    const puEstimate = estimateAnalysisPu({ width, height, inputBands, float: false, samples: 1 });
     const leased = await access.store.acquireLease(area.id, new Date());
     if (!leased) return NextResponse.json({ code: "ALREADY_RUNNING", message: "This area is already being analysed." }, { status: 409 });
     const run = await access.store.createRun(area.id, "manual", "fetch");
     try {
-      const evalscript = URBAN_EVALSCRIPT;
-      const data = [{ type: "sentinel-2-l2a", dataFilter: { timeRange: { from: `${input.dateA}T00:00:00Z`, to: `${input.dateA}T23:59:59Z` }, maxCloudCoverage: 100 } }];
+      const evalscript = urbanEvalscript(sharpen);
+      const data = [{ type: "sentinel-2-l2a", dataFilter: { timeRange: { from: `${input.dateA}T00:00:00Z`, to: `${input.dateA}T23:59:59Z` }, maxCloudCoverage: 100, mosaickingOrder: "simple" } }];
       const [bufA, bufB] = await Promise.all([
         fetchAnalysisRaster({ geometry: area.geometry as never, size: { width, height }, body: buildProcessRequest({ geometry: area.geometry as never, evalscript, size: { width, height }, data }) }),
         fetchAnalysisRaster({ geometry: area.geometry as never, size: { width, height }, body: buildProcessRequest({
           geometry: area.geometry as never,
           evalscript,
           size: { width, height },
-          data: [{ type: "sentinel-2-l2a", dataFilter: { timeRange: { from: `${input.dateB}T00:00:00Z`, to: `${input.dateB}T23:59:59Z` }, maxCloudCoverage: 100 } }],
+          data: [{ type: "sentinel-2-l2a", dataFilter: { timeRange: { from: `${input.dateB}T00:00:00Z`, to: `${input.dateB}T23:59:59Z` }, maxCloudCoverage: 100, mosaickingOrder: "simple" } }],
         }) }),
       ]);
       await access.store.updateRun(run.id, { stage: "analyse", date_a: input.dateA, date_b: input.dateB });
-      const [a, b] = await Promise.all([readUrbanRaster(bufA, width, height), readUrbanRaster(bufB, width, height)]);
+      const [a, b] = await Promise.all([readUrbanRaster(bufA, width, height, sharpen), readUrbanRaster(bufB, width, height, sharpen)]);
       const prior = access.env.WORLDCOVER_ENABLED
         ? await fetchWorldCoverPrior({ bbox, width, height, pxLon: grid.pxLon, pxLat: grid.pxLat }, await defaultWorldCoverDeps())
         : null;
@@ -115,7 +125,7 @@ export async function POST(request: Request): Promise<Response> {
       }
       await access.store.updateRun(run.id, { stage: "saving" });
       const batch = await writeAreaEvents({ store: access.store, run, areaId: area.id, dateA: input.dateA, dateB: input.dateB, candidates, maxEvents: 500, deadlineAt: Date.now() + 240_000, clock: () => Date.now(), baseStats: { renders_used: 2 } });
-      await access.store.updateRun(run.id, { status: "succeeded", stage: "done", date_a: input.dateA, date_b: input.dateB, analysed_pct: result.validPct, events_new: batch.newCount, events_seen: batch.seenCount, stats: { renders_used: 2, urban: true, excluded: result.excluded }, finished_at: new Date().toISOString() });
+      await access.store.updateRun(run.id, { status: "succeeded", stage: "done", date_a: input.dateA, date_b: input.dateB, analysed_pct: result.validPct, events_new: batch.newCount, events_seen: batch.seenCount, stats: { renders_used: 2, pu: puEstimate, urban: true, excluded: result.excluded, source: "cdse" }, finished_at: new Date().toISOString() });
       await access.store.updateArea(area.id, { last_run_at: new Date().toISOString(), running_since: null });
       await access.store.releaseArea(area.id).catch(() => undefined);
       const roadsKm = roadCandidates.reduce((sum, entry) => sum + entry.road.lengthM, 0) / 1000;
@@ -124,6 +134,7 @@ export async function POST(request: Request): Promise<Response> {
         runId: run.id,
         dates: { dateA: input.dateA, dateB: input.dateB },
         puEstimate,
+        puPerRequest: puEstimate / 2,
         validPct: result.validPct,
         construction: { count: construction.length, ha: construction.reduce((sum, candidate) => sum + candidate.areaHa, 0) },
         roads: { count: roadCandidates.length, km: roadsKm },
