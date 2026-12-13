@@ -117,6 +117,7 @@ test("migratePreferences: defaults, safe sections, unknown versions", () => {
   assert.deepEqual(Object.keys(stored).sort(), [
     "appearance",
     "change",
+    "layout",
     "map",
     "reports",
     "units",

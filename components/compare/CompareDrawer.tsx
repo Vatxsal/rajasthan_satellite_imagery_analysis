@@ -1,13 +1,14 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import { BarChart3, Crosshair, Download, Flame, Layers3, Loader2, Mail, MoveHorizontal, Sparkles, X } from "lucide-react";
 import Button from "@/components/ui/Button";
 import Segmented from "@/components/ui/Segmented";
 import Slider from "@/components/ui/Slider";
 import FeatureLock, { useLocked } from "@/components/ui/FeatureLock";
+import SharedPanelResizeHandle from "@/components/ui/PanelResizeHandle";
 import { cn } from "@/components/ui/cn";
 import { downloadOverlayFile } from "@/lib/compare/export";
 import { focusChangeBbox } from "@/lib/compare/bridge";
@@ -108,7 +109,7 @@ export default function CompareDrawer() {
         className="@container relative z-40 flex shrink-0 flex-col border-l border-border bg-surface"
         style={{ width: panelWidth }}
       >
-        <PanelResizeHandle width={panelWidth} onResize={setPanelWidth} />
+        <SharedPanelResizeHandle value={panelWidth} min={PANEL_WIDTH_MIN} max={PANEL_WIDTH_MAX} defaultValue={420} edge="left" cssVar="--right-panel-w" label="Resize change detection panel" onCommit={setPanelWidth} />
         <DrawerHeader metadata={metadata} />
         <DrawerBody tab={tab} running={running} />
       </aside>
@@ -247,65 +248,6 @@ function DrawerBody({ tab, running }: { tab: CompareTab; running: boolean }) {
 }
 
 /** Left-edge drag + keyboard handle for the desktop results panel. */
-function PanelResizeHandle({
-  width,
-  onResize,
-}: {
-  width: number;
-  onResize: (value: number) => void;
-}) {
-  const startRef = useRef<{ x: number; width: number } | null>(null);
-
-  const startDrag = (event: React.PointerEvent<HTMLDivElement>): void => {
-    event.preventDefault();
-    startRef.current = { x: event.clientX, width };
-    const onMove = (moveEvent: PointerEvent): void => {
-      const start = startRef.current;
-      if (!start) return;
-      onResize(start.width - (moveEvent.clientX - start.x));
-    };
-    const onUp = (): void => {
-      startRef.current = null;
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-  };
-
-  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
-    const step = event.shiftKey ? 40 : 16;
-    if (event.key === "ArrowLeft") {
-      event.preventDefault();
-      onResize(width + step);
-    } else if (event.key === "ArrowRight") {
-      event.preventDefault();
-      onResize(width - step);
-    } else if (event.key === "Home") {
-      event.preventDefault();
-      onResize(PANEL_WIDTH_MAX);
-    } else if (event.key === "End") {
-      event.preventDefault();
-      onResize(PANEL_WIDTH_MIN);
-    }
-  };
-
-  return (
-    <div
-      role="separator"
-      aria-orientation="vertical"
-      aria-label="Resize change detection panel"
-      tabIndex={0}
-      onPointerDown={startDrag}
-      onKeyDown={onKeyDown}
-      className="absolute inset-y-0 -left-1 z-10 w-2 cursor-ew-resize focus:outline-none"
-      title="Drag to resize (← / → also works)"
-    >
-      <span className="absolute inset-y-2 left-1/2 w-px -translate-x-1/2 bg-border" />
-    </div>
-  );
-}
-
 function SwipeHelp() {
   const dateA = useCompareStore((s) => s.dateA);
   const dateB = useCompareStore((s) => s.dateB);
