@@ -8,6 +8,7 @@ export const CLASS_COLORS: Record<string, string> = {
   veg_gain: "#16a34a",
   water_gain: "#2563eb",
   water_loss: "#eab308",
+  road_candidate: "#22d3ee",
 };
 
 export const STATUS_COLORS: Record<string, string> = {

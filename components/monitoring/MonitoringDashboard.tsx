@@ -530,7 +530,7 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
           {!embedded && (
           <span className="text-[11px] text-muted">
             Last cron {formatDate(summary?.lastCronAt)}
-            {summary?.lastCronStatus ? `  b7 ${summary.lastCronStatus}` : ""}
+            {summary?.lastCronStatus ? ` · ${summary.lastCronStatus}` : ""}
           </span>
           )}
           <div className={embedded ? "flex w-full flex-col gap-1" : "ml-auto flex items-center gap-2"}>
@@ -997,7 +997,12 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
                                       className="text-left text-accent underline"
                                       onClick={() => setSelected(eventId)}
                                     >
-                                      {plainClassKey(event.class)} · {event.area_ha?.toFixed(2) ?? "—"} ha
+                                      {plainClassKey(event.class)}
+                              {event.class === "road_candidate" && (
+                                <span className="text-[10px] text-muted">
+                                  � {(Number(((event.evidence ?? {}).road as { length_m?: number } | undefined)?.length_m ?? 0) / 1000).toFixed(1)} km
+                                </span>
+                              )} · {event.area_ha?.toFixed(2) ?? "—"} ha
                                     </button>
                                   </li>
                                 );
@@ -1262,6 +1267,11 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
                                 style={{ backgroundColor: CLASS_COLORS[event.class] ?? "#c026d3" }}
                               />
                               {plainClassKey(event.class)}
+                              {event.class === "road_candidate" && (
+                                <span className="text-[10px] text-muted">
+                                  � {(Number(((event.evidence ?? {}).road as { length_m?: number } | undefined)?.length_m ?? 0) / 1000).toFixed(1)} km
+                                </span>
+                              )}
                             </span>
                             <span className="ml-1 text-[10px] text-muted">{STATUS_LABEL[event.status] ?? event.status}</span>
                           </td>

@@ -25,6 +25,13 @@ export const detectionSettingsSchema = z
     minEventHa: z.number().min(0.01).max(100).default(0.01),
     requirePersistence: z.boolean().default(false),
     weights: weightSchema.partial().optional(),
+    roadPreset: z.enum(["conservative", "balanced", "sensitive"]).default("balanced"),
+    roadMinLengthM: z.number().min(150).max(1000).default(250),
+    roadMinWidthM: z.number().min(4).max(30).default(8),
+    roadMaxWidthM: z.number().min(20).max(100).default(60),
+    roadMinElongation: z.number().min(2).max(20).default(5),
+    roadMinStraightness: z.number().min(0.3).max(1).default(0.6),
+    roadMaxJunctionsPer500m: z.number().min(0).max(10).default(3),
   })
   .strict();
 
@@ -36,6 +43,13 @@ export const DEFAULT_DETECTION_SETTINGS: DetectionSettings = {
   minConfidence: 0,
   minEventHa: 0.01,
   requirePersistence: false,
+  roadPreset: "balanced",
+  roadMinLengthM: 250,
+  roadMinWidthM: 8,
+  roadMaxWidthM: 60,
+  roadMinElongation: 5,
+  roadMinStraightness: 0.6,
+  roadMaxJunctionsPer500m: 3,
   weights: {},
 };
 

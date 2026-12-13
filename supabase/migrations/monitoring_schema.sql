@@ -53,7 +53,7 @@ create table if not exists public.watch_areas (
   constraint watch_areas_preset_check check (preset in ('low', 'medium', 'high', 'very_high', 'auto')),
   constraint watch_areas_classes_check check (
     cardinality(classes) >= 1
-    and classes <@ array['builtup_increase', 'veg_loss', 'veg_gain', 'water_gain', 'water_loss']::text[]
+    and classes <@ array['builtup_increase', 'veg_loss', 'veg_gain', 'water_gain', 'water_loss', 'road_candidate']::text[]
   ),
   constraint watch_areas_cadence_check check (cadence_days between 3 and 90),
   constraint watch_areas_baseline_check check (baseline_days between 14 and 365),

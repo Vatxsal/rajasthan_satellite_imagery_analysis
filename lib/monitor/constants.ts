@@ -29,6 +29,7 @@ export const MONITOR_CLASS_KEYS = [
   "veg_gain",
   "water_gain",
   "water_loss",
+  "road_candidate",
 ] as const;
 
 export type MonitorClassKey = (typeof MONITOR_CLASS_KEYS)[number];
@@ -113,4 +114,5 @@ export const CLASS_LABELS: Record<MonitorClassKey, string> = {
   veg_gain: "Vegetation gain",
   water_gain: "Water gain",
   water_loss: "Water loss",
+  road_candidate: "Possible new road",
 };

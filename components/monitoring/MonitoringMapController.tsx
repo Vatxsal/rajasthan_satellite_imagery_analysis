@@ -13,6 +13,7 @@ const SRC = {
   clusters: "mon-main-clusters",
   areas: "mon-main-areas",
   selected: "mon-main-selected",
+  roads: "mon-main-road-lines",
 };
 const LAYER = {
   areaFill: "mon-main-area-fill",
@@ -24,6 +25,7 @@ const LAYER = {
   fill: "mon-main-event-fill",
   line: "mon-main-event-line",
   selected: "mon-main-selected-line",
+  roads: "mon-main-road-lines-layer",
 };
 
 function eventColor(event: ChangeEventRow, mode: "class" | "status" | "confidence"): string {
@@ -247,6 +249,13 @@ export default function MonitoringMapController() {
         paint: { "line-color": ["get", "outline"], "line-width": ["get", "width"], "line-dasharray": [1, 0] },
       });
     }
+    if (!map.getSource(SRC.roads)) {
+      map.addSource(SRC.roads, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      map.addLayer({
+        id: LAYER.roads, type: "line", source: SRC.roads,
+        paint: { "line-color": "#22d3ee", "line-width": 2.5, "line-opacity": 0.95 },
+      });
+    }
     if (!map.getSource(SRC.selected)) {
       map.addSource(SRC.selected, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       map.addLayer({
@@ -287,6 +296,18 @@ export default function MonitoringMapController() {
           },
         };
       }),
+    });
+    const roadSource = map.getSource(SRC.roads) as unknown as { setData: (d: unknown) => void } | undefined;
+    roadSource?.setData({
+      type: "FeatureCollection",
+      features: events
+        .map((event) => {
+          const road = (event.evidence ?? {}).road as { centerline?: GeoJSON.LineString } | undefined;
+          return road?.centerline
+            ? { type: "Feature", geometry: road.centerline, properties: { eventId: event.id } }
+            : null;
+        })
+        .filter((feature) => feature !== null),
     });
     pointSource?.setData({
       type: "FeatureCollection",

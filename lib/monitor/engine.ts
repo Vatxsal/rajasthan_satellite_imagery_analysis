@@ -13,6 +13,7 @@ import { getServerEnv, resolveChangeRules } from "@/lib/env";
 import { toUiPreset } from "./constants";
 import { resolveDetectionSettings } from "./detectionSettings";
 import { classKeyForCode, codesForClassKeys } from "./plan";
+import { classifyRoadContext, fetchOsmContext } from "@/lib/analysis/osmRoads";
 import type { WatchArea } from "./types";
 
 export interface MonitorAnalysisResult {
@@ -82,6 +83,8 @@ export function candidatesFromArtifact(
       signature: props.signature
         ? {
             ...(props.signature as Record<string, unknown>),
+            ...(props.road ? { road: props.road } : {}),
+            ...(typeof props.subLabel === "string" ? { subLabel: props.subLabel } : {}),
             confidenceCap: areaHaValue < 0.1 ? (areaHaValue < 0.05 ? 40 : 55) : null,
           }
         : { confidenceCap: areaHaValue < 0.1 ? (areaHaValue < 0.05 ? 40 : 55) : null },
@@ -109,6 +112,7 @@ export async function runMonitorAnalysis(
       areaLevel: area.district ? "district" : "tehsil",
       areaId: area.id,
       sensitivity: (toUiPreset(area.preset) ?? "medium") as Sensitivity,
+      roadPreset: detection.roadPreset,
       minPatchHa: Math.max(area.min_patch_ha, 0.04),
       speckle,
       zones: null,
@@ -138,5 +142,36 @@ export async function runMonitorAnalysis(
     },
     (stage) => onStage?.(stage),
   );
+
+  // OSM context is best-effort: failures leave "context unavailable" and never
+  // fail the monitoring run. One request per area bbox (+200 m), cached 7 days.
+  const roadFeatures = artifact.patchVectors.features.filter(
+    (feature) => Boolean((feature.properties as { road?: unknown } | null)?.road),
+  );
+  if (roadFeatures.length > 0) {
+    const lines = await fetchOsmContext([
+      Number(area.min_lng) - 0.002,
+      Number(area.min_lat) - 0.002,
+      Number(area.max_lng) + 0.002,
+      Number(area.max_lat) + 0.002,
+    ]);
+    for (const feature of roadFeatures) {
+      const props = feature.properties as Record<string, unknown>;
+      const road = props.road as { centerline?: GeoJSON.LineString; context?: string };
+      if (!road.centerline) continue;
+      const result = classifyRoadContext(road.centerline, lines);
+      if (result.context === "canal_rail") {
+        const index = artifact.patchVectors.features.indexOf(feature);
+        if (index >= 0) artifact.patchVectors.features.splice(index, 1);
+        continue;
+      }
+      road.context = result.context;
+      props.subLabel = result.label;
+      props.confidencePct =
+        Number(props.confidencePct ?? 0) + (result.context === "new" ? 10 : result.context === "widening" ? 4 : 0);
+      props.confidence =
+        Number(props.confidencePct) >= 75 ? "high" : Number(props.confidencePct) >= 55 ? "medium" : "low";
+    }
+  }
   return { artifact, validPct: artifact.result.validPct };
 }

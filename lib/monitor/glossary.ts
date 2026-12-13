@@ -126,6 +126,11 @@ export const GLOSSARY: Record<string, GlossaryEntry> = {
     short: "Land cover before the change",
     detail: "Cropland plus a harvest month is treated as seasonal change, not construction.",
   },
+  roadCandidate: {
+    term: "Possible new road",
+    short: "A thin corridor of new bare ground or vegetation loss",
+    detail: "At 10 m only wide new roads are visible. Tracks, canals, field boundaries, power-line corridors and shadows can look similar; verify in the field.",
+  },
   vhr: {
     term: "High-resolution comparison",
     short: "Two uploaded GeoTIFFs compared pixel by pixel",
