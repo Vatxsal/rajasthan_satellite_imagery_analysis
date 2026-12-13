@@ -628,3 +628,7 @@ The separate urban page reuses the main shell in an isolated full reload: Area &
 
 Approximate zones = ceil(urban area / 81 km2). Native 10 m estimates (~2 renders/zone): ILR Amber 1,388 km2 -> 18 zones / ~3,811 PU; Tehsil Kotputli 812 km2 -> 11 zones / ~2,229 PU; Jaipur district 9,861 km2 -> 122 theoretical zones (hard-capped) / ~222 PU each.
 
+
+### Urban area limits and costs
+Urban CDSE requests use B02/B03/B04/B08/B11/SCL (+dataMask, B12 only with SHARPEN_SWIR), UINT16 reflectance x10000, SIMPLE single-day mosaicking and one sample/pixel. PU = (output pixels / 512^2) x (input bands / 3) x (float ? 2 : 1) x samples, minimum 0.005/render; an analysis is two renders. URBAN_MAX_AREA_KM2 defaults to 300 (hard cap 625) with 25 km bbox sides. Estimated CDSE costs (7 bands, UINT16, 1 sample): 100 km2 ~17.8 PU, 300 km2 ~53.5 PU, 625 km2 ~111.3 PU; with B12 add ~14%. Earth Search limits are 2,500 km2 in 625 km2 blocks when enabled via URBAN_IMAGERY_SOURCE.
+
