@@ -657,6 +657,13 @@ export async function runMonitorBatch(deps: MonitorDeps): Promise<CronSummary> {
   const startedIso = deps.now().toISOString();
   const deadlineAt = startedAt + env.MONITOR_TIME_BUDGET_SECONDS * 1000;
 
+  // Analysis zones expire after 30 days; their runs/events cascade with the area.
+  const cutoff = new Date(startedAt - 30 * 86_400_000).toISOString();
+  for (const area of await store.listAreas()) {
+    if (area.kind === "analysis" && area.created_at < cutoff) {
+      await store.deleteArea(area.id).catch(() => undefined);
+    }
+  }
   const settings = await store.getSettings();
   if (!env.MONITOR_ENABLED || !settings.monitoring_enabled) {
     await store.recordCron("ok", startedIso);

@@ -209,6 +209,10 @@ const baseSchema = z.object({
   /** Global kill switch for the monitoring cron (defaults on). */
   MONITOR_ENABLED: boolEnvDefault(true),
   MONITOR_UNLOCK_MODE: z.enum(["after_compare", "always"]).default("after_compare"),
+  URBAN_ZONE_MAX_PER_RUN: z.coerce.number().int().min(1).max(40).default(12),
+  URBAN_ZONE_HARD_MAX: z.coerce.number().int().min(1).max(100).default(40),
+  URBAN_ZONE_BUFFER_M: z.coerce.number().int().min(0).max(5000).default(1500),
+  URBAN_MAX_RENDERS_PER_DAY: z.coerce.number().int().min(0).default(120),
   /** Wall-clock budget per cron invocation; stops before the next area. */
   MONITOR_TIME_BUDGET_SECONDS: z.coerce.number().int().min(10).max(290).default(240),
   /** Areas claimed (and run) per invocation. */
@@ -300,6 +304,10 @@ export interface ServerEnv {
   CRON_SECRET?: string;
   MONITOR_ENABLED: boolean;
   MONITOR_UNLOCK_MODE?: "after_compare" | "always";
+  URBAN_ZONE_MAX_PER_RUN?: number;
+  URBAN_ZONE_HARD_MAX?: number;
+  URBAN_ZONE_BUFFER_M?: number;
+  URBAN_MAX_RENDERS_PER_DAY?: number;
   MONITOR_TIME_BUDGET_SECONDS: number;
   MONITOR_MAX_AREAS_PER_INVOCATION: number;
   MONITOR_EMAIL_DAILY_CAP: number;
