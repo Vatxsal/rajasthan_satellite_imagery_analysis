@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Activity, Bookmark, Layers, PanelLeftClose, PenTool, Radar, Ruler, SlidersHorizontal, Sprout, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import FiltersPanel from "@/components/filters/FiltersPanel";
@@ -103,12 +104,14 @@ function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 function PanelTabs() {
+  const pathname = usePathname();
+  const urban = Boolean(pathname?.startsWith("/urban"));
   const tab = useAppStore((s) => s.sidebarTab);
   const setSidebarTab = useAppStore((s) => s.setSidebarTab);
   const canStatus = useCan("system.status");
   const canMonitor = useCan("monitor.view");
   const items = TAB_ITEMS.filter((item) => {
-    if (item.id === "monitoring") return canMonitor;
+    if (item.id === "monitoring") return urban && canMonitor;
     return !item.ssoOnly || canStatus;
   });
   return (

@@ -467,7 +467,7 @@ function removeLegacyMarkerLayers(map: MapLibreMap): void {
 function syncHotspots(map: MapLibreMap): void {
   const state = useCompareStore.getState();
   const result = state.result;
-  const wanted = Boolean(result) && state.tab !== "swipe";
+  const wanted = Boolean(result) && state.tab !== "swipe" && !window.location.pathname.startsWith("/urban");
   const theme = useTheme.getState().theme;
   const outline = outlineRgb(theme);
   const hoverRank = state.hoveredHotspot ?? -1;
@@ -636,7 +636,7 @@ async function syncHotspotMarkers(map: MapLibreMap): Promise<void> {
   const seq = ++markerSyncSeq;
   const state = useCompareStore.getState();
   const result = state.result;
-  const wanted = Boolean(result) && state.tab !== "swipe";
+  const wanted = Boolean(result) && state.tab !== "swipe" && !window.location.pathname.startsWith("/urban");
   if (!wanted || !result) {
     removeHotspotMarkers();
     return;

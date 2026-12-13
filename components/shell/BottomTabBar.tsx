@@ -6,6 +6,7 @@ import { openSheet, toggleSheet } from "@/lib/sheets";
 import { useAppStore, type SheetKey } from "@/store/useAppStore";
 import { useCompareStore } from "@/store/useCompareStore";
 import { useCan } from "@/store/useSession";
+import { usePathname } from "next/navigation";
 import { cn } from "@/components/ui/cn";
 
 interface TabDef {
@@ -36,6 +37,8 @@ export default function BottomTabBar() {
   const compareOpen = useCompareStore((s) => s.drawerOpen);
   const compareReady = useCompareStore((s) => s.result !== null);
   const canMonitor = useCan("monitor.view");
+  const pathname = usePathname();
+  const urban = Boolean(pathname?.startsWith("/urban"));
   const monitorUnlocked = useAppStore((s) => s.monitoringUnlocked);
   const newEvents = useAppStore((s) => s.monitoringNewEvents);
   const pushToast = useAppStore((s) => s.pushToast);
@@ -82,7 +85,7 @@ export default function BottomTabBar() {
       className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <div className="grid h-14 grid-cols-5">
-        {TABS.map((tab) => {
+        {TABS.filter((tab) => urban || tab.label !== "Monitoring").map((tab) => {
           const active = isActive(tab);
           const disabled = (tab.key === "compare" && !compareReady) || (tab.label === "Monitoring" && (!canMonitor || !monitorUnlocked));
           const Icon = tab.Icon;
