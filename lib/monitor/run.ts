@@ -489,6 +489,7 @@ export async function runMonitorArea(
       store,
       run,
       areaId: area.id,
+      dateA: baseline.date,
       dateB: sceneB.date,
       candidates,
       maxEvents: env.MONITOR_MAX_EVENTS_PER_RUN,

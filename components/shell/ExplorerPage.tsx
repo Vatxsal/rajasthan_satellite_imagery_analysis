@@ -60,10 +60,10 @@ export default function ExplorerPage({ urban = false }: { urban?: boolean }) {
           {isDesktop && <SceneStrip />}
         </main>
         {/* Desktop: resizable right-hand results panel (map keeps the majority of the viewport). */}
-        {isDesktop && showCompareDrawer && <CompareDrawer />}
+        {!urban && isDesktop && showCompareDrawer && <CompareDrawer />}
       </div>
       {/* Phone: bottom sheet / tablet: right-edge drawer. */}
-      {!isDesktop && showCompareDrawer && <CompareDrawer />}
+      {!urban && !isDesktop && showCompareDrawer && <CompareDrawer />}
       {/* Results outside the desktop docked strip: phone sheet / tablet drawer. */}
       <ResultsSurface />
       {/* Phone-only bottom navigation — last of the z-40 layer so it stays

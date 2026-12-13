@@ -57,6 +57,7 @@ export async function writeAreaEvents(args: {
   store: MonitorStore;
   run: MonitorRun;
   areaId: string;
+  dateA: string;
   dateB: string;
   candidates: readonly CandidatePatch[];
   maxEvents: number;
@@ -64,7 +65,7 @@ export async function writeAreaEvents(args: {
   clock: () => number;
   baseStats: Record<string, unknown>;
 }): Promise<EventsBatchResult> {
-  const { store, run, areaId, dateB, candidates, maxEvents, deadlineAt, clock, baseStats } = args;
+  const { store, run, areaId, dateA, dateB, candidates, maxEvents, deadlineAt, clock, baseStats } = args;
   const timing: Record<string, number> = {};
   const runStart = clock();
   let startedAt = clock();
@@ -237,7 +238,7 @@ export async function writeAreaEvents(args: {
         notes: null,
         reviewed_by: null,
         reviewed_at: null,
-        first_date: dateB,
+        first_date: dateA,
         last_date: dateB,
         first_detected_at: new Date().toISOString(),
         last_seen_at: new Date().toISOString(),
