@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowLeft, Plus, Radar, RefreshCw } from "lucide-react";
 import Button from "@/components/ui/Button";
@@ -146,6 +146,23 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
   const [contextNote, setContextNote] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<SuggestedWindow[]>([]);
   const [addedAreaId, setAddedAreaId] = useState<string | null>(null);
+  const [zonePlan, setZonePlan] = useState<{
+    zones: Array<{ id: string; areaKm2: number; score: number; builtUpPct: number; eventCount: number; watched: boolean; pu: number; renders: number; geometry: GeoJSON.Polygon }>;
+    selected: string[];
+    totalPu: number;
+    rendersPerZone: number;
+    urbanRemaining: number;
+    dailyRemaining: number;
+    maxPerRun: number;
+    hardMax: number;
+    worldCoverAvailable: boolean;
+    message: string | null;
+  } | null>(null);
+  const [zoneSelection, setZoneSelection] = useState<Set<string>>(new Set());
+  const [zoneBusy, setZoneBusy] = useState(false);
+  const [zoneProgress, setZoneProgress] = useState<string | null>(null);
+  const [zoneSummary, setZoneSummary] = useState<string | null>(null);
+  const zoneCancel = useRef(false);
   const compareGeometry = useMemo<GeoJSON.Polygon | null>(() => {
     if (!compareResult) return null;
     const selected = ilrSel ?? tehsilSel ?? districtSel;
@@ -451,6 +468,101 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
     }
   }
 
+  async function planUrbanAnalysis(): Promise<void> {
+    if (!compareGeometry || !compareResult) return;
+    setZoneBusy(true);
+    setZoneSummary(null);
+    try {
+      const events = compareResult.events
+        .map((feature) => {
+          const props = (feature.properties ?? {}) as Record<string, unknown>;
+          const centroid = props.centroid as [number, number] | undefined;
+          if (!centroid) return null;
+          return {
+            lng: centroid[0],
+            lat: centroid[1],
+            class: String(props.class ?? ""),
+            areaHa: Number(props.areaHa ?? props.area_ha ?? 0),
+            confidence: Number(props.confidence ?? 55),
+          };
+        })
+        .filter((event): event is NonNullable<typeof event> => Boolean(event));
+      const plan = await api<NonNullable<typeof zonePlan>>("/api/monitor/zones/plan", {
+        method: "POST",
+        body: JSON.stringify({
+          name: compareResult.stats.metadata.areaName,
+          geometry: compareGeometry,
+          dateA: compareResult.stats.metadata.dateA,
+          dateB: compareResult.stats.metadata.dateB,
+          events,
+        }),
+      });
+      setZonePlan(plan);
+      setZoneSelection(new Set(plan.selected));
+      if (plan.message) setZoneSummary(plan.message);
+    } catch (caught) {
+      setZoneSummary(caught instanceof Error ? caught.message : "Could not plan analysis zones.");
+    } finally {
+      setZoneBusy(false);
+    }
+  }
+
+  async function runUrbanAnalysis(): Promise<void> {
+    if (!zonePlan || !compareResult || !compareGeometry) return;
+    const chosen = zonePlan.zones.filter((zone) => zoneSelection.has(zone.id) && !zone.watched);
+    if (!chosen.length) return;
+    setZoneBusy(true);
+    zoneCancel.current = false;
+    const date = formatMonitorDate(compareResult.stats.metadata.dateB).replace(/ /g, " ");
+    let completed = 0;
+    let events = 0;
+    let failed = 0;
+    try {
+      setZoneProgress("Creating analysis zones");
+      const created = await api<{ groupId: string; areas: Array<{ id: string }> }>("/api/monitor/zones", {
+        method: "POST",
+        body: JSON.stringify({
+          sourceLabel: compareResult.stats.metadata.areaName,
+          zones: chosen.map((zone, index) => ({
+            name: `${compareResult.stats.metadata.areaName} - zone ${index + 1} - ${date}`,
+            geometry: zone.geometry,
+            areaKm2: zone.areaKm2,
+          })),
+        }),
+      });
+      for (let i = 0; i < created.areas.length; i++) {
+        if (zoneCancel.current) break;
+        setZoneProgress(`Zone ${i + 1} of ${created.areas.length}: fetching scenes / analysing / roads / saving`);
+        try {
+          const result = await api<{ newEvents?: number; status?: string }>(
+            `/api/monitor/areas/${created.areas[i]!.id}/run`,
+            {
+              method: "POST",
+              body: JSON.stringify({
+                dateA: compareResult.stats.metadata.dateA,
+                dateB: compareResult.stats.metadata.dateB,
+              }),
+            },
+          );
+          if (result.status === "succeeded") {
+            completed++;
+            events += result.newEvents ?? 0;
+          } else failed++;
+        } catch {
+          failed++;
+        }
+      }
+      setZoneSummary(`${completed} zone(s) completed, ${events} events, ${failed} failed.`);
+      setZonePlan(null);
+      await load();
+    } catch (caught) {
+      setZoneSummary(caught instanceof Error ? caught.message : "Urban analysis failed.");
+    } finally {
+      setZoneBusy(false);
+      setZoneProgress(null);
+    }
+  }
+
   async function watchComparison(): Promise<void> {
     if (!compareGeometry) return;
     await addWatchArea(compareGeometry, `${compareResult?.stats.metadata.areaName ?? "Compared area"} watch`);
@@ -707,6 +819,59 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
                     Analyse now with these dates
                   </Button>
                 )}
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="h-7 justify-center text-[10px]"
+                  disabled={zoneBusy}
+                  onClick={() => void planUrbanAnalysis()}
+                >
+                  Run urban monitoring
+                </Button>
+                {zoneProgress && <p className="text-[10px] text-accent">{zoneProgress}</p>}
+                {zonePlan && (
+                  <div className="rounded border border-border bg-surface-2 p-1.5">
+                    <p className="text-[10px] text-muted">
+                      {zonePlan.worldCoverAvailable ? "WorldCover + comparison events" : "Comparison events only (WorldCover unavailable)"} · {zonePlan.urbanRemaining} renders left today
+                    </p>
+                    <div className="mt-1 max-h-48 overflow-y-auto">
+                      {zonePlan.zones.slice(0, zonePlan.hardMax).map((zone, index) => {
+                        const checked = zoneSelection.has(zone.id);
+                        return (
+                          <label key={zone.id} className="flex items-center gap-1 border-b border-border py-1 text-[10px] last:border-0">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              disabled={zone.watched}
+                              onChange={() => setZoneSelection((current) => {
+                                const next = new Set(current);
+                                if (next.has(zone.id)) next.delete(zone.id); else next.add(zone.id);
+                                return next;
+                              })}
+                            />
+                            <span className="min-w-0 flex-1 truncate">
+                              Zone {index + 1} · {zone.areaKm2} km² · score {zone.score} · {zone.eventCount} events · {zone.pu} PU
+                              {zone.watched ? " · Already watched" : ""}
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                    <p className="mt-1 text-[10px] text-muted">
+                      Selected {zoneSelection.size} · about {zonePlan.zones.filter((z) => zoneSelection.has(z.id)).reduce((sum, z) => sum + z.pu, 0)} PU · {zonePlan.rendersPerZone} renders/zone.
+                      {zoneSelection.size > zonePlan.maxPerRun ? " More zones cost more. Each zone is about two renders." : ""}
+                    </p>
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      <Button size="sm" className="h-6 text-[9px]" disabled={zoneBusy || !zoneSelection.size} onClick={() => void runUrbanAnalysis()}>
+                        Run {zoneSelection.size} zones
+                      </Button>
+                      <Button size="sm" variant="ghost" className="h-6 text-[9px]" onClick={() => setZoneSelection(new Set(zonePlan.zones.slice(0, 5).map((z) => z.id)))}>Select top 5</Button>
+                      <Button size="sm" variant="ghost" className="h-6 text-[9px]" onClick={() => setZoneSelection(new Set(zonePlan.zones.slice(0, zonePlan.hardMax).filter((z) => !z.watched).map((z) => z.id)))}>Select all</Button>
+                      <Button size="sm" variant="ghost" className="h-6 text-[9px]" onClick={() => setZonePlan(null)}>Cancel</Button>
+                    </div>
+                  </div>
+                )}
+                {zoneSummary && <p className="text-[10px] text-muted">{zoneSummary}</p>}
                 {contextNote && <p className="text-[10px] text-muted">{contextNote}</p>}
               </div>
             )}

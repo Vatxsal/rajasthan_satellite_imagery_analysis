@@ -48,6 +48,9 @@ export interface WatchArea {
   consecutive_failures: number;
   /** Per-area detection overrides (jsonb; defaults when missing). */
   detection_settings?: Record<string, unknown> | null;
+  kind?: "watch" | "analysis";
+  analysis_group?: string | null;
+  source_label?: string | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;
