@@ -443,6 +443,11 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
     }
   };
 
+  const selectEvent = (id: string): void => {
+    setSelected(id);
+    setGlobalEvent(id);
+  };
+
   async function addWatchArea(geometry: GeoJSON.Polygon, name: string): Promise<string | null> {
     setContextBusy("add");
     setContextNote(null);
@@ -1121,7 +1126,7 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
                   selectedEventId={selected}
                   selectedArea={selectedArea}
                   imageryDate={imageryDate}
-                  onSelectEvent={setSelected}
+                  onSelectEvent={selectEvent}
                   onSelectArea={setSelectedAreaId}
                   onCompareDates={() => setCompareOpen(true)}
                 />
@@ -1163,7 +1168,7 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
                                     <button
                                       type="button"
                                       className="text-left text-accent underline"
-                                      onClick={() => setSelected(eventId)}
+                                      onClick={() => selectEvent(eventId)}
                                     >
                                       {plainClassKey(event.class)}
                               {event.class === "road_candidate" && (
@@ -1408,9 +1413,9 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
                           key={event.id}
                           tabIndex={0}
                           role="button"
-                          onClick={() => setSelected(event.id)}
+                          onClick={() => selectEvent(event.id)}
                           onKeyDown={(e) => {
-                            if (e.key === "Enter" || e.key === " ") setSelected(event.id);
+                            if (e.key === "Enter" || e.key === " ") selectEvent(event.id);
                           }}
                           className="cursor-pointer border-t border-border hover:bg-surface-2"
                         >
