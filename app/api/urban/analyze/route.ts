@@ -1,0 +1,141 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { fromArrayBuffer } from "geotiff";
+import * as turf from "@turf/turf";
+import { readJsonBody, errorResponse } from "@/lib/server/api";
+import { isMonitorError, requireMonitor } from "@/lib/monitor/api";
+import { buildProcessRequest, fetchAnalysisRaster } from "@/lib/analysis/fetch";
+import { URBAN_EVALSCRIPT } from "@/lib/analysis/urban/evalscript";
+import { runUrbanEngine, type UrbanBands } from "@/lib/analysis/urban/engine";
+import { makeAnalysisGrid, nativeLongSidePx } from "@/lib/analysis/grid";
+import { PROCESS_MAX_OUTPUT_PX } from "@/lib/cdse/geometry";
+import { detectRoadCandidates } from "@/lib/analysis/roads";
+import { classifyRoadContext, fetchOsmContext } from "@/lib/analysis/osmRoads";
+import { defaultWorldCoverDeps, fetchWorldCoverPrior, WC } from "@/lib/analysis/prior";
+import { writeAreaEvents } from "@/lib/monitor/eventsBatch";
+import type { CandidatePatch } from "@/lib/monitor/engine";
+import { estimateAnalysisPu } from "@/lib/analysis/pu";
+
+export const runtime = "nodejs";
+export const maxDuration = 300;
+export const dynamic = "force-dynamic";
+
+const schema = z.object({
+  areaId: z.string().uuid(),
+  dateA: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  dateB: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  preset: z.enum(["conservative", "balanced", "sensitive"]).default("balanced"),
+});
+
+async function readUrbanRaster(buffer: Buffer, width: number, height: number) {
+  const tiff = await fromArrayBuffer(buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer);
+  const image = await tiff.getImage();
+  const raw = (await image.readRasters({ interleave: true })) as ArrayLike<number>;
+  const bands = image.getSamplesPerPixel();
+  const out = Array.from({ length: 8 }, () => new Float32Array(width * height));
+  for (let i = 0; i < width * height; i++) {
+    for (let band = 0; band < 8; band++) out[band]![i] = Number(raw[i * bands + band] ?? 0);
+  }
+  return {
+    a: { b02: out[0]!, b03: out[1]!, b04: out[2]!, b08: out[3]!, b11: out[4]!, b12: out[5]! } as UrbanBands,
+    scl: Uint8Array.from(out[6]!, (v) => Math.round(v)),
+    valid: Uint8Array.from(out[7]!, (v) => (v > 0 ? 1 : 0)),
+  };
+}
+
+export async function POST(request: Request): Promise<Response> {
+  const access = await requireMonitor(request, "monitor.view", { mutating: true, rateKind: "compare" });
+  if (isMonitorError(access)) return access;
+  try {
+    const input = await readJsonBody(request, (raw) => schema.parse(raw));
+    const area = await access.store.getArea(input.areaId);
+    if (!area) return NextResponse.json({ code: "AREA_NOT_FOUND", message: "Watch area not found." }, { status: 404 });
+    const bbox = [Number(area.min_lng), Number(area.min_lat), Number(area.max_lng), Number(area.max_lat)] as [number, number, number, number];
+    const longSide = Math.max(1, Math.min(PROCESS_MAX_OUTPUT_PX, Math.round(nativeLongSidePx(bbox))));
+    const aspect = (bbox[2] - bbox[0]) / Math.max(1e-9, bbox[3] - bbox[1]);
+    const width = Math.max(1, Math.round(aspect >= 1 ? longSide : longSide * aspect));
+    const height = Math.max(1, Math.round(aspect >= 1 ? longSide / aspect : longSide));
+    const grid = makeAnalysisGrid(bbox, width, height);
+    if ((area.area_km2 ?? 0) > 100) {
+      return NextResponse.json({ code: "AREA_TOO_LARGE", message: "Urban analysis works on areas up to 100 km2." }, { status: 400 });
+    }
+    const puEstimate = estimateAnalysisPu({ width, height, inputBands: 8, float: true, samples: 1 });
+    const leased = await access.store.acquireLease(area.id, new Date());
+    if (!leased) return NextResponse.json({ code: "ALREADY_RUNNING", message: "This area is already being analysed." }, { status: 409 });
+    const run = await access.store.createRun(area.id, "manual", "fetch");
+    try {
+      const evalscript = URBAN_EVALSCRIPT;
+      const data = [{ type: "sentinel-2-l2a", dataFilter: { timeRange: { from: `${input.dateA}T00:00:00Z`, to: `${input.dateA}T23:59:59Z` }, maxCloudCoverage: 100 } }];
+      const [bufA, bufB] = await Promise.all([
+        fetchAnalysisRaster({ geometry: area.geometry as never, size: { width, height }, body: buildProcessRequest({ geometry: area.geometry as never, evalscript, size: { width, height }, data }) }),
+        fetchAnalysisRaster({ geometry: area.geometry as never, size: { width, height }, body: buildProcessRequest({
+          geometry: area.geometry as never,
+          evalscript,
+          size: { width, height },
+          data: [{ type: "sentinel-2-l2a", dataFilter: { timeRange: { from: `${input.dateB}T00:00:00Z`, to: `${input.dateB}T23:59:59Z` }, maxCloudCoverage: 100 } }],
+        }) }),
+      ]);
+      await access.store.updateRun(run.id, { stage: "analyse", date_a: input.dateA, date_b: input.dateB });
+      const [a, b] = await Promise.all([readUrbanRaster(bufA, width, height), readUrbanRaster(bufB, width, height)]);
+      const prior = access.env.WORLDCOVER_ENABLED
+        ? await fetchWorldCoverPrior({ bbox, width, height, pxLon: grid.pxLon, pxLat: grid.pxLat }, await defaultWorldCoverDeps())
+        : null;
+      const built = prior ? Uint8Array.from(prior.cls, (v) => (v === WC.builtup ? 1 : 0)) : null;
+      const crop = prior ? Uint8Array.from(prior.cls, (v) => (v === WC.cropland ? 1 : 0)) : null;
+      const result = runUrbanEngine({ a: a.a, b: b.a, sclA: a.scl, sclB: b.scl, width, height, preset: input.preset, worldCoverBuilt: built, worldCoverCrop: crop });
+      if (result.validPct < 70) {
+        await access.store.updateRun(run.id, { status: "skipped", stage: "valid", date_a: input.dateA, date_b: input.dateB, error: `Valid data ${result.validPct.toFixed(0)}% is below 70%.`, finished_at: new Date().toISOString() });
+        return NextResponse.json({ code: "LOW_VALID_DATA", message: `Valid data ${result.validPct.toFixed(0)}% is below 70%. Choose clearer dates.`, validPct: result.validPct }, { status: 422 });
+      }
+      await access.store.updateRun(run.id, { stage: "roads" });
+      const changeMask = result.mask;
+      const deltaBright = new Float32Array(width * height);
+      const deltaBsi = new Float32Array(width * height);
+      const roads = detectRoadCandidates({ width, height, changeMask, deltaBrightness: deltaBright, deltaBsi: deltaBsi, pixelSizeM: grid.metersPerPixel, bbox });
+      const context = await fetchOsmContext([bbox[0] - 0.002, bbox[1] - 0.002, bbox[2] + 0.002, bbox[3] + 0.002]);
+      const roadCandidates = roads
+        .map((road) => ({ road, ctx: classifyRoadContext(road.centerline, context) }))
+        .filter((entry) => entry.ctx.context !== "canal_rail");
+      const candidates: CandidatePatch[] = [];
+      for (const patch of result.patches) {
+        const xs = patch.pixels.map((i) => i % width), ys = patch.pixels.map((i) => Math.floor(i / width));
+        const west = grid.bbox[0] + (Math.min(...xs) / width) * (grid.bbox[2] - grid.bbox[0]);
+        const east = grid.bbox[0] + ((Math.max(...xs) + 1) / width) * (grid.bbox[2] - grid.bbox[0]);
+        const north = grid.bbox[3] - (Math.min(...ys) / height) * (grid.bbox[3] - grid.bbox[1]);
+        const south = grid.bbox[3] - ((Math.max(...ys) + 1) / height) * (grid.bbox[3] - grid.bbox[1]);
+        const areaHa = patch.pixels.length * grid.metersX * grid.metersY / 10_000;
+        const confidence = Math.round(Math.max(0, Math.min(100, 45 + patch.meanDelta * 300 + patch.compact * 25)));
+        candidates.push({ classKey: "builtup_increase", confidence, tier: confidence >= 75 ? "high" : confidence >= 55 ? "medium" : "low", geometry: turf.bboxPolygon([west, south, east, north]).geometry, centroid: [(west + east) / 2, (south + north) / 2], bbox: [west, south, east, north], areaHa, signature: { subLabel: patch.subLabel, validPct: result.validPct, excluded: result.excluded, thresholds: result.thresholds } });
+      }
+      for (const { road, ctx } of roadCandidates) {
+        const coords = road.polygon.coordinates.flat(2) as unknown as [number, number][];
+        const xs = coords.map((p) => p[0]), ys = coords.map((p) => p[1]);
+        const confidence = Math.round(Math.max(0, Math.min(100, road.confidence + (ctx.context === "new" ? 5 : 0))));
+        candidates.push({ classKey: "road_candidate", confidence, tier: confidence >= 75 ? "high" : confidence >= 55 ? "medium" : "low", geometry: road.polygon, centroid: road.center, bbox: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], areaHa: road.areaHa, signature: { road: { length_m: road.lengthM, mean_width_m: road.meanWidthM, elongation: road.elongation, straightness: road.straightness, junctions_per_500m: road.junctionsPer500m, context: ctx.context, centerline: road.centerline }, subLabel: ctx.label } });
+      }
+      await access.store.updateRun(run.id, { stage: "saving" });
+      const batch = await writeAreaEvents({ store: access.store, run, areaId: area.id, dateA: input.dateA, dateB: input.dateB, candidates, maxEvents: 500, deadlineAt: Date.now() + 240_000, clock: () => Date.now(), baseStats: { renders_used: 2 } });
+      await access.store.updateRun(run.id, { status: "succeeded", stage: "done", date_a: input.dateA, date_b: input.dateB, analysed_pct: result.validPct, events_new: batch.newCount, events_seen: batch.seenCount, stats: { renders_used: 2, urban: true, excluded: result.excluded }, finished_at: new Date().toISOString() });
+      await access.store.updateArea(area.id, { last_run_at: new Date().toISOString(), running_since: null });
+      await access.store.releaseArea(area.id).catch(() => undefined);
+      const roadsKm = roadCandidates.reduce((sum, entry) => sum + entry.road.lengthM, 0) / 1000;
+      const construction = candidates.filter((candidate) => candidate.classKey === "builtup_increase");
+      return NextResponse.json({
+        runId: run.id,
+        dates: { dateA: input.dateA, dateB: input.dateB },
+        puEstimate,
+        validPct: result.validPct,
+        construction: { count: construction.length, ha: construction.reduce((sum, candidate) => sum + candidate.areaHa, 0) },
+        roads: { count: roadCandidates.length, km: roadsKm },
+        excluded: result.excluded,
+        newEvents: batch.newCount,
+      });
+    } catch (error) {
+      await access.store.updateRun(run.id, { status: "failed", stage: "failed", error: error instanceof Error ? error.message.slice(0, 900) : "Urban analysis failed.", finished_at: new Date().toISOString() }).catch(() => undefined);
+      await access.store.releaseArea(area.id).catch(() => undefined);
+      throw error;
+    }
+  } catch (error) {
+    return errorResponse(error);
+  }
+}

@@ -767,7 +767,7 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
             ) : (
               <p className="mt-0.5 text-muted">Compare two dates to create a current comparison.</p>
             )}
-            {compareResult && compareGeometry && (
+            {!urbanOnly && compareResult && compareGeometry && (
               <div className="mt-2 flex flex-col gap-1.5">
                 {comparisonKm2 !== null && comparisonKm2 <= 100 && comparisonMaxSide !== null && comparisonMaxSide <= 25 ? (
                   <Button
@@ -911,7 +911,7 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
                 </button>
               ))}
             </div>
-            <section className={`order-2 rounded border border-border bg-surface p-3 ${embedded ? "" : "lg:col-start-1 lg:row-start-2 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-3"} ${!embedded && mobilePanel === "events" ? "hidden lg:grid" : ""}`}>
+            <section className={`order-2 rounded border border-border bg-surface p-3 ${embedded ? "" : "lg:col-start-1 lg:row-start-2 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-3"} ${!embedded && mobilePanel === "events" ? "hidden lg:grid" : ""} ${urbanOnly ? "hidden" : ""}`}>
               <div>
                 <p className="section-label">{insight.headline}</p>
                 {insight.sentences.map((sentence) => (
@@ -971,7 +971,7 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
               </div>
             </section>
 
-            <section className={`mon-kpis order-3 grid grid-cols-2 gap-2 ${embedded ? "" : "sm:grid-cols-3 lg:col-start-1 lg:row-start-3 lg:grid-cols-5"} ${!embedded && mobilePanel === "events" ? "hidden lg:grid" : ""}`}>
+            <section className={`mon-kpis order-3 grid grid-cols-2 gap-2 ${embedded ? "" : "sm:grid-cols-3 lg:col-start-1 lg:row-start-3 lg:grid-cols-5"} ${!embedded && mobilePanel === "events" ? "hidden lg:grid" : ""} ${urbanOnly ? "hidden" : ""}`}>
               <StatCard label="Watch areas" value={summary.counts.areas} hint={`${summary.counts.enabledAreas} enabled · ${summary.counts.dueAreas} due`} />
               <StatCard label="New changes" value={summary.counts.newEvents} />
               <StatCard label="Confirmed" value={summary.counts.confirmedEvents} />
@@ -979,7 +979,7 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
               <StatCard label="Next run" value={summary.nextRunAt ? shortDateTime(summary.nextRunAt) : "—"} hint={`${pluralCount(summary.counts.failingAreas, "area")} failing`} />
             </section>
 
-            <section className={`order-4 grid gap-3 ${embedded ? "" : "lg:col-start-1 lg:row-start-4 lg:grid-cols-3"} ${!embedded && mobilePanel === "events" ? "hidden lg:grid" : ""}`}>
+            <section className={`order-4 grid gap-3 ${embedded ? "" : "lg:col-start-1 lg:row-start-4 lg:grid-cols-3"} ${!embedded && mobilePanel === "events" ? "hidden lg:grid" : ""} ${urbanOnly ? "hidden" : ""}`}>
               <div className="rounded border border-border bg-surface p-2">
                 <p className="section-label mb-1">Changes by class and area</p>
                 {summary.areas.slice(0, 6).map((area) => {
@@ -1138,7 +1138,7 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
               )}
 
               <div className={`order-6 min-w-0 rounded border border-border bg-surface ${embedded ? "" : "lg:col-start-2 lg:row-span-4 lg:row-start-2"} ${dockEvents && !embedded ? "lg:sticky lg:top-2 lg:max-h-[calc(100vh-1rem)]" : ""} ${embedded ? "" : "lg:overflow-y-auto"} ${!embedded && mobilePanel === "insights" ? "hidden lg:block" : ""}`}>
-                {grouping && clusters.length > 0 && (
+                {!urbanOnly && grouping && clusters.length > 0 && (
                   <div className="border-b border-border px-2 py-1.5 text-[11px]">
                     <p className="section-label mb-1">Change clusters</p>
                     <ul className="flex max-h-32 flex-col gap-0.5 overflow-y-auto">
