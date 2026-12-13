@@ -511,3 +511,12 @@ h4 {
 html, body { height: 100%; overflow: hidden; }
 body { margin: 0; }
 
+
+.panel-scroll { container-type: inline-size; }
+@container (min-width: 520px) {
+  .mon-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container (min-width: 640px) {
+  .panel-scroll table { min-width: 100%; }
+}
+

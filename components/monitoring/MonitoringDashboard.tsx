@@ -17,7 +17,7 @@ import { useAppStore } from "@/store/useAppStore";
 import { useCompareStore } from "@/store/useCompareStore";
 import * as turf from "@turf/turf";
 import { suggestWindows, type SuggestedWindow } from "@/lib/monitor/suggestWindows";
-import { confidenceTier } from "@/lib/monitor/eventDates";
+import { confidenceTier, formatMonitorDate } from "@/lib/monitor/eventDates";
 import MonitorMap from "./MonitorMap";
 import EventDrawer from "./EventDrawer";
 import HelpTip from "./HelpTip";
@@ -642,7 +642,7 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
             <p className="section-label">Current comparison</p>
             {compareResult ? (
               <p className="mt-0.5 text-text">
-                {compareResult.stats.metadata.areaName} - {formatDate(compareResult.stats.metadata.dateA)} → {formatDate(compareResult.stats.metadata.dateB)}
+                {compareResult.stats.metadata.areaName} - {formatMonitorDate(compareResult.stats.metadata.dateA)} → {formatMonitorDate(compareResult.stats.metadata.dateB)}
               </p>
             ) : (
               <p className="mt-0.5 text-muted">Compare two dates to create a current comparison.</p>
@@ -798,7 +798,7 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
               </div>
             </section>
 
-            <section className={`order-3 grid grid-cols-2 gap-2 ${embedded ? "" : "sm:grid-cols-3 lg:col-start-1 lg:row-start-3 lg:grid-cols-5"} ${!embedded && mobilePanel === "events" ? "hidden lg:grid" : ""}`}>
+            <section className={`mon-kpis order-3 grid grid-cols-2 gap-2 ${embedded ? "" : "sm:grid-cols-3 lg:col-start-1 lg:row-start-3 lg:grid-cols-5"} ${!embedded && mobilePanel === "events" ? "hidden lg:grid" : ""}`}>
               <StatCard label="Watch areas" value={summary.counts.areas} hint={`${summary.counts.enabledAreas} enabled · ${summary.counts.dueAreas} due`} />
               <StatCard label="New changes" value={summary.counts.newEvents} />
               <StatCard label="Confirmed" value={summary.counts.confirmedEvents} />

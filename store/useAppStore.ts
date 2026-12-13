@@ -23,6 +23,7 @@ import {
   type DownloadTarget,
 } from "@/lib/downloads";
 import { usePreferencesStore } from "@/store/usePreferencesStore";
+import { DEFAULT_PANEL_WIDTHS, type PanelWidths } from "@/lib/layout/panelResize";
 
 export interface AreaSelection {
   level: AreaLevel;
@@ -92,6 +93,9 @@ interface AppState {
   toggleResults: () => void;
   setResultsOpen: (value: boolean) => void;
   setSidebarTab: (tab: SidebarTabId) => void;
+  leftPanelWidths: PanelWidths;
+  setLeftPanelWidth: (tab: SidebarTabId, width: number) => void;
+  hydratePanelWidths: () => void;
   /** Urban monitoring unlocks after a comparison, in always mode, or from a digest link. */
   monitoringUnlocked: boolean;
   setMonitoringUnlocked: (value: boolean) => void;
@@ -279,6 +283,23 @@ export const useAppStore = create<AppState>((set, get) => {
   toggleResults: () => set((s) => ({ resultsOpen: !s.resultsOpen })),
   setResultsOpen: (value) => set({ resultsOpen: value }),
   setSidebarTab: (tab) => set({ sidebarTab: tab, sidebarCollapsed: false, sidebarOpen: true }),
+  leftPanelWidths: { ...DEFAULT_PANEL_WIDTHS },
+  setLeftPanelWidth: (tab, width) => {
+    const next = { ...get().leftPanelWidths, [tab]: Math.round(width) };
+    set({ leftPanelWidths: next });
+    usePreferencesStore.getState().setSection("layout", { panelWidths: next });
+  },
+  hydratePanelWidths: () => {
+    const stored = usePreferencesStore.getState().values.layout.panelWidths;
+    set((state) => {
+      const merged = { ...state.leftPanelWidths };
+      for (const key of Object.keys(merged) as SidebarTabId[]) {
+        const value = stored[key];
+        if (typeof value === "number" && value >= 320 && value <= 640) merged[key] = value;
+      }
+      return { leftPanelWidths: merged };
+    });
+  },
   monitoringUnlocked: false,
   setMonitoringUnlocked: (value) => set({ monitoringUnlocked: value }),
   monitoringEventId: null,

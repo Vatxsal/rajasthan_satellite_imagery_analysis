@@ -9,6 +9,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { useLocked } from "@/components/ui/FeatureLock";
 import { cn } from "@/components/ui/cn";
 import { usePreferencesStore } from "@/store/usePreferencesStore";
+import { useAppStore } from "@/store/useAppStore";
+import { DEFAULT_PANEL_WIDTHS } from "@/lib/layout/panelResize";
 import { useTheme } from "@/store/useTheme";
 
 interface PreferencesDialogProps {
@@ -391,6 +393,9 @@ export default function PreferencesDialog({ open, onOpenChange }: PreferencesDia
                 : "Browser storage is unavailable — preferences apply for this session only."}
             </p>
             <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="secondary" size="sm" onClick={() => { setSection("layout", { panelWidths: {} }); useAppStore.setState({ leftPanelWidths: { ...DEFAULT_PANEL_WIDTHS } }); }}>
+                Reset panel sizes
+              </Button>
               <Button type="button" variant="secondary" size="sm" onClick={resetToDefaults}>
                 <RotateCcw size={13} aria-hidden />
                 Reset to defaults

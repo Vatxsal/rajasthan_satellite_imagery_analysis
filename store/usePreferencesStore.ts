@@ -14,7 +14,7 @@ import { z } from "zod";
 
 export const PREFS_STORAGE_PREFIX = "rie:prefs:v1:";
 
-export type PreferenceSectionKey = "appearance" | "map" | "units" | "change" | "reports";
+export type PreferenceSectionKey = "appearance" | "map" | "units" | "change" | "reports" | "layout";
 
 const AppearanceSchema = z.object({
   reduceAnimations: z.enum(["system", "on", "off"]).default("system"),
@@ -42,6 +42,10 @@ const ChangeSchema = z.object({
   minPatchHa: z.number().min(0.01).max(100).default(0.05),
 });
 
+const LayoutSchema = z.object({
+  panelWidths: z.record(z.string(), z.number().min(320).max(640)).default({}),
+});
+
 const ReportsSchema = z.object({
   language: z.enum(["en", "hi"]).default("en"),
   includeSummary: z.boolean().default(true),
@@ -55,6 +59,7 @@ export const PreferencesSchema = z.object({
   units: UnitsSchema.default({}),
   change: ChangeSchema.default({}),
   reports: ReportsSchema.default({}),
+  layout: LayoutSchema.default({}),
 });
 
 export type Preferences = z.infer<typeof PreferencesSchema>;
@@ -79,6 +84,7 @@ export function migratePreferences(raw: unknown): Preferences {
       units: defaultSection(UnitsSchema),
       change: defaultSection(ChangeSchema),
       reports: defaultSection(ReportsSchema),
+      layout: defaultSection(LayoutSchema),
     };
   }
   const section = <S extends z.ZodTypeAny>(schema: S, value: unknown): z.infer<S> => {
@@ -92,6 +98,7 @@ export function migratePreferences(raw: unknown): Preferences {
     units: section(UnitsSchema, record.units),
     change: section(ChangeSchema, record.change),
     reports: section(ReportsSchema, record.reports),
+    layout: section(LayoutSchema, record.layout),
   };
 }
 
