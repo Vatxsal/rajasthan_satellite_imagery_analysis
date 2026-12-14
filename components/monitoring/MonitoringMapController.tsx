@@ -26,6 +26,7 @@ const LAYER = {
   fill: "mon-main-event-fill",
   line: "mon-main-event-line",
   selected: "mon-main-selected-line",
+  selectedFill: "mon-main-selected-fill",
   roads: "mon-main-road-lines-layer",
 };
 
@@ -152,6 +153,9 @@ export default function MonitoringMapController() {
         features: [{ type: "Feature", geometry, properties: { eventId: id } }],
       });
     }
+    for (const layer of [LAYER.selectedFill, LAYER.selected]) {
+      if (map2.getLayer(layer)) map2.moveLayer(layer);
+    }
     const coords: number[][] = [];
     const walk = (value: unknown): void => {
       if (Array.isArray(value) && typeof value[0] === "number") coords.push(value as number[]);
@@ -265,8 +269,12 @@ export default function MonitoringMapController() {
     if (!map.getSource(SRC.selected)) {
       map.addSource(SRC.selected, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       map.addLayer({
+        id: LAYER.selectedFill, type: "fill", source: SRC.selected,
+        paint: { "fill-color": "#c026d3", "fill-opacity": 0.2 },
+      });
+      map.addLayer({
         id: LAYER.selected, type: "line", source: SRC.selected,
-        paint: { "line-color": "#111827", "line-width": 3, "line-opacity": 0.9 },
+        paint: { "line-color": "#c026d3", "line-width": 3, "line-opacity": 1 },
       });
     }
   }

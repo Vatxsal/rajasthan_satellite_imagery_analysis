@@ -229,6 +229,9 @@ export default function EventDrawer({
   const [busy, setBusy] = useState(false);
   const [split, setSplit] = useState(50);
   const [outline, setOutline] = useState(true);
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [fullscreen, setFullscreen] = useState(false);
   const [evidence, setEvidence] = useState<{
     beforeUrl: string;
     afterUrl: string;
@@ -450,18 +453,18 @@ export default function EventDrawer({
           <WhyFlagged event={event} />
 
           {evidence && !imageFailed && !sameDate ? (
-            <div className="relative overflow-hidden rounded border border-border">
+            <div className={`relative h-48 overflow-hidden rounded border border-border ${fullscreen ? "fixed inset-4 z-[90] h-auto bg-surface" : ""}`} onWheel={(e) => { e.preventDefault(); setZoom((z) => Math.max(1, Math.min(6, z + (e.deltaY < 0 ? 0.25 : -0.25)))); }} onPointerDown={(e) => { if (zoom <= 1) return; e.currentTarget.setPointerCapture(e.pointerId); const start = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y }; const move = (m: PointerEvent) => setPan({ x: start.px + m.clientX - start.x, y: start.py + m.clientY - start.y }); const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); }; window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); }}>
               <img
                 src={evidence.afterUrl}
                 alt={"After " + dates.afterLabel}
-                className="h-48 w-full object-cover"
+                className="h-full w-full object-cover" style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}
                 onError={() => setImageFailed(true)}
               />
               <img
                 src={evidence.beforeUrl}
                 alt={"Before " + dates.beforeLabel}
-                className="absolute inset-0 h-48 w-full object-cover"
-                style={{ clipPath: "inset(0 " + (100 - split) + "% 0 0)" }}
+                className="absolute inset-0 h-full w-full object-cover"
+                style={{ clipPath: "inset(0 " + (100 - split) + "% 0 0)", transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}
                 onError={() => setImageFailed(true)}
               />
               {outline && event.geometry.type === "Polygon" && (() => {
@@ -475,7 +478,7 @@ export default function EventDrawer({
                   <svg
                     viewBox="0 0 100 100"
                     preserveAspectRatio="none"
-                    className="pointer-events-none absolute inset-0 h-48 w-full"
+                    className="pointer-events-none absolute inset-0 h-full w-full" style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}
                     aria-hidden
                   >
                     <polygon points={ring} fill="none" stroke="#facc15" strokeWidth={0.8} />
@@ -502,6 +505,12 @@ export default function EventDrawer({
                 <input type="checkbox" checked={outline} onChange={(e) => setOutline(e.target.checked)} />
                 Outline
               </label>
+              <div className="absolute right-1 top-7 flex gap-1">
+                <button type="button" className="rounded bg-black/60 px-1.5 text-white" aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(6, z + 0.5))}>+</button>
+                <button type="button" className="rounded bg-black/60 px-1.5 text-white" aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(1, z - 0.5))}>-</button>
+                <button type="button" className="rounded bg-black/60 px-1.5 text-[10px] text-white" onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }}>Reset</button>
+                <button type="button" className="rounded bg-black/60 px-1.5 text-[10px] text-white" onClick={() => setFullscreen((v) => !v)}>{fullscreen ? "Close" : "Fullscreen"}</button>
+              </div>
               {evidencePu !== null && (
                 <p className="absolute bottom-1 right-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white">
                   About {evidencePu.toFixed(2)} PU
