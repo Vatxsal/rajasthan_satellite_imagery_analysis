@@ -107,6 +107,8 @@ interface AppState {
   setMonitoringMapLayer: (layer: "events" | "areas", visible: boolean) => void;
   monitoringColorMode: "class" | "status" | "confidence";
   setMonitoringColorMode: (mode: "class" | "status" | "confidence") => void;
+  urbanSwipe: { eventId: string; areaId: string; areaGeometry: GeoJSON.Geometry; areaBbox: [number, number, number, number]; eventGeometry: GeoJSON.Geometry; dateA: string | null; dateB: string | null; composite: string } | null;
+  setUrbanSwipe: (value: { eventId: string; areaId: string; areaGeometry: GeoJSON.Geometry; areaBbox: [number, number, number, number]; eventGeometry: GeoJSON.Geometry; dateA: string | null; dateB: string | null; composite: string } | null) => void;
   /**
    * Currently open bottom sheet + its measured pixel height. Written only by
    * the open sheet (closing clears only its own slot) so map chrome offsets
@@ -311,6 +313,8 @@ export const useAppStore = create<AppState>((set, get) => {
     set((s) => ({ monitoringMapVisible: { ...s.monitoringMapVisible, [layer]: visible } })),
   monitoringColorMode: "class",
   setMonitoringColorMode: (mode) => set({ monitoringColorMode: mode }),
+  urbanSwipe: null,
+  setUrbanSwipe: (value) => set({ urbanSwipe: value }),
 
   sheet: { key: null, height: 0 },
   setSheetState: (key, height) =>

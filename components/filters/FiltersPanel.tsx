@@ -1,6 +1,7 @@
 "use client";
 
 import { Bookmark, RotateCcw, Search } from "lucide-react";
+import { useEffect, useRef } from "react";
 import type { CompositeId } from "@/lib/data";
 import { COMPOSITE_OPTIONS } from "@/lib/data/composites";
 import { useDistricts, useIlrs, useTehsils } from "@/lib/hooks/useAreas";
@@ -90,6 +91,16 @@ export default function FiltersPanel() {
     setFromDate(isoDayAgo(def.days));
     setToDate(todayIso());
   };
+
+  const autoDrawOnce = useRef(false);
+
+  useEffect(() => {
+    if (!urban || autoDrawOnce.current || (!districtId && !tehsilId && !ilrId)) return;
+    autoDrawOnce.current = true;
+    useAppStore.getState().setSidebarTab("draw");
+    setDrawTool("rectangle");
+  }, [urban, districtId, tehsilId, ilrId, setDrawTool]);
+
 
   return (
     <div className="flex min-h-full flex-col">

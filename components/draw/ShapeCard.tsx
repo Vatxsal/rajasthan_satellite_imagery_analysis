@@ -82,6 +82,7 @@ export default function ShapeCard({ style }: ShapeCardProps) {
       useDrawStore.getState().requestClear();
       store.setMonitoringUnlocked(true);
       store.setSidebarTab("monitoring");
+      window.dispatchEvent(new CustomEvent("urban-analysis-start", { detail: { areaId: areaBody.area.id } }));
       store.pushToast({ tone: "info", message: "Finding clear dates and analysing urban change...", duration: null });
       const analysed = await fetch("/api/urban/analyze", {
         method: "POST",

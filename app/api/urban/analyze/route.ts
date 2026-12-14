@@ -94,6 +94,7 @@ export async function POST(request: Request): Promise<Response> {
     try {
       const evalscript = urbanEvalscript(sharpen);
       const data = [{ type: "sentinel-2-l2a", dataFilter: { timeRange: { from: `${dateA}T00:00:00Z`, to: `${dateA}T23:59:59Z` }, maxCloudCoverage: 100, mosaickingOrder: "simple" } }];
+      await access.store.updateRun(run.id, { stage: "fetch-before" });
       const [bufA, bufB] = await Promise.all([
         fetchAnalysisRaster({ geometry: area.geometry as never, size: { width, height }, body: buildProcessRequest({ geometry: area.geometry as never, evalscript, size: { width, height }, data }) }),
         fetchAnalysisRaster({ geometry: area.geometry as never, size: { width, height }, body: buildProcessRequest({
