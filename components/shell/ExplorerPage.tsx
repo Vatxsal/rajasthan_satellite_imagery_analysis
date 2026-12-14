@@ -43,10 +43,10 @@ export default function ExplorerPage({ urban = false }: { urban?: boolean }) {
           {urban && (
             <div className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded border border-border bg-surface/95 px-2 py-1 text-[10px] shadow-float">
               <ol className="flex items-center gap-2">
-                {["Area", "Imagery", "Analyse", "Review"].map((label, index) => (
+                {["Find a place", "Draw", "Results"].map((label, index) => (
                   <li key={label} className="flex items-center gap-1">
                     <span className={index + 1 <= urbanStep ? "font-semibold text-accent" : "text-muted"}>{index + 1}. {label}</span>
-                    {index < 3 && <span className="text-border">›</span>}
+                    {index < 2 && <span className="text-border">›</span>}
                   </li>
                 ))}
               </ol>
@@ -57,7 +57,7 @@ export default function ExplorerPage({ urban = false }: { urban?: boolean }) {
           {!urban && <VhrSwipeOverlay />}
           {!urban && <FieldsMapController />}
           <DrawMapController />
-          {isDesktop && <SceneStrip />}
+          {isDesktop && !urban && <SceneStrip />}
         </main>
         {/* Desktop: resizable right-hand results panel (map keeps the majority of the viewport). */}
         {!urban && isDesktop && showCompareDrawer && <CompareDrawer />}
@@ -65,7 +65,7 @@ export default function ExplorerPage({ urban = false }: { urban?: boolean }) {
       {/* Phone: bottom sheet / tablet: right-edge drawer. */}
       {!urban && !isDesktop && showCompareDrawer && <CompareDrawer />}
       {/* Results outside the desktop docked strip: phone sheet / tablet drawer. */}
-      <ResultsSurface />
+      {!urban && <ResultsSurface />}
       {/* Phone-only bottom navigation — last of the z-40 layer so it stays
           tappable through sheet backdrops (sheets themselves are z-50). */}
       <BottomTabBar />

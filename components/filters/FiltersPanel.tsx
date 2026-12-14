@@ -5,6 +5,8 @@ import type { CompositeId } from "@/lib/data";
 import { COMPOSITE_OPTIONS } from "@/lib/data/composites";
 import { useDistricts, useIlrs, useTehsils } from "@/lib/hooks/useAreas";
 import { DATE_RANGE_DAYS, type DateRangePresetId } from "@/lib/prefs/range";
+import { usePathname } from "next/navigation";
+import { useDrawStore } from "@/store/useDrawStore";
 import { useAppStore } from "@/store/useAppStore";
 import { useQueriesStore } from "@/store/useQueriesStore";
 import Button from "@/components/ui/Button";
@@ -44,6 +46,9 @@ export default function FiltersPanel() {
   const toDate = useAppStore((s) => s.toDate);
   const maxCloudCover = useAppStore((s) => s.maxCloudCover);
   const composite = useAppStore((s) => s.composite);
+  const pathname = usePathname();
+  const urban = Boolean(pathname?.startsWith("/urban"));
+  const setDrawTool = useDrawStore((s) => s.setTool);
   const searching = useAppStore((s) => s.searching);
 
   const setDistrict = useAppStore((s) => s.setDistrict);
@@ -92,6 +97,11 @@ export default function FiltersPanel() {
         {/* ---------------------------------------------------------- area */}
         <section className="space-y-3">
           <h3 className="section-label">Area</h3>
+          {urban && (districtId || tehsilId || ilrId) && (
+            <Button variant="primary" className="w-full" onClick={() => { useAppStore.getState().setSidebarTab("draw"); setDrawTool("rectangle"); }}>
+              Draw area here
+            </Button>
+          )}
 
           <div>
             <div className="mb-1 flex items-center justify-between gap-2">
@@ -328,7 +338,7 @@ export default function FiltersPanel() {
       </div>
 
       {/* -------------------------------------------------------- actions */}
-      <div className="sticky bottom-0 mt-auto border-t border-border bg-surface p-3">
+      <div className="urban-hidden sticky bottom-0 mt-auto border-t border-border bg-surface p-3">
         <div className="flex gap-2">
           <Button
             variant="primary"

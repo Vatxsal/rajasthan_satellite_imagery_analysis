@@ -520,3 +520,5 @@ body { margin: 0; }
   .panel-scroll table { min-width: 100%; }
 }
 
+
+[data-urban] .urban-hidden { display: none !important; }

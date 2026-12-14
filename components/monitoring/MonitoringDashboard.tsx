@@ -165,6 +165,7 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
   const [zoneBusy, setZoneBusy] = useState(false);
   const [zoneProgress, setZoneProgress] = useState<string | null>(null);
   const [zoneSummary, setZoneSummary] = useState<string | null>(null);
+  const [urbanResult, setUrbanResult] = useState<{ dateA?: string; dateB?: string; rule?: string } | null>(null);
   const zoneCancel = useRef(false);
   const compareGeometry = useMemo<GeoJSON.Polygon | null>(() => {
     if (!compareResult) return null;
@@ -283,6 +284,17 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
   useEffect(() => {
     if (canView && (tab === "overview" || tab === "events")) void loadEvents();
   }, [canView, tab, loadEvents]);
+  useEffect(() => {
+    if (!urbanOnly) return;
+    const refresh = (event: Event) => {
+      const detail = (event as CustomEvent<{ dateA?: string; dateB?: string; rule?: string }>).detail;
+      if (detail?.dateA && detail.dateB) setUrbanResult(detail);
+      void load();
+      void loadEvents();
+    };
+    window.addEventListener("urban-results-updated", refresh);
+    return () => window.removeEventListener("urban-results-updated", refresh);
+  }, [urbanOnly, load, loadEvents]);
 
   useEffect(() => {
     if (globalEventId) setSelected(globalEventId);
@@ -760,7 +772,15 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
         {embedded && (
           <section className="rounded border border-border bg-surface px-2 py-1.5 text-[11px]">
             <p className="section-label">Current comparison</p>
-            {compareResult ? (
+            {urbanOnly ? (
+              urbanResult?.dateA && urbanResult.dateB ? (
+                <p className="mt-0.5 text-text">
+                  Comparing {formatMonitorDate(urbanResult.dateA)} ? {formatMonitorDate(urbanResult.dateB)} ({urbanResult.rule ?? "automatic dates"})
+                </p>
+              ) : (
+                <p className="mt-0.5 text-muted">Draw an area and run the urban analysis.</p>
+              )
+            ) : compareResult ? (
               <p className="mt-0.5 text-text">
                 {compareResult.stats.metadata.areaName} - {formatMonitorDate(compareResult.stats.metadata.dateA)} → {formatMonitorDate(compareResult.stats.metadata.dateB)}
               </p>
