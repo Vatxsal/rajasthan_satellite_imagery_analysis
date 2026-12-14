@@ -10,3 +10,7 @@
 - Event drawer has Open swipe on map; UrbanEventSwipe uses two synced secondary maps with cached watch-area imagery, event outline, divider, composite selector and Exit/Esc.
 - Setup cleans events lacking evidence.engine=urban-v1 and re-analyses urban areas sequentially with cancel.
 
+
+### Urban finish status (cron branch)
+Blocked: the scheduler->urban-engine extraction was not completed. PR #57 is still open and not merged into main; this branch was based on eat/urban-draw-flow-2 to retain that work. No new screenshots or real Jaipur run were produced. Next/Previous cursor wiring and wiring tests remain unfinished.
+
