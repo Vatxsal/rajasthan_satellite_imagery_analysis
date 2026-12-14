@@ -146,7 +146,6 @@ For a demonstration or access, use **Request access** on the sign-in page.
 
 Released under the [MIT License](LICENSE) © Vatsal Mishra
 
-<<<<<<< HEAD
 <div align="center"><sub>Built with Next.js, MapLibre and Copernicus Sentinel-2 data · Made for Rajasthan 🇮🇳</sub></div>
 
 ## High-resolution change detection (VHR)
@@ -179,6 +178,3 @@ Urban CDSE requests use B02/B03/B04/B08/B11/SCL (+dataMask, B12 only with SHARPE
 ### Urban event focus
 Selecting an event on /urban raises a magenta filled outline above Draw layers, fits the map, and opens its details. The evidence viewer supports 1x-6x wheel zoom, drag pan, Reset and Fullscreen; both dates stay synchronised.
 
-=======
-<div align="center"><sub>Built with Copernicus Sentinel data · Made for Rajasthan 🇮🇳</sub></div>
->>>>>>> origin/main
