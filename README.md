@@ -632,3 +632,7 @@ Approximate zones = ceil(urban area / 81 km2). Native 10 m estimates (~2 renders
 ### Urban area limits and costs
 Urban CDSE requests use B02/B03/B04/B08/B11/SCL (+dataMask, B12 only with SHARPEN_SWIR), UINT16 reflectance x10000, SIMPLE single-day mosaicking and one sample/pixel. PU = (output pixels / 512^2) x (input bands / 3) x (float ? 2 : 1) x samples, minimum 0.005/render; an analysis is two renders. URBAN_MAX_AREA_KM2 defaults to 300 (hard cap 625) with 25 km bbox sides. Estimated CDSE costs (7 bands, UINT16, 1 sample): 100 km2 ~17.8 PU, 300 km2 ~53.5 PU, 625 km2 ~111.3 PU; with B12 add ~14%. Earth Search limits are 2,500 km2 in 625 km2 blocks when enabled via URBAN_IMAGERY_SOURCE.
 
+
+### Urban event focus
+Selecting an event on /urban raises a magenta filled outline above Draw layers, fits the map, and opens its details. The evidence viewer supports 1x-6x wheel zoom, drag pan, Reset and Fullscreen; both dates stay synchronised.
+
