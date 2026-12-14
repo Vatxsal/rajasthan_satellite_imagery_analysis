@@ -11,6 +11,8 @@ import { formatArea, formatDate, formatLength } from "@/lib/format";
 import { useDrawStore, type DrawAnalysis } from "@/store/useDrawStore";
 import { usePreferencesStore } from "@/store/usePreferencesStore";
 import { useInspectorStore } from "@/store/useInspectorStore";
+import { usePathname } from "next/navigation";
+import { useAppStore } from "@/store/useAppStore";
 
 interface ShapeCardProps {
   /** Bottom offset from MapCanvas (strip/sheet-aware). */
@@ -42,6 +44,9 @@ export default function ShapeCard({ style }: ShapeCardProps) {
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [urbanBusy, setUrbanBusy] = useState(false);
+  const pathname = usePathname();
+  const urban = Boolean(pathname?.startsWith("/urban"));
 
   // The inspector and the shape card are mutually exclusive cards.
   useEffect(() => {
@@ -58,7 +63,44 @@ export default function ShapeCard({ style }: ShapeCardProps) {
   const analyzing = shapeAnalysis?.status === "running";
   const isSaved = savedShapes.some((item) => item.id === savedShapeId(shape.geometry));
 
+  async function saveUrban(): Promise<void> {
+    if (!shape) return;
+    if (!validity.ok) { setSaveError(validity.message); return; }
+    setUrbanBusy(true);
+    setSaveError(null);
+    const store = useAppStore.getState();
+    const label = store.ilrSel?.name ?? store.tehsilSel?.name ?? store.districtSel?.name ?? "Urban area";
+    try {
+      const created = await fetch("/api/urban/areas", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name: shape.name.trim() || `${label} area`, geometry: shape.geometry, sourceLabel: label }),
+      });
+      const areaBody = (await created.json().catch(() => null)) as { area?: { id: string }; message?: string } | null;
+      if (!created.ok || !areaBody?.area?.id) throw new Error(areaBody?.message ?? "Could not save the urban area.");
+      closeCard();
+      useDrawStore.getState().requestClear();
+      store.setMonitoringUnlocked(true);
+      store.setSidebarTab("monitoring");
+      store.pushToast({ tone: "info", message: "Finding clear dates and analysing urban change...", duration: null });
+      const analysed = await fetch("/api/urban/analyze", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ areaId: areaBody.area.id }),
+      });
+      const result = (await analysed.json().catch(() => null)) as { dateA?: string; dateB?: string; counts?: { construction?: number; roads?: number }; message?: string } | null;
+      if (!analysed.ok) throw new Error(result?.message ?? "Urban analysis failed.");
+      store.pushToast({ tone: "success", message: `Urban analysis complete: ${result?.counts?.construction ?? 0} construction, ${result?.counts?.roads ?? 0} roads`, duration: 9000 });
+      window.dispatchEvent(new CustomEvent("urban-results-updated", { detail: result }));
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "Urban analysis failed.");
+    } finally {
+      setUrbanBusy(false);
+    }
+  }
+
   const handleSave = (): void => {
+    if (urban) { void saveUrban(); return; }
     const outcome = upsertCurrentShape(shape.id);
     setSaveError(
       outcome === "full"
@@ -206,7 +248,7 @@ export default function ShapeCard({ style }: ShapeCardProps) {
           <Button
             variant="secondary"
             size="sm"
-            disabled={!validity.ok || saveLocked}
+            disabled={!validity.ok || saveLocked || urbanBusy}
             title={
               saveLocked
                 ? "Available with an SSO ID"

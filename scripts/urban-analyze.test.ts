@@ -20,8 +20,8 @@ test("urban Process request uses UINT16, SCL/dataMask and conditional B12", () =
 
 test("urban analyze route keeps run dates, limits and only urban classes", () => {
   const route = readFileSync(join(process.cwd(), "app", "api", "urban", "analyze", "route.ts"), "utf8");
-  assert.match(route, /date_a: input\.dateA/);
-  assert.match(route, /date_b: input\.dateB/);
+  assert.match(route, /date_a: dateA/);
+  assert.match(route, /date_b: dateB/);
   assert.match(route, /classKey: "builtup_increase"/);
   assert.match(route, /classKey: "road_candidate"/);
   assert.doesNotMatch(route, /veg_loss|veg_gain|water_gain|water_loss/);
