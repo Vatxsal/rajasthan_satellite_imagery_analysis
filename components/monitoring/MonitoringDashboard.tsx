@@ -1525,6 +1525,7 @@ export default function MonitoringDashboard({ embedded = false }: { embedded?: b
               void loadEvents();
             }}
             latestRuns={latestByArea}
+            urbanOnly={urbanOnly}
           />
         )}
 
@@ -1794,6 +1795,7 @@ function AreasTab({
   onMutate,
   onRefresh,
   latestRuns,
+  urbanOnly = false,
 }: {
   areas: WatchArea[];
   canManage: boolean;
@@ -1803,8 +1805,35 @@ function AreasTab({
   onMutate: (label: string, fn: () => Promise<unknown>) => Promise<void>;
   onRefresh: () => void;
   latestRuns: Map<string, MonitorRun>;
+  urbanOnly?: boolean;
 }) {
   const [addOpen, setAddOpen] = useState(false);
+  const [urbanBusyArea, setUrbanBusyArea] = useState<string | null>(null);
+  const [clearDates, setClearDates] = useState<Record<string, Array<{ date: string; cloudCover: number; coverage: number }>>>({});
+  const [pickedDates, setPickedDates] = useState<Record<string, { a: string; b: string }>>({});
+
+  const runUrbanArea = async (area: WatchArea, dates?: { dateA: string; dateB: string }) => {
+    setUrbanBusyArea(area.id);
+    try {
+      await fetch("/api/urban/analyze", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ areaId: area.id, ...(dates ?? {}) }),
+      });
+      onRefresh();
+    } finally {
+      setUrbanBusyArea(null);
+    }
+  };
+  const loadClearDates = async (areaId: string) => {
+    const response = await fetch("/api/urban/clear-dates", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ areaId }),
+    });
+    const body = (await response.json().catch(() => null)) as { scenes?: Array<{ date: string; cloudCover: number; coverage: number }> } | null;
+    setClearDates((current) => ({ ...current, [areaId]: body?.scenes ?? [] }));
+  };
   const [editing, setEditing] = useState<WatchArea | null>(null);
   const [runningId, setRunningId] = useState<string | null>(null);
   const [results, setResults] = useState<Record<string, string>>({});
@@ -1891,6 +1920,57 @@ function AreasTab({
 
   return (
     <section className="flex flex-col gap-2">
+      {urbanOnly && (
+        <div className="flex flex-col gap-1.5 rounded border border-border bg-surface p-2">
+          <p className="section-label">Urban areas</p>
+          {areas.map((area) => {
+            const run = latestRuns.get(area.id);
+            const dates = pickedDates[area.id] ?? { a: "", b: "" };
+            return (
+              <div key={area.id} className="rounded border border-border p-1.5 text-[11px]">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="min-w-0 flex-1 truncate font-medium">{area.name}</span>
+                  <span className="text-muted">{run ? run.status : "no runs"}</span>
+                  <Button size="sm" className="h-6 text-[10px]" disabled={urbanBusyArea === area.id} onClick={() => void runUrbanArea(area)}>
+                    {urbanBusyArea === area.id ? "Running..." : "Analyse again"}
+                  </Button>
+                </div>
+                {run && <p className="text-[10px] text-muted">{run.date_a ?? "-"} → {run.date_b ?? "-"} · {run.events_new} events</p>}
+                <details className="mt-1">
+                  <summary className="cursor-pointer text-[10px] text-accent" onClick={() => { if (!clearDates[area.id]) void loadClearDates(area.id); }}>
+                    Advanced: choose dates
+                  </summary>
+                  <div className="mt-1 flex flex-wrap items-end gap-1">
+                    {(["a", "b"] as const).map((slot) => (
+                      <label key={slot} className="text-[10px] text-muted">
+                        {slot === "a" ? "Before" : "After"}
+                        <select
+                          className="h-7 rounded border border-border bg-surface text-[10px]"
+                          value={dates[slot]}
+                          onChange={(event) => setPickedDates((current) => ({ ...current, [area.id]: { ...dates, [slot]: event.target.value } }))}
+                        >
+                          <option value="">Choose</option>
+                          {(clearDates[area.id] ?? []).map((scene) => (
+                            <option key={scene.date} value={scene.date}>{scene.date} · {scene.cloudCover.toFixed(0)}% cloud · {scene.coverage.toFixed(0)}% cover</option>
+                          ))}
+                        </select>
+                      </label>
+                    ))}
+                    <Button
+                      size="sm"
+                      className="h-7 text-[10px]"
+                      disabled={!dates.a || !dates.b || dates.a === dates.b || urbanBusyArea === area.id}
+                      onClick={() => void runUrbanArea(area, { dateA: dates.a, dateB: dates.b })}
+                    >
+                      Run dates
+                    </Button>
+                  </div>
+                </details>
+              </div>
+            );
+          })}
+        </div>
+      )}
       <div className="flex items-center gap-2">
         <h2 className="section-label">Watch areas</h2>
         <Button
@@ -2704,6 +2784,8 @@ function SettingsTab({
   const [editActive, setEditActive] = useState(true);
   const [checkAreaId, setCheckAreaId] = useState(areas[0]?.id ?? "");
   const [checking, setChecking] = useState(false);
+  const [urbanOps, setUrbanOps] = useState<string | null>(null);
+  const urbanCancel = useRef(false);
   const [checkResult, setCheckResult] = useState<{
     catalogue?: { ok: boolean; scenes?: number; from?: string | null; to?: string | null; message?: string; stage?: string };
     storage?: { ok: boolean; message: string } | null;
@@ -2769,6 +2851,39 @@ function SettingsTab({
     setEditArea(recipient.area_id ?? "");
     setEditActive(recipient.active);
     setRecipientError(null);
+  };
+
+  const removeNonUrban = async () => {
+    if (!window.confirm("Remove every event not produced by urban-v1, including observations and evidence? This cannot be undone.")) return;
+    setUrbanOps("Removing non-urban events...");
+    try {
+      const result = await api<{ deleted: number }>("/api/urban/cleanup", { method: "POST", body: "{}" });
+      setUrbanOps(`Removed ${result.deleted} non-urban event(s).`);
+      onRefresh();
+    } catch (error) {
+      setUrbanOps(error instanceof Error ? error.message : "Removal failed.");
+    }
+  };
+
+  const reanalyseAll = async () => {
+    setUrbanOps("Loading urban areas...");
+    urbanCancel.current = false;
+    try {
+      const list = await api<{ areas: WatchArea[]; estimatePerArea: number }>("/api/urban/reanalyse");
+      if (!list.areas.length) { setUrbanOps("No urban watch areas found."); return; }
+      if (!window.confirm(`Re-analyse ${list.areas.length} urban area(s) sequentially? Estimated about ${list.areas.length * list.estimatePerArea} PU.`)) return;
+      let done = 0;
+      for (const area of list.areas) {
+        if (urbanCancel.current) break;
+        setUrbanOps(`Re-analysing ${done + 1} of ${list.areas.length}: ${area.name}`);
+        await fetch("/api/urban/analyze", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ areaId: area.id }) });
+        done++;
+      }
+      setUrbanOps(urbanCancel.current ? `Cancelled after ${done} area(s).` : `Re-analysed ${done} urban area(s).`);
+      onRefresh();
+    } catch (error) {
+      setUrbanOps(error instanceof Error ? error.message : "Re-analysis failed.");
+    }
   };
 
   const admin = recipients.find((recipient) => recipient.role === "admin");
@@ -2874,6 +2989,16 @@ function SettingsTab({
       </div>
       <div className="rounded border border-border bg-surface p-3">
         <h2 className="section-label mb-2">Monitor settings</h2>
+        <div className="mb-2 flex flex-wrap gap-1.5">
+          <Button size="sm" variant="secondary" className="text-[10px]" disabled={!canManage || Boolean(urbanOps)} onClick={() => void removeNonUrban()}>
+            Remove events not produced by the urban engine
+          </Button>
+          <Button size="sm" variant="secondary" className="text-[10px]" disabled={!canManage || Boolean(urbanOps)} onClick={() => void reanalyseAll()}>
+            Re-analyse all urban areas
+          </Button>
+          {urbanOps && <Button size="sm" variant="ghost" className="text-[10px]" onClick={() => { urbanCancel.current = true; }}>Cancel</Button>}
+        </div>
+        {urbanOps && <p className="mb-2 text-[10px] text-muted">{urbanOps}</p>}
         <div className="flex flex-col gap-2 text-[11px]">
           {[
             ["monitoring_enabled", "Monitoring enabled (cron runs watch areas)"],

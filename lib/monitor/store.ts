@@ -247,6 +247,7 @@ export interface MonitorStore {
     rows: Array<Omit<EventObservation, "id" | "created_at"> & { created_at?: string }>,
   ): Promise<void>;
   resetAreaResults(areaId: string): Promise<{ events: number; runs: number }>;
+  deleteNonUrbanEngineEvents(): Promise<number>;
 
   listRecipients(role?: string, activeOnly?: boolean): Promise<AlertRecipient[]>;
   addRecipient(input: Partial<AlertRecipient> & Pick<AlertRecipient, "email" | "role">): Promise<AlertRecipient>;
@@ -691,6 +692,13 @@ export function createMonitorStore(
           },
         });
       }
+    },
+
+    async deleteNonUrbanEngineEvents() {
+      const filter = "or=(evidence.is.null,evidence->>engine.neq.urban-v1)";
+      const total = await count("change_events", { [filter]: undefined } as never);
+      await rest(`/change_events?${filter}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+      return total;
     },
 
     async resetAreaResults(areaId) {

@@ -17,6 +17,8 @@ import SaveQueryDialog from "@/components/filters/SaveQueryDialog";
 import ShareLinkLoader from "@/components/ShareLinkLoader";
 import MonitoringUnlockSync from "@/components/MonitoringUnlockSync";
 import MonitoringMapController from "@/components/monitoring/MonitoringMapController";
+import UrbanProgressPanel from "@/components/urban/UrbanProgressPanel";
+import UrbanEventSwipe from "@/components/urban/UrbanEventSwipe";
 import ToastStack from "@/components/ui/ToastStack";
 import { useIsDesktop } from "@/lib/hooks/useMediaQuery";
 import { useAppStore } from "@/store/useAppStore";
@@ -54,6 +56,7 @@ export default function ExplorerPage({ urban = false }: { urban?: boolean }) {
           )}
           <CompareMapController />
           <MonitoringMapController />
+          {urban && <UrbanEventSwipe />}
           {!urban && <VhrSwipeOverlay />}
           {!urban && <FieldsMapController />}
           <DrawMapController />
@@ -76,6 +79,7 @@ export default function ExplorerPage({ urban = false }: { urban?: boolean }) {
       {/* Renders null: reopens an emailed report from ?a=&l=&A=&B=… links. */}
       <ShareLinkLoader />
       <MonitoringUnlockSync />
+      {urban && <UrbanProgressPanel />}
     </div>
   );
 }

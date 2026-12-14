@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useAppStore } from "@/store/useAppStore";
 import Link from "next/link";
 import { ArrowLeft, X } from "lucide-react";
 import Button from "@/components/ui/Button";
@@ -449,6 +450,15 @@ export default function EventDrawer({
         <div className="flex flex-col gap-4 p-4">
           {error && <p className="rounded border border-danger/30 bg-danger/10 px-2 py-1 text-[11px] text-danger">{error}</p>}
 
+          {area && (
+            <Button size="sm" className="justify-center" onClick={() => {
+              const bbox = bboxFromGeometry(area.geometry);
+              if (!bbox) return;
+              useAppStore.getState().setUrbanSwipe({ eventId: event.id, areaId: area.id, areaGeometry: area.geometry, areaBbox: bbox, eventGeometry: event.geometry, dateA: dates.before, dateB: dates.after, composite: "true-color" });
+            }}>
+              Open swipe on map
+            </Button>
+          )}
           <RoadEvidence event={event} />
           <WhyFlagged event={event} />
 

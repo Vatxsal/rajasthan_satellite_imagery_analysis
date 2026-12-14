@@ -276,6 +276,10 @@ class MemoryStore implements MonitorStore {
       }
     }
   }
+  async deleteNonUrbanEngineEvents() {
+    return 0;
+  }
+
   async resetAreaResults(areaId: string) {
     const eventIds = new Set(this.events.filter((e) => e.area_id === areaId).map((e) => e.id));
     const events = eventIds.size;
