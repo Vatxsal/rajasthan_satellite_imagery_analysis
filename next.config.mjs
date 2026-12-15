@@ -23,6 +23,7 @@ const contentSecurityPolicy = [
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  output: "standalone",
   reactStrictMode: true,
   // Emits .map files for the first-party bundle so tools (Lighthouse
   // best-practices valid-source-maps, DevTools) can map production code.

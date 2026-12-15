@@ -1,0 +1,80 @@
+services:
+  app-prod:
+    build:
+      context: ${APP_PROD_DIR:-/opt/rajasthan/app-prod}
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_DATA_SOURCE: ${NEXT_PUBLIC_DATA_SOURCE:-cdse}
+        NEXT_PUBLIC_SITE_URL: ${PROD_SITE_URL:-}
+    env_file:
+      - /opt/rajasthan/env/production.env
+    environment:
+      NODE_ENV: production
+      TILE_CACHE_DIR: /data/tiles
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - /opt/rajasthan/data/prod:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+
+  app-staging:
+    build:
+      context: ${APP_STAGING_DIR:-/opt/rajasthan/app-staging}
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_DATA_SOURCE: ${NEXT_PUBLIC_DATA_SOURCE:-cdse}
+        NEXT_PUBLIC_SITE_URL: ${STAGING_SITE_URL:-}
+    env_file:
+      - /opt/rajasthan/env/staging.env
+    environment:
+      NODE_ENV: production
+      TILE_CACHE_DIR: /data/tiles
+    ports:
+      - "127.0.0.1:3001:3000"
+    volumes:
+      - /opt/rajasthan/data/staging:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      PROD_HOST: ${PROD_HOST}
+      STAGING_HOST: ${STAGING_HOST}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app-prod
+      - app-staging
+    restart: unless-stopped
+
+  scheduler:
+    image: busybox:1.36
+    env_file:
+      - /opt/rajasthan/env/production.env
+    volumes:
+      - ./crontab:/etc/crontabs/root:ro
+    command: ["crond", "-f", "-l", "2"]
+    depends_on:
+      - app-prod
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

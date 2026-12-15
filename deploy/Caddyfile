@@ -1,0 +1,9 @@
+{$PROD_HOST} {
+  encode gzip zstd
+  reverse_proxy app-prod:3000
+}
+
+{$STAGING_HOST} {
+  encode gzip zstd
+  reverse_proxy app-staging:3000
+}
