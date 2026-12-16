@@ -1,0 +1,65 @@
+name: Deploy Oracle Cloud
+
+on:
+  push:
+    branches: [main, staging]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to deploy
+        type: choice
+        options: [prod, staging]
+        default: staging
+
+concurrency:
+  group: deploy-${{ github.ref_name == 'main' && 'prod' || github.ref_name == 'staging' && 'staging' || inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  prod:
+    if: github.ref_name == 'main' || inputs.environment == 'prod'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      TARGET: prod
+      DEPLOY_ENV: ${{ secrets.PROD_ENV }}
+    steps:
+      - name: Deploy prod over SSH
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          DEPLOY_ENV: ${{ env.DEPLOY_ENV }}
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          envs: DEPLOY_ENV
+          script_stop: true
+          script: |
+            umask 077
+            printf '%s' "$DEPLOY_ENV" > /opt/rajasthan/env/production.env
+            chmod 600 /opt/rajasthan/env/production.env
+            bash /opt/rajasthan/app-prod/scripts/deploy.sh prod
+
+  staging:
+    if: github.ref_name == 'staging' || inputs.environment == 'staging'
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      TARGET: staging
+      DEPLOY_ENV: ${{ secrets.STAGING_ENV }}
+    steps:
+      - name: Deploy staging over SSH
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          DEPLOY_ENV: ${{ env.DEPLOY_ENV }}
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          envs: DEPLOY_ENV
+          script_stop: true
+          script: |
+            umask 077
+            printf '%s' "$DEPLOY_ENV" > /opt/rajasthan/env/staging.env
+            chmod 600 /opt/rajasthan/env/staging.env
+            bash /opt/rajasthan/app-prod/scripts/deploy.sh staging
